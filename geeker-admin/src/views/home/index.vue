@@ -1,12 +1,16 @@
 <template>
-  <div class="home card">
+  <div v-if="loading" class="home" aria-busy="true"><el-skeleton :rows="5" animated /></div>
+  <el-result v-else-if="failed" icon="warning" title="概览加载失败">
+    <template #extra><el-button @click="loadOverview">重试</el-button></template>
+  </el-result>
+  <div v-else class="home">
     <!-- 统计卡片 -->
     <el-row :gutter="16">
       <el-col v-for="item in statCards" :key="item.label" :xs="12" :sm="12" :md="6">
         <div class="stat-card">
           <div class="stat-top">
             <span class="stat-label">{{ item.label }}</span>
-            <el-tag size="small" :type="item.tagType" effect="light">今日 +{{ item.today }}</el-tag>
+            <span v-if="item.today != null" class="stat-sub">今日 +{{ item.today }}</span>
           </div>
           <div class="stat-value">{{ item.value }}</div>
           <div class="stat-sub">{{ item.sub }}</div>
@@ -18,14 +22,16 @@
     <el-row :gutter="16" class="mt16">
       <el-col :xs="24" :md="16">
         <el-card shadow="never">
-          <template #header>近 7 天内容发布趋势</template>
-          <ECharts :option="trendOption" :height="300" />
+          <template #header>近 7 天新增内容</template>
+          <ECharts v-if="trend.some(item => item.count > 0)" :option="trendOption" :height="260" />
+          <p v-else class="empty-chart">近 7 天暂无新增内容。创建稿件后，这里会按天显示新增数量。</p>
         </el-card>
       </el-col>
       <el-col :xs="24" :md="8">
         <el-card shadow="never">
           <template #header>内容类型分布</template>
-          <ECharts :option="typeOption" :height="300" />
+          <ECharts v-if="types.some(item => item.count > 0)" :option="typeOption" :height="260" />
+          <p v-else class="empty-chart">有稿件后，可在这里查看各类内容的占比。</p>
         </el-card>
       </el-col>
     </el-row>
@@ -39,17 +45,17 @@
             <div class="todo-item" @click="router.push('/content/list')">
               <el-icon color="#e6a23c"><Warning /></el-icon>
               <span>待审核内容</span>
-              <el-badge :value="stats.pending || 0" :max="999" type="warning" />
+              <el-badge :value="stats.pending ?? '—'" :max="999" type="warning" />
             </div>
             <div class="todo-item" @click="router.push('/comment/report')">
               <el-icon color="#f56c6c"><Flag /></el-icon>
               <span>待处理举报</span>
-              <el-badge :value="stats.reports || 0" :max="999" type="danger" />
+              <el-badge :value="stats.reports ?? '—'" :max="999" type="danger" />
             </div>
             <div class="todo-item" @click="router.push('/operate/bottle')">
               <el-icon color="#409eff"><Postcard /></el-icon>
               <span>留言墙条目</span>
-              <el-badge :value="stats.walls || 0" :max="999" type="primary" />
+              <el-badge :value="stats.walls ?? '—'" :max="999" type="primary" />
             </div>
           </div>
         </el-card>
@@ -114,7 +120,9 @@ import ECharts from "@/components/ECharts/index.vue";
 
 const router = useRouter();
 
-const stats = ref<any>({});
+const loading = ref(true);
+const failed = ref(false);
+const stats = ref<Record<string, number>>({});
 const trend = ref<any[]>([]);
 const types = ref<any[]>([]);
 const recent = ref<any[]>([]);
@@ -131,31 +139,27 @@ const dateFormatter = (_row: any, _col: any, value: string) => (value ? dayjs(va
 const statCards = computed(() => [
   {
     label: "用户总数",
-    value: stats.value.users || 0,
-    today: stats.value.today_users || 0,
-    sub: `活跃 ${stats.value.active_users || 0}`,
-    tagType: "primary" as const
+    value: stats.value.users ?? "—",
+    today: stats.value.today_users,
+    sub: `已启用 ${stats.value.active_users ?? "—"}`
   },
   {
     label: "内容总数",
-    value: stats.value.contents || 0,
-    today: stats.value.today_contents || 0,
-    sub: `已发布 ${stats.value.published || 0}`,
-    tagType: "success" as const
+    value: stats.value.contents ?? "—",
+    today: stats.value.today_contents,
+    sub: `已发布 ${stats.value.published ?? "—"}`
   },
   {
     label: "评论总数",
-    value: stats.value.comments || 0,
-    today: stats.value.today_comments || 0,
-    sub: "可见评论",
-    tagType: "warning" as const
+    value: stats.value.comments ?? "—",
+    today: stats.value.today_comments,
+    sub: "可见评论"
   },
   {
     label: "待审核",
-    value: stats.value.pending || 0,
-    today: 0,
-    sub: `待处理举报 ${stats.value.reports || 0}`,
-    tagType: "danger" as const
+    value: stats.value.pending ?? "—",
+    today: null,
+    sub: `待处理举报 ${stats.value.reports ?? "—"}`
   }
 ]);
 
@@ -180,45 +184,77 @@ const typeOption = computed<ECOption>(() => ({
   ]
 }));
 
-onMounted(async () => {
-  const { data } = await getOverviewApi();
-  stats.value = data.stats || {};
-  trend.value = data.trend || [];
-  types.value = data.types || [];
-  recent.value = data.recent || [];
-  recentUsers.value = data.recentUsers || [];
-});
+async function loadOverview() {
+  loading.value = true;
+  failed.value = false;
+  try {
+    const { data } = await getOverviewApi();
+    if (!data?.stats) throw new Error("缺少统计数据");
+    stats.value = data.stats;
+    trend.value = data.trend || [];
+    types.value = data.types || [];
+    recent.value = data.recent || [];
+    recentUsers.value = data.recentUsers || [];
+  } catch {
+    failed.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadOverview);
 </script>
 
 <style scoped lang="scss">
 .home {
-  padding: 16px;
+  font-variant-numeric: tabular-nums;
+  .el-card {
+    border: none;
+    border-radius: 8px;
+  }
+  :deep(.el-card__header) {
+    border-bottom: 0;
+    padding-bottom: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .empty-chart {
+    display: grid;
+    place-items: center;
+    min-height: 260px;
+    margin: 0;
+    color: var(--el-text-color-secondary);
+    font-size: 14px;
+    line-height: 1.7;
+    text-align: center;
+  }
+  .el-row { row-gap: 16px; }
   .mt16 {
     margin-top: 16px;
   }
   .stat-card {
     box-sizing: border-box;
     padding: 18px 20px;
-    margin-bottom: 16px;
+    margin-bottom: 0;
     background: var(--el-bg-color-overlay);
-    border: 1px solid var(--el-border-color-lighter);
     border-radius: 8px;
+    .stat-top .stat-sub { font-size: 12px; color: var(--el-text-color-secondary); }
     .stat-top {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       justify-content: space-between;
       .stat-label {
-        font-size: 13px;
+        font-size: 14px;
         color: var(--el-text-color-secondary);
       }
     }
     .stat-value {
       margin-top: 10px;
-      font-size: 30px;
-      font-weight: 700;
+      font-size: 26px;
+      font-weight: 600;
       color: var(--el-text-color-primary);
     }
-    .stat-sub {
+    > .stat-sub {
       margin-top: 6px;
       font-size: 12px;
       color: var(--el-text-color-secondary);
@@ -238,7 +274,7 @@ onMounted(async () => {
       border-radius: 6px;
       span {
         flex: 1;
-        font-size: 13px;
+        font-size: 14px;
       }
       &:hover {
         background: var(--el-fill-color);

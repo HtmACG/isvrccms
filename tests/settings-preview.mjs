@@ -87,8 +87,19 @@ try {
   await panel.getByRole('switch', { name: '隐藏喜欢列表' }).click();
   await save();
   assert.deepEqual(changes.at(-1), { hide_likes: 1 });
+  await button('通知设置').click();
+  const like = panel.getByRole('switch', { name: '点赞' });
+  assert.equal(await like.getAttribute('aria-checked'), 'true');
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/api/auth/me')),
+    panel.getByText('作品和动态收到新的喜欢').click(),
+  ]);
+  assert.deepEqual(changes.at(-1), { notify_like: 0 });
+  assert.equal(await like.getAttribute('aria-checked'), 'false');
+  const layout = await page.evaluate(() => document.documentElement.clientWidth);
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.documentElement.clientWidth), layout);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/settings');
   const hidden = page.getByRole('button', { name: '保密' });

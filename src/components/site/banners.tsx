@@ -15,17 +15,20 @@ type Slide = { id: number; title: string; image: string; link: string };
 
 function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; interval: number; kind: 'main' | 'side'; className?: string }) {
   const [idx, setIdx] = React.useState(0);
+  const [focused, setFocused] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
   const [loaded, setLoaded] = React.useState<Record<number, boolean>>({});
   const [failed, setFailed] = React.useState<Record<number, boolean>>({});
   const start = React.useRef<{ x: number; y: number } | null>(null);
   const swiped = React.useRef(false);
   React.useEffect(() => {
-    if (slides.length < 2 || paused) return;
+    if (slides.length < 2 || paused || focused) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => setIdx((i) => (i + 1) % slides.length), interval);
+    const t = setInterval(() => {
+      if (!document.hidden) setIdx(i => (i + 1) % slides.length);
+    }, interval);
     return () => clearInterval(t);
-  }, [slides.length, interval, paused]);
+  }, [slides.length, interval, paused, focused]);
   if (!slides.length) return <div className={cn('rounded-lg bg-muted', className)} />;
   const selected = idx % slides.length;
   const current = slides[selected];
@@ -35,6 +38,8 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
     <div
       className={cn('group relative overflow-hidden rounded-lg bg-muted', !currentReady && 'skeleton', className)}
       style={{ touchAction: 'pan-y pinch-zoom' }}
+      onFocus={() => setFocused(true)}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={(e) => {
@@ -80,9 +85,9 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
             <>
               <span className={cn('pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent', kind === 'main' ? 'h-20' : 'h-12')} />
               {kind === 'main' ? (
-                <span className="absolute bottom-4 left-4 max-w-[85%] truncate text-base font-bold text-white drop-shadow-md md:text-lg">{b.title}</span>
+                <span className="absolute bottom-4 left-4 max-w-[85%] truncate text-base font-semibold text-white md:text-lg">{b.title}</span>
               ) : (
-                <span className="absolute bottom-3 left-3 max-w-[85%] truncate text-xs font-semibold text-white drop-shadow-md md:text-sm">{b.title}</span>
+                <span className="absolute bottom-3 left-3 max-w-[85%] truncate text-xs font-semibold text-white md:text-sm">{b.title}</span>
               )}
             </>
           ) : null}

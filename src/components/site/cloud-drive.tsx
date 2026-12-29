@@ -164,7 +164,7 @@ export function CloudDrivePanel() {
       <Dialog open={Boolean(videoTarget)} onOpenChange={(v) => !v && setVideoTarget(null)}>
         <DialogContent className="max-w-3xl gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b border-border px-4 py-2.5 pr-10">
-            <DialogTitle className="truncate text-[13px]">{videoTarget?.name || '视频'}</DialogTitle>
+            <DialogTitle className="truncate text-sm">{videoTarget?.name || '视频'}</DialogTitle>
             <DialogDescription className="sr-only">使用站点播放器查看视频</DialogDescription>
           </DialogHeader>
           {videoTarget ? <VideoPlayer src={videoTarget.url} className="aspect-video w-full bg-black" /> : null}

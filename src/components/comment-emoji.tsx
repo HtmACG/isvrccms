@@ -95,7 +95,7 @@ export function EmojiPicker({ onPick, onClose, place = 'up' }: { onPick: (text: 
       <div className="flex items-center justify-between px-3 pb-2 pt-2.5">
         <div className="inline-flex rounded-full bg-muted p-0.5">
           {([['bili', '哔哩哔哩'], ['sticker', '看板娘']] as const).map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} className={cn('rounded-full px-3 py-1 text-[11px] transition-colors', tab === k ? 'bg-card font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+            <button key={k} onClick={() => setTab(k)} className={cn('rounded-full px-3 py-1 text-xs transition-colors', tab === k ? 'bg-card font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
               {label}
             </button>
           ))}

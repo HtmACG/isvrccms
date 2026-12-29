@@ -13,7 +13,7 @@ import { ReportDialog } from '@/components/content-detail';
 import { Button } from '@/components/ui/button';
 import { api, post } from '@/lib/client';
 import type { Content } from '@/lib/types';
-import { cn, formatCount, timeAgo } from '@/lib/utils';
+import { cn, formatDate, formatCount, timeAgo } from '@/lib/utils';
 import { useShareSheet } from '@/components/site/share-sheet';
 import { EmptyState, ListEnd } from '@/components/empty-state';
 import { PageBanners } from '@/components/site/banners';
@@ -30,11 +30,6 @@ const FEEDS = [
   { key: 'like', label: '点赞量', sort: 'liked' },
 ];
 
-function fullDate(raw?: string | null) {
-  if (!raw) return '';
-  const d = new Date(raw);
-  return isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 function pageWindow(page: number, total: number): (number | 'gap')[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -109,14 +104,14 @@ export function ArticlesPage() {
           <MainBlocks page="articles" ctx={widgetCtx} className="mb-4" />
           {/* 列表 */}
           <div className="card-surface overflow-hidden">
-            <div className="flex items-center gap-1.5 border-b border-border px-5 py-3.5 max-md:overflow-x-auto max-md:px-3.5 max-md:py-2.5">
+            <div className="flex items-center gap-1.5 px-5 py-3.5 max-md:overflow-x-auto max-md:px-3.5 max-md:py-2.5">
               <div className="seg-tabs">
                 {FEEDS.map((f) => (
                   <button key={f.key} onClick={() => { setFeed(f.key); setPage(1); }} data-active={feed === f.key}>{f.label}</button>
                 ))}
               </div>
               {tag ? (
-                <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-sm border border-primary/30 bg-accent px-2.5 py-1 text-xs text-primary">
+                <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent px-2.5 py-1 text-xs text-primary">
                   # {tagName || tag}
                   <button aria-label="清除标签筛选" onClick={() => { setTag(''); setPage(1); }}><X className="size-3" /></button>
                 </span>
@@ -127,21 +122,21 @@ export function ArticlesPage() {
             ) : query.isError ? (
               <button className="min-h-11 w-full" onClick={() => void query.refetch()}>加载失败，点击重试</button>
             ) : items.length ? items.map((a) => (
-              <article key={a.id} onClick={() => router.push(`/article/${a.slug || a.id}`)} className="group relative flex cursor-pointer gap-4 border-b border-border px-5 py-4 last:border-0 max-md:gap-3 max-md:border-b max-md:px-3.5 max-md:py-3.5 max-md:pr-10 max-md:active:bg-muted/40">
+              <article key={a.id} onClick={() => router.push(`/article/${a.slug || a.id}`)} className="group relative flex cursor-pointer gap-4 px-5 py-4 last:border-0 max-md:gap-3 max-md:border-b max-md:px-3.5 max-md:py-3.5 max-md:pr-10 max-md:active:bg-muted/40">
                 <div className="h-[140px] w-[200px] shrink-0 overflow-hidden rounded-md bg-muted max-md:h-[84px] max-md:w-[112px] max-md:rounded-lg max-[359px]:h-[76px] max-[359px]:w-[100px]">
                   {a.cover || a.images?.[0] ? <MediaImage src={a.cover || a.images[0]} alt="" loading="lazy" sizes="(max-width: 768px) 112px, 200px" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-muted-foreground/40"><ImageIcon className="size-8 max-md:size-6" /></span>}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col max-md:min-h-[84px] max-[359px]:min-h-[76px]">
-                  <div className="flex items-center gap-2 text-[12px] leading-5">
-                    {a.is_pinned ? <span className="shrink-0 rounded-[3px] bg-primary px-1.5 text-[11px] font-semibold leading-4 text-white">置顶</span> : null}
-                    {a.is_official ? <span className="shrink-0 rounded-[3px] bg-admin px-1.5 text-[11px] font-semibold leading-4 text-white">官方</span> : null}
+                  <div className="flex items-center gap-2 text-xs leading-5">
+                    {a.is_pinned ? <span className="shrink-0 rounded-[3px] bg-primary px-1.5 text-xs font-semibold leading-4 text-white">置顶</span> : null}
+                    {a.is_official ? <span className="shrink-0 rounded-[3px] bg-admin px-1.5 text-xs font-semibold leading-4 text-white">官方</span> : null}
                     {a.category ? <span className="truncate font-medium text-amber-600 dark:text-amber-400">{a.category.name}</span> : null}
                     {a.tags?.[0] ? <span className="truncate text-sky-600 dark:text-sky-400">{a.tags[0].name}</span> : null}
                   </div>
                   <h2 className="mt-1 truncate text-[17px] font-semibold leading-7 group-hover:text-primary max-md:line-clamp-2 max-md:whitespace-normal max-md:h-[45px] max-md:text-base max-md:leading-[1.4]">
                     <span className="truncate max-md:whitespace-normal">{a.title}</span>
                   </h2>
-                  {a.summary ? <p className="mb-2.5 mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground max-md:hidden">{a.summary}</p> : null}
+                  {a.summary ? <p className="mb-2.5 mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground max-md:hidden">{a.summary}</p> : null}
                   <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 text-xs text-muted-foreground max-md:text-secondary-foreground/80">
                     <button onClick={(e) => { e.stopPropagation(); router.push(`/furid/${a.author?.fur_id || ''}`); }} className="flex items-center gap-1.5 hover:text-primary max-md:min-h-7 max-md:basis-full max-md:py-0.5">
                       <span className="md:hidden"><UserAvatar user={a.author} size={18} /></span>
@@ -149,7 +144,7 @@ export function ArticlesPage() {
                       <span className="truncate max-md:text-sm">{a.author?.nickname || '匿名'}</span>
                     </button>
                     <span className="ml-auto hidden items-center gap-3 md:flex">
-                      <span>{fullDate(a.published_at || a.created_at)}</span>
+                      <span>{formatDate(a.published_at || a.created_at)}</span>
                       <span className={cn('flex items-center gap-1', a.liked && 'text-primary')}><Heart className={cn('size-3.5', a.liked && 'fill-current')} />{formatCount(a.like_count)}</span>
                       <span className="flex items-center gap-1"><MessageCircle className="size-3.5" />{formatCount(a.comment_count)}</span>
                       <span className="flex items-center gap-1"><Eye className="size-3.5" />{formatCount(a.view_count)}</span>

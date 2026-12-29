@@ -140,7 +140,7 @@ export function MobileMenu() {
                   <div className="flex items-center gap-2.5">
                     <Link href={`/furid/${user.fur_id}`} onClick={close} className="shrink-0 rounded-full ring-2 ring-card"><UserAvatar user={user} size={44} badges /></Link>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-semibold">{user.nickname}</p>
+                      <p className="truncate text-sm font-semibold">{user.nickname}</p>
                     </div>
                     <Link href={`/furid/${user.fur_id}`} onClick={close} aria-label="个人主页" className="grid size-8 shrink-0 place-items-center rounded-full bg-card text-muted-foreground shadow-sm"><ChevronRight className="size-4" /></Link>
                   </div>
@@ -148,8 +148,8 @@ export function MobileMenu() {
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => { close(); openLogin(pathname); }} className="h-10 rounded-md bg-primary text-[13px] font-medium text-white active:opacity-85">登录</button>
-                  <button onClick={() => { close(); openLogin(pathname, 'register'); }} className="h-10 rounded-md border border-border bg-card text-[13px] font-medium active:opacity-70">注册</button>
+                  <button onClick={() => { close(); openLogin(pathname); }} className="h-10 rounded-md bg-primary text-sm font-medium text-white active:opacity-85">登录</button>
+                  <button onClick={() => { close(); openLogin(pathname, 'register'); }} className="h-10 rounded-md border border-border bg-card text-sm font-medium active:opacity-70">注册</button>
                 </div>
               )}
               <nav className="mt-3 space-y-0.5" aria-label="站点导航">
@@ -157,7 +157,7 @@ export function MobileMenu() {
                   <MobileNavNode key={item.id} item={item} depth={0} pathname={pathname || '/'} homePath={pages.homePath} onNavigate={close} row={row} iconBox={iconBox} />
                 ))}
               </nav>
-              <p className="mt-4 px-1 text-[11px] font-medium text-muted-foreground">服务</p>
+              <p className="mt-4 px-1 text-xs font-medium text-muted-foreground">服务</p>
               <div className="mt-1.5 space-y-0.5">
                 <Link href={pages.href('search')} onClick={close} className={row}><span className={iconBox}><Search className="size-4" /></span><span className="flex-1">搜索</span></Link>
                 <Link href={pages.href('chat')} onClick={close} className={row}><span className={iconBox}><MessageSquareText className="size-4" /></span><span className="flex-1">消息</span>{unread > 0 ? <span className="stat-num grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] leading-4 text-white">{unread > 99 ? '99+' : unread}</span> : null}</Link>
@@ -179,7 +179,7 @@ export function MobileMenu() {
                 ) : null}
               </div>
             </div>
-            <div className="flex shrink-0 items-center justify-center gap-4 border-t border-border px-4 py-3 text-[11px] text-muted-foreground">
+            <div className="flex shrink-0 items-center justify-center gap-4 border-t border-border px-4 py-3 text-xs text-muted-foreground">
               <Link href="/settings/agreement" onClick={close} className="active:opacity-70">协议</Link>
               <Link href="/faq" onClick={close} className="active:opacity-70">FAQ</Link>
               <Link href="/links" onClick={close} className="active:opacity-70">友情链接</Link>

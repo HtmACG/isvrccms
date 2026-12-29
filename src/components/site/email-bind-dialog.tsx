@@ -127,7 +127,7 @@ export function EmailBindDialog({
             aria-label="新邮箱地址"
           />
           {qqBound && !boundEmail ? (
-            <p className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-relaxed text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+            <p className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-relaxed text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
               填写你的 QQ 邮箱（格式：QQ号@qq.com），我们会向该邮箱发送验证码，验证通过后完成绑定。
             </p>
           ) : null}
@@ -144,7 +144,7 @@ export function EmailBindDialog({
                 {sending ? <Loader2 className="size-3.5 animate-spin" /> : null}{countdown > 0 ? `${countdown}s 后重发` : '获取验证码'}
               </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">验证码 10 分钟内有效，将发送至上方填写的新邮箱</p>
+            <p className="text-xs text-muted-foreground">验证码 10 分钟内有效，将发送至上方填写的新邮箱</p>
           </div>
         </div>
         <div className="flex justify-end gap-2">

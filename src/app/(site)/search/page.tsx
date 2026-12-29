@@ -51,12 +51,12 @@ function ContentRow({ item, q }: { item: Content; q: string }) {
   return (
     <Link href={contentHref(item)} className="group flex gap-4 border-b border-border/60 px-4 py-4 transition-colors last:border-b-0 hover:bg-muted/40 max-md:gap-3 max-md:px-3.5 max-md:active:bg-muted/40">
       <div className="min-w-0 flex-1">
-        <h2 className="line-clamp-1 text-[15px] font-semibold leading-6 group-hover:text-primary max-md:line-clamp-2 max-md:text-base">
+        <h2 className="line-clamp-1 text-base font-semibold leading-6 group-hover:text-primary max-md:line-clamp-2 max-md:text-base">
           {item.is_pinned ? <span className="mr-1.5 inline-block -translate-y-px rounded-[3px] bg-primary px-1.5 text-[10px] font-semibold leading-4 text-white">置顶</span> : null}
           <Highlight text={item.title} q={q} />
         </h2>
-        {item.summary ? <p className="mt-1 line-clamp-2 text-[13px] leading-6 text-muted-foreground max-md:text-sm max-md:text-secondary-foreground/80"><Highlight text={item.summary} q={q} /></p> : null}
-        <div className="stat-num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground max-md:gap-x-3 max-md:text-secondary-foreground/80">
+        {item.summary ? <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground max-md:text-sm max-md:text-secondary-foreground/80"><Highlight text={item.summary} q={q} /></p> : null}
+        <div className="stat-num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground max-md:gap-x-3 max-md:text-secondary-foreground/80">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <UserAvatar user={item.author} size={18} />
             <span className="max-w-28 truncate">{item.author?.nickname || '匿名'}</span>
@@ -122,7 +122,7 @@ function SearchInner() {
         <form onSubmit={submit} className="relative p-4 max-md:p-3">
           <SearchIcon className="pointer-events-none absolute left-7 top-1/2 size-4 -translate-y-1/2 text-muted-foreground max-md:left-6" />
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="搜索内容、用户、词条" autoFocus={!q} className="h-11 w-full rounded-md border border-border bg-card pl-10 pr-24 text-sm outline-none transition-colors max-md:text-base focus:border-primary" />
-          <button type="submit" className="absolute right-6 top-1/2 h-8 -translate-y-1/2 rounded-md bg-primary px-5 text-[13px] font-medium text-white transition-colors hover:bg-primary-deep max-md:right-3 max-md:h-11 max-md:px-4 max-md:text-sm">搜索</button>
+          <button type="submit" className="absolute right-6 top-1/2 h-8 -translate-y-1/2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-deep max-md:right-3 max-md:h-11 max-md:px-4 max-md:text-sm">搜索</button>
         </form>
         {q ? (
           <div className="tab-row border-b-0 px-4 max-md:px-3">
@@ -150,15 +150,15 @@ function SearchInner() {
                 <button onClick={() => { try { localStorage.setItem(HISTORY_KEY, '[]'); } catch {} setHistory([]); }} className="inline-flex items-center gap-1 transition-colors hover:text-primary"><Trash2 className="size-3" />清空</button>
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                {history.map((h) => <button key={h} onClick={() => go(h)} className="min-h-9 rounded-md border border-border bg-card px-3.5 py-2 text-[13px] text-secondary-foreground transition-colors hover:border-primary/40 hover:text-primary">{h}</button>)}
+                {history.map((h) => <button key={h} onClick={() => go(h)} className="min-h-9 rounded-md border border-border bg-card px-3.5 py-2 text-sm text-secondary-foreground transition-colors hover:border-primary/40 hover:text-primary">{h}</button>)}
               </div>
             </div>
           ) : null}
           {hotTags.data?.length ? (
             <div className="mt-6">
-              <p className="inline-flex items-center gap-1 text-[13px] text-secondary-foreground/80"><Hash className="size-3.5" />热门标签</p>
+              <p className="inline-flex items-center gap-1 text-sm text-secondary-foreground/80"><Hash className="size-3.5" />热门标签</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
-                {hotTags.data.slice(0, 12).map((t) => <button key={t.id} onClick={() => go(t.name)} className="min-h-9 rounded-md bg-muted px-3.5 py-2 text-[13px] text-secondary-foreground transition-colors hover:bg-accent hover:text-primary">#{t.name}</button>)}
+                {hotTags.data.slice(0, 12).map((t) => <button key={t.id} onClick={() => go(t.name)} className="min-h-9 rounded-md bg-muted px-3.5 py-2 text-sm text-secondary-foreground transition-colors hover:bg-accent hover:text-primary">#{t.name}</button>)}
               </div>
             </div>
           ) : null}
@@ -172,9 +172,9 @@ function SearchInner() {
             sorted.length ? (
               <div className="card-surface mt-2.5">
                 {/* 类型筛选（带计数）+ 排序 */}
-                <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2">
+                <div className="flex flex-wrap items-center gap-1 px-3 py-2">
                   {['all', 'work', 'video', 'article'].map((k) => (
-                    <button key={k} onClick={() => setKind(k)} className={cn('stat-num rounded-md px-2.5 py-1.5 text-[13px] max-md:min-h-11 max-md:px-2', kind === k ? 'bg-accent font-medium text-accent-foreground' : 'text-secondary-foreground/80 hover:text-foreground')}>
+                    <button key={k} onClick={() => setKind(k)} className={cn('stat-num rounded-md px-2.5 py-1.5 text-sm max-md:min-h-11 max-md:px-2', kind === k ? 'bg-accent font-medium text-accent-foreground' : 'text-secondary-foreground/80 hover:text-foreground')}>
                       {KIND_LABEL[k]}{search.data ? <span className="ml-1 text-xs opacity-70">{kindCount(k)}</span> : null}
                     </button>
                   ))}
@@ -197,9 +197,9 @@ function SearchInner() {
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 text-sm font-medium group-hover:text-primary">
                         <span className="truncate"><Highlight text={u.nickname} q={q} /></span>
-                        <span className="stat-num shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">UID {u.fur_id}</span>
+                        <span className="stat-num shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">UID {u.fur_id}</span>
                       </p>
-                      <p className="mt-0.5 line-clamp-1 text-[12px] text-muted-foreground"><Highlight text={u.bio || '这个人很神秘'} q={q} /></p>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground"><Highlight text={u.bio || '这个人很神秘'} q={q} /></p>
                     </div>
                     <ArrowRight className="size-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-primary" />
                   </Link>

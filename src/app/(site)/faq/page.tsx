@@ -18,7 +18,7 @@ export default function FaqPage() {
       <div className="card-surface mt-4 divide-y divide-border">
         {QA.map(([q, a]) => (
           <div key={q} className="px-4 py-4 md:px-5">
-            <h2 className="text-[13px] font-semibold">{q}</h2>
+            <h2 className="text-sm font-semibold">{q}</h2>
             <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{a}</p>
           </div>
         ))}

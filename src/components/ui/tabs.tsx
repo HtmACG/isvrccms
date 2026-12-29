@@ -15,7 +15,7 @@ export const TabsTrigger = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
 >(({ className, ...props }, ref) => (
-  <TabsPrimitive.Trigger ref={ref} className={cn('rounded-sm px-3 py-1.5 text-xs font-medium transition-all data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm', className)} {...props} />
+  <TabsPrimitive.Trigger ref={ref} className={cn('rounded-sm px-3 py-1.5 text-xs font-medium transition-colors data-[state=active]:bg-card data-[state=active]:text-foreground', className)} {...props} />
 ));
 TabsTrigger.displayName = 'TabsTrigger';
 export const TabsContent = TabsPrimitive.Content;

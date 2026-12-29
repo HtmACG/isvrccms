@@ -1,4 +1,5 @@
 'use client';
+import { MailCheck } from 'lucide-react';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -89,7 +90,7 @@ function AuthCard({ next, view, setView, close }: { next: string; view: AuthView
       <div className="text-center">
         {site?.site.logo ? <img src={site.site.logo} alt="" className="mx-auto h-10 w-auto max-w-[200px] object-contain" /> : <img className="mx-auto size-10 object-contain" src="/brand/small/mascot-head.webp" alt="" />}
         <DialogTitle className="mt-2 text-lg font-bold">{view === 'login' ? '欢迎回来' : view === 'register' ? `加入 ${site?.site.name || '社区'}` : '找回密码'}</DialogTitle>
-        <DialogDescription className="mt-0.5 text-[11px]">{view === 'login' ? `登录 ${site?.site.name || '社区'}，继续你的创作` : view === 'register' ? '分享创作与日常，找到兴趣相投的人' : '通过注册邮箱重置密码'}</DialogDescription>
+        <DialogDescription className="mt-0.5 text-xs">{view === 'login' ? `登录 ${site?.site.name || '社区'}，继续你的创作` : view === 'register' ? '分享创作与日常，找到兴趣相投的人' : '通过注册邮箱重置密码'}</DialogDescription>
       </div>
       {view === 'login' ? <LoginView next={next} close={close} switchView={setView} /> : view === 'register' ? <RegisterView switchView={setView} /> : <ForgotView switchView={setView} />}
     </>
@@ -174,7 +175,7 @@ function LoginView({ next, close, switchView }: { next: string; close: () => voi
             <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="用户名 / 邮箱" autoComplete="username" />
             <div className="relative"><Input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="密码" autoComplete="current-password" className="pr-11" /><button type="button" aria-label={show ? '隐藏密码' : '显示密码'} onClick={() => setShow((v) => !v)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div>
             {needCaptcha ? <CaptchaRow cap={cap} /> : null}
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground"><label className="flex items-center gap-1"><input type="checkbox" defaultChecked />记住密码</label><button type="button" onClick={() => switchView('forgot')} className="text-primary">忘记密码？</button></div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground"><label className="flex items-center gap-1"><input type="checkbox" defaultChecked />记住密码</label><button type="button" onClick={() => switchView('forgot')} className="text-primary">忘记密码？</button></div>
           </>
         ) : (
           <>
@@ -184,7 +185,7 @@ function LoginView({ next, close, switchView }: { next: string; close: () => voi
               <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="6 位邮箱验证码" className="h-9" inputMode="numeric" maxLength={6} />
               <Button type="button" variant="outline" className="h-9 shrink-0 px-3 text-xs" disabled={countdown > 0 || sending} onClick={sendCode}>{sending ? <Loader2 className="size-3.5 animate-spin" /> : null}{countdown > 0 ? `${countdown}s 后重发` : '获取验证码'}</Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">验证码 5 分钟内有效，仅用于登录已绑定邮箱的账号</p>
+            <p className="text-xs text-muted-foreground">验证码 5 分钟内有效，仅用于登录已绑定邮箱的账号</p>
           </>
         )}
         <Button type="submit" className="w-full" disabled={loading}>{loading ? <Loader2 className="animate-spin" /> : null}登录</Button>
@@ -263,7 +264,7 @@ function RegisterView({ switchView }: { switchView: (v: AuthView) => void }) {
           ) : null}
           <Input type="password" value={form.password} onChange={set('password')} placeholder="密码" />
           <Input type="password" value={form.confirm} onChange={set('confirm')} placeholder="确认密码" />
-          {site?.features.registerAudit ? <p className="text-[11px] text-muted-foreground">当前开启注册审核，创建账号后需管理员启用方可登录。</p> : null}
+          {site?.features.registerAudit ? <p className="text-xs text-muted-foreground">当前开启注册审核，创建账号后需管理员启用方可登录。</p> : null}
           <Button type="submit" className="w-full" disabled={loading}>{loading ? <Loader2 className="animate-spin" /> : null}创建账号</Button>
         </form>
       )}
@@ -287,22 +288,22 @@ function ForgotView({ switchView }: { switchView: (v: AuthView) => void }) {
       const data = await post<{ sent: boolean; devLink?: string }>('/auth/forgot-link', { email, captchaId: cap.captcha?.id, captchaCode: cap.code.trim() });
       setSent(true);
       if (data.devLink) { setDevLink(data.devLink); toast.info('邮件服务未配置，重置链接已显示'); }
-      else toast.success('重置链接已发送，请查收邮箱 (๑•̀ㅂ•́)و✧');
+      else toast.success('重置链接已发送，请查收邮箱');
     } catch (e) { toast.error((e as Error).message); }
     finally { setLoading(false); cap.refresh(); cap.setCode(''); }
   };
   return (
     <>
-      <button type="button" onClick={() => switchView('login')} className="mt-3 inline-flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="size-3.5" />返回登录</button>
+      <button type="button" onClick={() => switchView('login')} className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="size-3.5" />返回登录</button>
       <div className="mt-3 space-y-2.5">
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="注册邮箱" disabled={sent} />
         {!sent ? <CaptchaRow cap={cap} /> : null}
         {sent ? (
-          <div className="rounded-md border border-border bg-muted/40 px-3.5 py-3 text-[12px] leading-5 text-muted-foreground">
-            <p className="font-medium text-foreground/80">重置链接已发送 (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧</p>
+          <div className="rounded-md border border-border bg-muted/40 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
+            <p className="font-medium text-foreground/80"><MailCheck aria-hidden className="mr-1.5 inline-block size-4" />重置链接已发送</p>
             <p className="mt-1">请查收注册邮箱，点击邮件中的链接跳转到改密页面设置新密码；链接 30 分钟内有效。</p>
             {devLink ? <a href={devLink} className="mt-2 inline-block text-primary hover:underline">邮件未配置：点此直接重置（开发调试）</a> : null}
-            <button type="button" onClick={() => { setSent(false); setDevLink(''); }} className="mt-2 block text-[11px] text-muted-foreground hover:text-foreground">更换邮箱</button>
+            <button type="button" onClick={() => { setSent(false); setDevLink(''); }} className="mt-2 block text-xs text-muted-foreground hover:text-foreground">更换邮箱</button>
           </div>
         ) : (
           <Button className="w-full" onClick={send} disabled={loading}>{loading ? <Loader2 className="animate-spin" /> : null}发送重置链接</Button>

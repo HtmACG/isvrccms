@@ -36,7 +36,7 @@ export function ShareSheetProvider({ children }: { children: React.ReactNode }) 
       {children}
       {shown ? (
         <MobileSheet title="分享" open={target !== null} close={() => setTarget(null)}>
-          <p className="truncate px-4 pb-2 text-center text-[11px] text-muted-foreground">{shown.title || shown.url}</p>
+          <p className="truncate px-4 pb-2 text-center text-xs text-muted-foreground">{shown.title || shown.url}</p>
           <div className="overflow-hidden rounded-lg bg-muted/60">
             <button onClick={() => doCopy(shown.url)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm active:bg-muted"><Link2 className="size-4 text-muted-foreground" />复制链接</button>
             <button onClick={() => doCopy(`${shown.title ? `${shown.title} ` : ''}${shown.url}`)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm active:bg-muted"><Copy className="size-4 text-muted-foreground" />复制标题和链接</button>

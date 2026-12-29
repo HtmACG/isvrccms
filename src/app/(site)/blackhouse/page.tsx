@@ -70,7 +70,7 @@ export default function BlackhousePage() {
         <div className="card-surface mt-4"><EmptyState img="/brand/broom.png" text="小黑屋空空如也，感谢每一位文明社区成员" /></div>
       )}
 
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
+      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
         <ShieldCheck className="size-3.5 shrink-0" />遵守社区规范，共同维护友好创作氛围；对封禁有异议可通过页脚「联系我们」申诉。
       </p>
     </div>

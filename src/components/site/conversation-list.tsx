@@ -36,13 +36,13 @@ export function ConversationList({ query, onOpen, selected, dense = false, skele
           <span className="min-w-0 flex-1">
             <span className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className={cn('truncate', dense ? 'text-xs' : 'text-[13px]', conv.unread > 0 ? 'font-semibold' : 'font-medium')}>{conv.other?.nickname || conv.name || '会话'}</span>
+                <span className={cn('truncate', dense ? 'text-xs' : 'text-sm', conv.unread > 0 ? 'font-semibold' : 'font-medium')}>{conv.other?.nickname || conv.name || '会话'}</span>
                 {conv.peer_title ? <em className={cn('shrink-0 rounded-sm px-1 py-[1px] text-[9px] not-italic leading-3.5', conv.peer_title === '创作者' ? 'bg-muted text-muted-foreground' : 'bg-admin-soft text-admin dark:bg-[#4f7cff]/15 dark:text-[#9cc0ff]')}>{conv.peer_title}</em> : null}
               </span>
               <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo(conv.updated_at)}</span>
             </span>
             <span className="mt-0.5 flex items-center justify-between gap-2">
-              <span className={cn('truncate text-[11px]', conv.unread > 0 ? 'text-foreground' : 'text-muted-foreground')}>{conv.last_message ? messagePreview(conv.last_message.content) : '暂无消息'}</span>
+              <span className={cn('truncate text-xs', conv.unread > 0 ? 'text-foreground' : 'text-muted-foreground')}>{conv.last_message ? messagePreview(conv.last_message.content) : '暂无消息'}</span>
               {conv.unread > 0 ? <span className="stat-num grid min-w-3.5 shrink-0 place-items-center rounded-full bg-primary px-0.5 text-[8px] leading-3.5 text-white">{conv.unread > 99 ? '99+' : conv.unread}</span> : null}
             </span>
           </span>

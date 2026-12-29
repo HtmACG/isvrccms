@@ -78,24 +78,23 @@ export default function BottlePage() {
           <BottleWallSkeleton />
         ) : notes.length ? (
           <>
-            <div className="columns-2 gap-5 md:columns-3 lg:columns-4">
+            <div className="columns-2 gap-3 md:gap-4 md:columns-3 lg:columns-4">
               {notes.map((n) => {
-                const rot = ((n.id * 37) % 11) - 5;
                 return (
                   <button
                     key={n.id}
                     onClick={() => setReading(n)}
-                    style={{ '--rot': `${rot}deg`, backgroundColor: NOTE_COLORS[n.id % NOTE_COLORS.length] } as React.CSSProperties}
-                    className="relative mb-7 block w-full break-inside-avoid rotate-[var(--rot)] rounded-sm border border-black/5 p-4 pb-9 text-left shadow-[0_8px_20px_rgb(0_0_0/0.10)] transition-transform duration-200 hover:rotate-0 hover:scale-[1.03] focus-visible:rotate-0 dark:border-black/20"
+                    style={{ backgroundColor: NOTE_COLORS[n.id % NOTE_COLORS.length] }}
+                    className="relative mb-3 block w-full break-inside-avoid rounded-xl p-4 pb-9 text-left transition-colors hover:outline-2 hover:outline-primary/30 md:mb-4"
                   >
-                    <span className="stat-num block text-[11px] text-slate-500">{formatDate(n.created_at)}</span>
-                    <span className="mt-2.5 line-clamp-6 block whitespace-pre-wrap text-[13px] leading-6 text-slate-800">{n.content}</span>
+                    <span className="stat-num block text-xs text-slate-500">{formatDate(n.created_at)}</span>
+                    <span className="mt-2.5 line-clamp-6 block whitespace-pre-wrap text-sm leading-6 text-slate-800">{n.content}</span>
                     <span className="absolute bottom-2.5 right-2.5"><Mascot /></span>
                   </button>
                 );
               })}
             </div>
-            <p className="stat-num mt-2 text-center text-[11px] text-muted-foreground">共 {q.data?.total || notes.length} 张便利贴 · 点击可查看全文</p>
+            <p className="stat-num mt-2 text-center text-xs text-muted-foreground">共 {q.data?.total || notes.length} 张便利贴 · 点击可查看全文</p>
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center py-20 text-center">
@@ -131,10 +130,10 @@ export default function BottlePage() {
             value={text}
             onChange={(e) => setText(e.target.value.slice(0, 300))}
             placeholder="写下想说的话，漂给下一个路过的人..."
-            className="min-h-32 text-[13px]"
+            className="min-h-32 text-sm"
             autoFocus
           />
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="size-3.5 shrink-0 text-amber-500" />
             <span>提交后进入审核队列，审核通过后才会公开显示</span>
             <span className="stat-num ml-auto shrink-0">{text.length}/300</span>

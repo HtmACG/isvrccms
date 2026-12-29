@@ -30,7 +30,7 @@ export function MentionPicker({ onPick, onClose, place = 'up', query = '' }: { o
       <div className="flex items-center justify-between px-3 pb-2 pt-2.5">
         <div className="inline-flex rounded-full bg-muted p-0.5">
           {([['following', '关注'], ['followers', '粉丝']] as const).map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)} className={cn('rounded-full px-3 py-1 text-[11px] transition-colors', tab === k ? 'bg-card font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+            <button key={k} onClick={() => setTab(k)} className={cn('rounded-full px-3 py-1 text-xs transition-colors', tab === k ? 'bg-card font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
               {label}<span className="stat-num ml-1 text-[9px] opacity-60">{q.data?.[k]?.length ?? 0}</span>
             </button>
           ))}
@@ -40,7 +40,7 @@ export function MentionPicker({ onPick, onClose, place = 'up', query = '' }: { o
       <div className="px-3 pb-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
-          <input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="搜索昵称" className="h-7 w-full rounded-md border border-border bg-muted/50 pl-7 pr-2 text-[11px] outline-none focus:border-primary/40 focus:bg-card" />
+          <input value={kw} onChange={(e) => setKw(e.target.value)} placeholder="搜索昵称" className="h-7 w-full rounded-md border border-border bg-muted/50 pl-7 pr-2 text-xs outline-none focus:border-primary/40 focus:bg-card" />
         </div>
       </div>
       <div className="max-h-[236px] overflow-y-auto border-t border-border/60 p-1.5">
@@ -57,7 +57,7 @@ export function MentionPicker({ onPick, onClose, place = 'up', query = '' }: { o
             <span className="stat-num shrink-0 text-[9px] text-muted-foreground/70">UID {u.fur_id}</span>
           </button>
         )) : (
-          <div className="py-6 text-center"><img src={kw.trim() ? '/brand/small/stickers/yiwen.webp' : tab === 'following' ? '/brand/welcome.png' : '/brand/small/stickers/ku.webp'} alt="" className="mx-auto mb-1.5 h-14 w-auto" /><p className="text-[11px] text-muted-foreground/70">{kw.trim() ? '没有匹配的成员' : tab === 'following' ? '还没有关注的人，去发现一些创作者吧' : '还没有粉丝，多发内容试试'}</p></div>
+          <div className="py-6 text-center"><img src={kw.trim() ? '/brand/small/stickers/yiwen.webp' : tab === 'following' ? '/brand/welcome.png' : '/brand/small/stickers/ku.webp'} alt="" className="mx-auto mb-1.5 h-14 w-auto" /><p className="text-xs text-muted-foreground/70">{kw.trim() ? '没有匹配的成员' : tab === 'following' ? '还没有关注的人，去发现一些创作者吧' : '还没有粉丝，多发内容试试'}</p></div>
         )}
       </div>
     </div>

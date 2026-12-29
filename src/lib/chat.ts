@@ -103,5 +103,6 @@ export async function isBlockedPair(a: number, b: number): Promise<boolean> {
 export function isOnlineAt(lastActive: string | Date | null | undefined): boolean {
   if (!lastActive) return false;
   const t = new Date(lastActive).getTime();
-  return Number.isFinite(t) && Date.now() - t < ONLINE_WINDOW_MS;
+  const age = Date.now() - t;
+  return age >= 0 && age < ONLINE_WINDOW_MS;
 }

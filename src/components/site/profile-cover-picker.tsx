@@ -24,12 +24,12 @@ export function ProfileCoverPicker({ value, onChange, isCreator, maxMb, onUpload
         ))}
         <label title="自定义纯色" className={cn('flex h-12 w-20 max-md:w-[calc(25%-6px)] shrink-0 cursor-pointer items-center justify-center gap-1 max-md:gap-0.5 rounded-md border-2 transition-colors', color ? 'border-primary' : 'border-dashed border-border hover:border-primary/40')} style={color ? { background: value } : undefined}>
           <input aria-label="自定义背景颜色" type="color" value={color ? value : '#eaf2ff'} onChange={(e) => onChange(e.target.value)} className="size-5 cursor-pointer border-0 bg-transparent p-0" />
-          <span className={cn('text-[11px]', color ? 'text-white mix-blend-difference' : 'text-muted-foreground')}>纯色</span>
+          <span className={cn('text-xs', color ? 'text-white mix-blend-difference' : 'text-muted-foreground')}>纯色</span>
         </label>
         {isCreator ? (
           <>
-            <Button variant="outline" size="sm" onClick={onUpload}><ImageIcon />上传封面</Button>
-            <Button variant="outline" size="sm" onClick={onDrive}><HardDrive />云盘选择</Button>
+            <Button variant="secondary" size="sm" onClick={onUpload}><ImageIcon />上传封面</Button>
+            <Button variant="secondary" size="sm" onClick={onDrive}><HardDrive />云盘选择</Button>
           </>
         ) : null}
         {value ? <Button variant="ghost" size="sm" onClick={() => onChange('')}>清除</Button> : null}

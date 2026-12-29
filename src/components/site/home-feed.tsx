@@ -30,7 +30,6 @@ interface HomeData {
   banners: SiteInit['banners'];
   works: Content[];
   hot: Content[];
-  stats: { contents: number };
 }
 interface Board { id: number; name: string; slug: string; icon?: string | null; description?: string | null; post_count: number; sub_count: number; subscribed: boolean }
 type SortMode = 'latest' | 'following' | 'subscribed' | 'hot';
@@ -241,12 +240,12 @@ function HomeFeedInner() {
             <section aria-label="当前板块" className="board-info card-surface mt-3">
               <div className="flex min-w-0 items-center gap-2">
                 <BoardIcon icon={activeBoard.icon} name={activeBoard.name} slug={activeBoard.slug} className="size-4 shrink-0 text-primary" />
-                <h2 className="truncate text-[15px] font-semibold" title={activeBoard.name}>{activeBoard.name}</h2>
+                <h2 className="truncate text-base font-semibold" title={activeBoard.name}>{activeBoard.name}</h2>
               </div>
-              {activeBoard.description ? <p className="board-about text-[13px] text-secondary-foreground">{activeBoard.description}</p> : null}
+              {activeBoard.description ? <p className="board-about text-sm text-secondary-foreground">{activeBoard.description}</p> : null}
               <span className="board-count stat-num text-xs text-muted-foreground">{formatCount(activeBoard.post_count)} 篇帖子 · {formatCount(activeBoard.sub_count)} 人订阅</span>
               <button className="board-subscribe grid min-h-11 place-items-center px-1 disabled:opacity-60" aria-pressed={activeBoard.subscribed} onClick={toggleSubscribe}>
-                <span className={cn('inline-flex h-8 items-center gap-1 rounded-xl px-3 text-[13px] font-medium', activeBoard.subscribed ? 'bg-muted text-secondary-foreground' : 'bg-accent text-primary-ink')}>
+                <span className={cn('inline-flex h-8 items-center gap-1 rounded-xl px-3 text-sm font-medium', activeBoard.subscribed ? 'bg-muted text-secondary-foreground' : 'bg-accent text-primary-ink')}>
                   {activeBoard.subscribed ? <><Check className="size-3.5" />已订阅</> : <><Plus className="size-3.5" />订阅</>}
                 </span>
               </button>
@@ -259,16 +258,16 @@ function HomeFeedInner() {
             {SORTS.map((s) => (
               <button key={s.key} aria-pressed={sort === s.key} onClick={() => selectSort(s.key)} className={cn('tab-item', sort === s.key && 'tab-item-active')}>{s.label}</button>
             ))}
-            <button aria-pressed={featuredOnly} onClick={toggleFeatured} className={cn('featured-toggle ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:py-1.5', featuredOnly ? 'border-amber-400/60 bg-amber-400/10 font-medium text-amber-600' : 'border-border text-muted-foreground hover:border-amber-400/50 hover:text-amber-600')}>
+            <button aria-pressed={featuredOnly} onClick={toggleFeatured} className={cn('featured-toggle ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full border px-2.5 py-1 text-xs transition-colors max-md:py-1.5', featuredOnly ? 'border-amber-400/60 bg-amber-400/10 font-medium text-amber-600' : 'border-border text-muted-foreground hover:border-amber-400/50 hover:text-amber-600')}>
               <Award className="size-3" />精华
             </button>
-            {total ? <span className="stat-num shrink-0 self-center pl-2 max-md:hidden text-[11px] text-muted-foreground">{formatCount(total)} {postScoped ? '篇帖子' : '条内容'}</span> : null}
+            {total ? <span className="stat-num shrink-0 self-center pl-2 max-md:hidden text-xs text-muted-foreground">{formatCount(total)} {postScoped ? '篇帖子' : '条内容'}</span> : null}
           </div>
 
           {/* 快捷发布：自动归属当前板块，可进完整编辑器 */}
           <div className={cn('quick-post card-surface mt-3 flex items-center gap-2.5 p-3', !user && 'hidden')}>
             <UserAvatar user={user} size={34} />
-            <input ref={composerRef} value={quick} onChange={(e) => setQuick(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) quickPublish(); }} placeholder={activeBoard ? `在「${activeBoard.name}」发一帖…` : '来说点什么吧...'} className="h-9 min-w-0 flex-1 rounded-md border border-transparent bg-muted px-3 text-[13px] outline-none focus:border-primary/40 focus:bg-card" />
+            <input ref={composerRef} value={quick} onChange={(e) => setQuick(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) quickPublish(); }} placeholder={activeBoard ? `在「${activeBoard.name}」发一帖…` : '来说点什么吧...'} className="h-9 min-w-0 flex-1 rounded-md border border-transparent bg-muted px-3 text-sm outline-none focus:border-primary/40 focus:bg-card" />
             <Link href={activeBoard ? `/publish/post?board=${activeBoard.slug}` : '/publish/post'} title="完整编辑器（图片 / 排版 / 话题）" className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-primary"><SquarePen className="size-4" /></Link>
             <Button size="sm" onClick={quickPublish} disabled={posting || !quick.trim()}><PenLine className="size-3.5" />发布</Button>
           </div>
@@ -278,7 +277,6 @@ function HomeFeedInner() {
             <Flame className="size-4 text-primary" />
             <span className="text-xs text-muted-foreground">热门话题</span>
             {(home.data?.tags || []).slice(0, 5).map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="chip hover:text-primary">#{tag.name}</Link>)}
-            {postScoped && <span className="stat-num ml-auto text-[10px] text-muted-foreground">{formatCount(home.data?.stats.contents || 0)} 条内容</span>}
           </div> : null}
           <div className="feed-list mt-3 space-y-3" aria-busy={feed.isFetching}>
             {feed.isLoading && !items.length ? <PostListSkeleton count={3} /> : feed.isError && !items.length ? (
@@ -304,7 +302,9 @@ function HomeFeedInner() {
             ) : (
               <div className="text-center">
                 <EmptyState text={featuredOnly ? '这里还没有精华帖' : activeBoard ? `「${activeBoard.name}」还没有帖子` : '这里还没有内容'} imgClass="h-24" />
-                <Button variant="outline" size="sm" className="-mt-4" onClick={focusComposer}><PenLine className="size-3.5" />来发第一帖</Button>
+                {featuredOnly
+                  ? <Button variant="secondary" size="sm" className="-mt-4" onClick={toggleFeatured}>查看全部帖子</Button>
+                  : <Button size="sm" className="-mt-4" onClick={focusComposer}><PenLine className="size-4" />来发第一帖</Button>}
               </div>
             )}
           </div>
@@ -324,7 +324,7 @@ function HomeFeedInner() {
                 </>
               ) : (
                 <>
-                  <h3 className="inline-flex items-center gap-1.5 text-[13px] font-semibold"><Users className="size-3.5 text-primary" />活跃创作者</h3>
+                  <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold"><Users className="size-3.5 text-primary" />活跃创作者</h3>
                   <span className="text-[10px] text-muted-foreground">{creators.data?.window === 'all' ? '累计发帖' : '近 30 天'}</span>
                 </>
               )}
@@ -345,7 +345,7 @@ function HomeFeedInner() {
                   <span className="stat-num shrink-0 text-[10px] text-muted-foreground">{formatCount(u.post_count)} 篇</span>
                 </Link>
               ))}
-              {!creators.isPending && !creators.data?.items?.length ? <p className="text-[11px] text-muted-foreground">暂无内容</p> : null}
+              {!creators.isPending && !creators.data?.items?.length ? <p className="text-xs text-muted-foreground">{creators.isError ? '暂时无法加载创作者' : '在社区发布内容后，创作者会出现在这里。'}</p> : null}
             </div>
           </div>
           <WidgetList page="home" region="side" ctx={sideBlocksCtx} />

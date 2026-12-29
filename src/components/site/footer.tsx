@@ -51,7 +51,7 @@ export function Footer() {
             {logo ? (
               <img src={logo} alt={site?.site.name || 'IsvrcCMS'} className={cn('h-8 object-contain', site?.site.logoMode === 'image' ? 'max-w-[220px]' : 'max-w-[160px]', invertLogo && 'footer-logo-mono')} />
             ) : (
-              <p className="text-[13px] font-semibold">{site?.site.name || 'IsvrcCMS'}</p>
+              <p className="text-sm font-semibold">{site?.site.name || 'IsvrcCMS'}</p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">{site?.site.description || '记录与分享每一份热爱'}</p>
           </div>
@@ -61,7 +61,7 @@ export function Footer() {
               : <Link key={label} href={href} className="transition-colors hover:text-foreground">{label}</Link>)}
           </nav>
         </div>
-        <div className="mt-6 border-t border-border pt-4 text-[11px] leading-6 text-muted-foreground">
+        <div className="mt-6 border-t border-border pt-4 text-xs leading-6 text-muted-foreground">
           <p>{f.copyright || `Copyright © 2024-${new Date().getFullYear()} ${site?.site.name || 'InkCharmSeerPro'} All Rights Reserved.`}</p>
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             {site?.site.icp ? (

@@ -51,19 +51,19 @@ export function PostCard({ content: initial }: { content: Content }) {
         <UserAvatar user={content.author} size={34} link badges />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <Link href={`/furid/${content.author?.fur_id || ''}`} className="truncate text-[13px] font-medium hover:text-primary">{content.author?.nickname || '匿名'}</Link>
+            <Link href={`/furid/${content.author?.fur_id || ''}`} className="truncate text-sm font-medium hover:text-primary">{content.author?.nickname || '匿名'}</Link>
           </div>
-          <p className="text-[11px] text-muted-foreground">{timeAgo(content.published_at || content.created_at)}{content.ip_location ? ` · IP属地：${content.ip_location}` : ''}{content.location ? ` · ${content.location}` : ''}</p>
+          <p className="text-xs text-muted-foreground">{timeAgo(content.published_at || content.created_at)}{content.ip_location ? ` · IP属地：${content.ip_location}` : ''}{content.location ? ` · ${content.location}` : ''}</p>
         </div>
         <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:p-2" aria-label="更多" onClick={() => setMoreOpen(true)}><MoreHorizontal className="size-4" /></button>
       </div>
       <Link href={contentHref(content)} onClick={openWork} data-inplace={openWork ? '1' : undefined} className="mt-2.5 block">
-        <h2 className="text-[15px] font-semibold leading-6 hover:text-primary">
+        <h2 className="text-base font-semibold leading-6 hover:text-primary">
           {content.is_pinned ? <span className="mr-1.5 inline-block -translate-y-px rounded-[3px] bg-primary px-1.5 text-[10px] font-semibold leading-4 text-white">置顶</span> : null}
           {content.is_official ? <span className="mr-1.5 inline-block -translate-y-px rounded-[3px] bg-admin px-1.5 text-[10px] font-semibold leading-4 text-white">官方</span> : null}
           {content.title}
         </h2>
-        {content.summary ? <p className="mt-1 line-clamp-2 text-[13px] leading-6 text-muted-foreground">{content.summary}</p> : null}
+        {content.summary ? <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{content.summary}</p> : null}
       </Link>
       {content.type === 'video' && content.video_url ? (
         <VideoPlayer src={content.video_url} poster={content.cover || undefined} className="mt-2.5 aspect-video max-h-[420px] w-full" />
@@ -78,11 +78,11 @@ export function PostCard({ content: initial }: { content: Content }) {
       ) : null}
       {(content.category || content.tags?.length) ? (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          {content.category ? <Link href={`/category/${content.category.slug}`} className="rounded-sm bg-accent px-1.5 py-0.5 text-[11px] leading-4 text-accent-foreground">{content.category.name}</Link> : null}
-          {content.tags?.slice(0, 3).map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="text-[11px] text-muted-foreground hover:text-primary">#{tag.name}</Link>)}
+          {content.category ? <Link href={`/category/${content.category.slug}`} className="rounded-sm bg-accent px-1.5 py-0.5 text-xs leading-4 text-accent-foreground">{content.category.name}</Link> : null}
+          {content.tags?.slice(0, 3).map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="text-xs text-muted-foreground hover:text-primary">#{tag.name}</Link>)}
         </div>
       ) : null}
-      <div className="post-actions mt-3 flex items-center gap-5 border-t border-border pt-2.5 text-[12px] text-muted-foreground">
+      <div className="post-actions mt-3 flex items-center gap-5 pt-1 text-[12px] text-muted-foreground">
         {(site?.features.like !== false || content.liked) && <button aria-label="喜欢" aria-pressed={!!content.liked} onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.liked && 'text-primary')}><Heart className={cn('size-4', content.liked && 'fill-current')} />{formatCount(content.like_count)}</button>}
         <Link aria-label="评论" href={`${contentHref(content)}#comments`} className="stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5"><MessageCircle className="size-4" />{formatCount(content.comment_count)}</Link>
         {(site?.features.favorite !== false || content.favorited) && <button aria-label="收藏" aria-pressed={!!content.favorited} onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.favorited && 'text-primary')}><Bookmark className={cn('size-4', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}</button>}

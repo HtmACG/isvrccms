@@ -28,7 +28,7 @@ export default function CloudDrivePage() {
         {!user ? (authLoading ? <SettingsPageSkeleton /> : <p className="text-xs text-muted-foreground">登录后可使用云盘。</p>) : creator ? <CloudDrivePanel /> : (
           <div className="flex flex-col items-center gap-2.5 py-8 text-center">
             <HardDrive className="size-8 text-muted-foreground" />
-            <p className="text-[13px] font-medium">云盘仅对认证创作者开放</p>
+            <p className="text-sm font-medium">云盘仅对认证创作者开放</p>
             <p className="max-w-[320px] text-xs leading-5 text-muted-foreground">普通用户需先申请并通过创作者认证，之后即可上传自定义媒体并集中管理图片与视频。</p>
             <Button asChild size="sm"><Link href="/settings/creator">申请创作者认证</Link></Button>
           </div>

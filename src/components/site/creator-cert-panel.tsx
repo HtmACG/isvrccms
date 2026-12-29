@@ -54,7 +54,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
     return <div className="space-y-3"><Skeleton className="h-16 w-full rounded-md" /><Skeleton className="h-24 w-full rounded-md" /><Skeleton className="h-9 w-28 rounded-md" /></div>;
   }
   if (q.isError) {
-    return <div className="rounded-md border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">加载失败：{(q.error as Error)?.message || '请稍后重试'}</div>;
+    return <div className="rounded-lg bg-muted/40 px-4 py-3 text-xs text-muted-foreground">加载失败：{(q.error as Error)?.message || '请稍后重试'}</div>;
   }
 
   const statusChip = (s: string) => s === 'approved'
@@ -69,7 +69,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
         <div className="flex items-start gap-3 rounded-md border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-900 dark:bg-emerald-950/40">
           <BadgeCheck className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <div className="min-w-0 space-y-1">
-            <p className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300">你已是认证创作者</p>
+            <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">你已是认证创作者</p>
             <p className="text-xs text-muted-foreground">云盘与创作者中心已解锁，专有徽标已生效{app?.template_name ? `，当前认证类型：${app.template_name}` : ''}。</p>
           </div>
         </div>
@@ -79,7 +79,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
         <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50/60 p-3.5 dark:border-amber-900 dark:bg-amber-950/40">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-500" />
           <div className="min-w-0 space-y-1">
-            <p className="text-[13px] font-medium text-amber-700 dark:text-amber-300">创作者认证已通过，还差实名认证一步</p>
+            <p className="text-sm font-medium text-amber-700 dark:text-amber-300">创作者认证已通过，还差实名认证一步</p>
             <p className="text-xs text-muted-foreground">完成实名认证（姓名+身份证号）后即正式成为创作者，赠送 10G 云盘与专有徽标。</p>
             <Link href="/settings/realname" className="inline-block text-xs font-medium text-primary hover:underline">前往实名认证 →</Link>
           </div>
@@ -87,10 +87,10 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
       ) : null}
 
       {app && app.status === 'pending' ? (
-        <div className="rounded-md border border-border">
-          <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+        <div className="rounded-lg bg-muted/40">
+          <div className="flex items-center gap-2 px-4 py-3">
             <Clock3 className="size-4 text-amber-500" />
-            <span className="text-[13px] font-medium">认证申请审核中</span>
+            <span className="text-sm font-medium">认证申请审核中</span>
             <span className={`chip ml-auto ${statusChip('pending')}`}>审核中</span>
           </div>
           <div className="space-y-1.5 px-4 py-3 text-xs">
@@ -107,7 +107,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
         <div className="rounded-md border border-rose-200 bg-rose-50/60 p-3.5 dark:border-rose-900 dark:bg-rose-950/40">
           <div className="flex items-center gap-2">
             <ShieldAlert className="size-4 shrink-0 text-rose-500" />
-            <span className="text-[13px] font-medium text-rose-600 dark:text-rose-400">上次认证申请未通过</span>
+            <span className="text-sm font-medium text-rose-600 dark:text-rose-400">上次认证申请未通过</span>
             <span className={`chip ml-auto ${statusChip('rejected')}`}>已驳回</span>
           </div>
           <div className="mt-2 space-y-1 text-xs text-muted-foreground">
@@ -122,7 +122,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
       {canApply ? (
         <>
           <div>
-            <p className="mb-1.5 text-[13px]">认证类型</p>
+            <p className="mb-1.5 text-sm">认证类型</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {(data?.templates || []).map((t) => {
                 const active = t.id === templateId;
@@ -134,7 +134,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
                     onClick={() => setTemplateId(t.id)}
                     className={`rounded-md border px-3 py-2.5 text-left transition-colors ${active ? 'border-primary bg-accent' : 'border-border hover:border-primary/40'}`}
                   >
-                    <span className={`flex items-center gap-1.5 text-[13px] ${active ? 'font-medium text-primary' : ''}`}>
+                    <span className={`flex items-center gap-1.5 text-sm ${active ? 'font-medium text-primary' : ''}`}>
                       {active ? <BadgeCheck className="size-3.5 shrink-0" /> : null}{t.name}
                     </span>
                     {t.description ? <span className="mt-0.5 block text-xs text-muted-foreground">{t.description}</span> : null}
@@ -151,20 +151,20 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
           ) : null}
 
           <div>
-            <label className="mb-1.5 block text-[13px]">申请说明 <span className="text-xs text-muted-foreground">（{reason.length}/500）</span></label>
-            <Textarea rows={3} maxLength={500} className="text-[13px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="请介绍你的创作方向、代表作品或相关经历，便于审核" />
+            <label className="mb-1.5 block text-sm">申请说明 <span className="text-xs text-muted-foreground">（{reason.length}/500）</span></label>
+            <Textarea rows={3} maxLength={500} className="text-sm" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="请介绍你的创作方向、代表作品或相关经历，便于审核" />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-[13px]">
+            <label className="mb-1.5 block text-sm">
               证明材料{Number(selected?.need_materials) ? <span className="text-rose-500"> *</span> : <span className="text-xs text-muted-foreground">（选填）</span>}
             </label>
-            <Textarea rows={3} maxLength={1000} className="text-[13px]" value={materials} onChange={(e) => setMaterials(e.target.value)} placeholder="请填写作品链接或材料说明（如站内作品地址、外部平台主页等），每行一条" />
-            <p className="mt-1 text-[11px] text-muted-foreground">材料仅用于审核，展示在后台审核详情中，不会公开展示。</p>
+            <Textarea rows={3} maxLength={1000} className="text-sm" value={materials} onChange={(e) => setMaterials(e.target.value)} placeholder="请填写作品链接或材料说明（如站内作品地址、外部平台主页等），每行一条" />
+            <p className="mt-1 text-xs text-muted-foreground">材料仅用于审核，展示在后台审核详情中，不会公开展示。</p>
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-muted-foreground">通过认证后即可使用云盘与创作者中心功能。</p>
+            <p className="text-xs text-muted-foreground">通过认证后即可使用云盘与创作者中心功能。</p>
             <Button size="sm" onClick={submit} disabled={submitting}>{submitting ? '提交中…' : '提交认证申请'}</Button>
           </div>
         </>

@@ -105,14 +105,14 @@ function Shell({ title, extra, children, className, bodyClassName, loading = fal
     <div className={cn('card-surface p-3.5', className)}>
       {loading ? (
         /* 行骨架期间标题 / 角标也用骨架条，保证加载态纯净 */
-        <div className="mb-2.5 flex items-center gap-1.5 border-b border-border pb-2">
+        <div className="mb-2.5 flex items-center gap-1.5 pb-1">
           <Skeleton className="h-[18px] w-16" />
           {extra ? <Skeleton className="ml-auto h-2.5 w-8" /> : null}
         </div>
       ) : title ? (
-        <div className="mb-2.5 flex items-center gap-1.5 border-b border-border pb-2">
-          <h3 className="text-[15px] font-semibold">{title}</h3>
-          {extra ? <div className="ml-auto flex items-center gap-1 text-[11px]">{extra}</div> : null}
+        <div className="mb-2.5 flex items-center gap-1.5 pb-1">
+          <h3 className="text-base font-semibold">{title}</h3>
+          {extra ? <div className="ml-auto flex items-center gap-1 text-xs">{extra}</div> : null}
         </div>
       ) : null}
       <div className={bodyClassName}>{children}</div>
@@ -123,7 +123,7 @@ function Shell({ title, extra, children, className, bodyClassName, loading = fal
 function RankMark({ n }: { n: number }) {
   return n <= 3
     ? <img src={`/old/rank-${n}.svg`} alt={`第${n}名`} className="h-5 w-[18px] shrink-0" />
-    : <span className="stat-num grid size-5 shrink-0 place-items-center rounded-[5px] bg-muted text-[11px] font-semibold text-muted-foreground">{n}</span>;
+    : <span className="stat-num grid size-5 shrink-0 place-items-center rounded-[5px] bg-muted text-xs font-semibold text-muted-foreground">{n}</span>;
 }
 
 function contentHref(item: Content) {
@@ -194,11 +194,11 @@ function HotArticlesWidget({ block }: { block: BlockItem }) {
   });
   const rows = q.data?.items || [];
   return (
-    <Shell title={listTitle(block, '文章')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-[11px] font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
+    <Shell title={listTitle(block, '文章')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-xs font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
       {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="rank" /> : rows.length ? rows.map((item, i) => (
-        <Link key={item.id} href={`/article/${item.slug || item.id}`} className="flex items-center gap-2 border-b border-border/60 py-1.5 last:border-0">
+        <Link key={item.id} href={`/article/${item.slug || item.id}`} className="flex items-center gap-2 py-1.5">
           {showRank ? <RankMark n={i + 1} /> : null}
-          <span className="min-w-0 flex-1 truncate text-[13px] hover:text-primary">{item.title}</span>
+          <span className="min-w-0 flex-1 truncate text-sm hover:text-primary">{item.title}</span>
           {showTime ? <span className="shrink-0 text-xs text-muted-foreground/70">{timeAgo(item.published_at || item.created_at)}</span> : null}
         </Link>
       )) : <div className="py-2.5 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无内容</p></div>}
@@ -220,7 +220,7 @@ function HotPostsWidget({ block }: { block: BlockItem }) {
   });
   const rows = q.data?.items || [];
   return (
-    <Shell title={listTitle(block, '帖子')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-[11px] font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
+    <Shell title={listTitle(block, '帖子')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-xs font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
       {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
         <ol className="space-y-2.5">
           {rows.map((item, i) => (
@@ -229,13 +229,13 @@ function HotPostsWidget({ block }: { block: BlockItem }) {
               <div className="min-w-0 flex-1">
                 <Link href={`/detail/${item.id}`} className="line-clamp-1 hover:text-primary">{item.title || '无标题'}</Link>
                 {showAuthor || showComments ? (
-                  <p className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
+                  <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                     {showAuthor ? <span className="truncate">{item.author?.nickname || '匿名'}</span> : null}
                     {showComments ? <span className="inline-flex shrink-0 items-center gap-0.5"><MessageCircle className="size-2.5" />{formatCount(item.comment_count || 0)}</span> : null}
                   </p>
                 ) : null}
               </div>
-              {showTime ? <span className="shrink-0 text-[10px] text-muted-foreground/70">{timeAgo(item.published_at || item.created_at)}</span> : null}
+              {showTime ? <span className="shrink-0 text-xs text-muted-foreground/70">{timeAgo(item.published_at || item.created_at)}</span> : null}
             </li>
           ))}
         </ol>
@@ -256,11 +256,11 @@ function VideosWidget({ block }: { block: BlockItem }) {
   });
   const rows = q.data?.items || [];
   return (
-    <Shell title={listTitle(block, '视频')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-[11px] font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
+    <Shell title={listTitle(block, '视频')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-xs font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
       {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="rank" /> : rows.length ? rows.map((item, i) => (
-        <Link key={item.id} href={`/video/${item.id}`} className="flex items-center gap-2 border-b border-border/60 py-1.5 last:border-0">
+        <Link key={item.id} href={`/video/${item.id}`} className="flex items-center gap-2 py-1.5">
           {showRank ? <RankMark n={i + 1} /> : null}
-          <span className="min-w-0 flex-1 truncate text-[13px] hover:text-primary">{item.title || '未命名视频'}</span>
+          <span className="min-w-0 flex-1 truncate text-sm hover:text-primary">{item.title || '未命名视频'}</span>
           {showViews ? <span className="stat-num shrink-0 text-xs text-muted-foreground/70">{formatCount(item.view_count)} 播放</span> : null}
         </Link>
       )) : <div className="py-2.5 text-center"><img src="/brand/clapper.png" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无视频</p></div>}
@@ -288,7 +288,6 @@ function RecentCommentsWidget({ block }: { block: BlockItem }) {
   /* 参考样式：头像+昵称+右对齐日期 一行，下方整宽软蓝圆角气泡，
      气泡顶部左上倒三角尾巴尖端向上对正头像；表情按行内小图真实渲染。
      头像 / 用户名 / 时间 / 内容 / 来源均可在后台「设置」弹窗里单独开关 */
-  const md = (s: string) => { const d = new Date(s); return `${d.getMonth() + 1}月${d.getDate()}日`; };
   return (
     <Shell title={block.title || '最近评论'} extra={<MessageCircle className="size-3.5 text-muted-foreground" />}>
       {rows.map((c) => (
@@ -296,8 +295,8 @@ function RecentCommentsWidget({ block }: { block: BlockItem }) {
           {showAvatar || showName || showTime ? (
             <span className="flex items-center gap-2">
               {showAvatar ? <UserAvatar user={c.author} size={32} /> : null}
-              {showName ? <b className="min-w-0 flex-1 truncate text-[13px] font-medium">{c.author?.nickname || '匿名用户'}</b> : <span className="flex-1" />}
-              {showTime ? <span className="shrink-0 text-[11px] text-muted-foreground/70">{md(c.created_at)}</span> : null}
+              {showName ? <b className="min-w-0 flex-1 truncate text-sm font-medium">{c.author?.nickname || '匿名用户'}</b> : <span className="flex-1" />}
+              {showTime ? <span className="shrink-0 text-xs text-muted-foreground/70">{formatDate(c.created_at)}</span> : null}
             </span>
           ) : null}
           {showContent ? (
@@ -305,7 +304,7 @@ function RecentCommentsWidget({ block }: { block: BlockItem }) {
               <span className="line-clamp-2 block">{renderCommentContent(c.content, 'sm', { plainMention: true, inlineSticker: true })}</span>
             </span>
           ) : null}
-          {showSource ? <span className="mt-1.5 line-clamp-1 block text-[11px] text-muted-foreground/70">评论于《{c.content_title || '未命名内容'}》</span> : null}
+          {showSource ? <span className="mt-1.5 line-clamp-1 block text-xs text-muted-foreground/70">评论于《{c.content_title || '未命名内容'}》</span> : null}
         </Link>
       ))}
     </Shell>
@@ -349,6 +348,8 @@ function AuthorWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
   const showRecent = blockOption(block, 'showRecent', true);
   const recentCount = blockOption(block, 'recentCount', 3);
   const profile = ctx?.authorProfile;
+  const stats = profile?.user?.stats ?? author.stats;
+  const joined = formatDate(profile?.user?.created_at || author.created_at);
   const recent = showRecent ? ((profile?.articles?.length ? profile.articles : profile?.contents) || []).slice(0, recentCount) : [];
   return (
     <Shell className="p-4">
@@ -358,23 +359,19 @@ function AuthorWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
           <div className="flex items-center gap-1.5">
             <Link href={`/furid/${author.fur_id}`} className="truncate text-sm font-semibold hover:text-primary">{author.nickname}</Link>
           </div>
-          {showBio ? <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-muted-foreground">{author.bio || '这个人很神秘，什么都没有写'}</p> : null}
+          {showBio ? <p className="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground">{author.bio || '这个人很神秘，什么都没有写'}</p> : null}
         </div>
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-1.5 text-[10px] leading-4">
-        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-muted-foreground">加入于 {formatDate(profile?.user?.created_at || author.created_at)}</span>
-        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-muted-foreground">创作 {formatCount(author.stats?.posts || 0)} 篇</span>
-      </div>
-      {showStats ? (
-        <div className="mt-3 grid grid-cols-3 border-t border-border pt-3 text-xs">
-          <div><b className="stat-num block">{formatCount(author.stats?.posts || 0)}</b><span className="text-[10px] text-muted-foreground">发布</span></div>
-          <div><b className="stat-num block">{formatCount(author.stats?.followers || 0)}</b><span className="text-[10px] text-muted-foreground">粉丝</span></div>
-          <div><b className="stat-num block">{formatCount(author.stats?.following || 0)}</b><span className="text-[10px] text-muted-foreground">关注</span></div>
+      {joined && <p className="mt-2 text-xs text-muted-foreground">加入于 {joined}</p>}
+      {showStats && stats ? (
+        <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+          {([['发布', stats.posts], ['粉丝', stats.followers], ['关注', stats.following]] as const).map(([label, count]) =>
+            count != null && <div key={label}><b className="stat-num block text-sm font-semibold">{formatCount(count)}</b><span className="text-muted-foreground">{label}</span></div>)}
         </div>
       ) : null}
       {recent.length ? (
         <div className="mt-3 border-t border-border pt-3">
-          <h4 className="mb-2 text-[11px] font-semibold text-muted-foreground">最近发布</h4>
+          <h4 className="mb-2 text-xs font-semibold text-muted-foreground">最近发布</h4>
           <div className="space-y-2">
             {recent.map((w) => (
               <Link key={w.id} href={contentHref(w)} className="group flex items-center gap-2">
@@ -384,7 +381,7 @@ function AuthorWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
                   </span>
                 ) : null}
                 <span className="min-w-0 flex-1 truncate text-xs group-hover:text-primary">{w.title}</span>
-                <span className="stat-num shrink-0 text-[10px] text-muted-foreground/70">{formatCount(w.view_count)}</span>
+                <span className="stat-num shrink-0 text-xs text-muted-foreground/70">{formatCount(w.view_count)}</span>
               </Link>
             ))}
           </div>
@@ -406,7 +403,7 @@ function RelatedWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
           <Link key={item.id} href={contentHref(item)} className="block">
             <p className="line-clamp-2 text-xs leading-5 hover:text-primary">{item.title}</p>
             {showAuthor || showViews ? (
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {showAuthor ? item.author?.nickname : null}
                 {showAuthor && showViews ? ' · ' : null}
                 {showViews ? `${formatCount(item.view_count)} 浏览` : null}
@@ -423,7 +420,7 @@ function ReportWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
   if (!ctx?.onReport) return null;
   const text = blockOption(block, 'text', '');
   return (
-    <div className="card-surface p-4 text-[11px] leading-6 text-muted-foreground">
+    <div className="card-surface p-4 text-xs leading-6 text-muted-foreground">
       {text || '发现违规内容？'}<button className="text-primary" onClick={ctx.onReport}>举报该内容</button>{text ? '' : '，我们会尽快处理。'}
     </div>
   );
@@ -440,7 +437,7 @@ function LiveWidget({ block }: { block: BlockItem }) {
   const q = useQuery({ queryKey: ['widget-activities', limit], queryFn: () => api<any[]>('/activities'), staleTime: 30_000 });
   const items = (q.data || []).slice(0, limit);
   return (
-    <Shell title={block.title || '实时动态'} loading={q.isLoading} extra={<span className="flex items-center gap-1 text-[9px] font-semibold text-primary">LIVE<i className="size-1.5 animate-pulse rounded-full bg-primary" /></span>}>
+    <Shell title={block.title || '社区动态'} loading={q.isLoading}>
       {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="avatar" /> : items.length ? (
         <div className="space-y-3">
           {items.map((it, i) => {
@@ -448,8 +445,8 @@ function LiveWidget({ block }: { block: BlockItem }) {
               <>
                 {showAvatar ? <UserAvatar user={it.actor} size={36} /> : null}
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-xs"><span className="truncate font-medium">{it.actor?.nickname || '神秘用户'}</span>{showTime ? <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">{timeAgo(it.at)}</span> : null}</p>
-                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{FEED_VERB[it.type] || '互动了'} <b className="font-medium text-foreground/80">{it.type === 'post' ? '一条新帖子' : `${it.target_name || '的内容'}${it.type === 'follow' ? '' : ' 的内容'}`}</b></p>
+                  <p className="flex items-center gap-2 text-xs"><span className="truncate font-medium">{it.actor?.nickname || '神秘用户'}</span>{showTime ? <span className="ml-auto shrink-0 text-xs text-muted-foreground">{timeAgo(it.at)}</span> : null}</p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{FEED_VERB[it.type] || '互动了'} <b className="font-medium text-foreground/80">{it.type === 'post' ? '一条新帖子' : `${it.target_name || '的内容'}${it.type === 'follow' ? '' : ' 的内容'}`}</b></p>
                 </div>
               </>
             );
@@ -458,7 +455,7 @@ function LiveWidget({ block }: { block: BlockItem }) {
               : <Link key={i} href={`/furid/${it.actor?.fur_id}`} className="flex gap-2.5 hover:opacity-80">{inner}</Link>;
           })}
         </div>
-      ) : <div className="py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-[11px] text-muted-foreground">暂无动态</p></div>}
+      ) : <div className="py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground">{q.isError ? '暂时无法加载动态' : '发帖、评论或关注他人后，动态会显示在这里。'}</p></div>}
     </Shell>
   );
 }
@@ -482,7 +479,7 @@ function RandomWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
     <Shell
       title={block.title || '随便看看'}
       loading={fallback.isLoading && !pool.length}
-      extra={showShuffle ? <button onClick={shuffle} className="inline-flex items-center gap-1 text-[10px] font-normal text-muted-foreground transition-colors hover:text-primary"><RefreshCw className="size-3" />换一批</button> : undefined}
+      extra={showShuffle ? <button onClick={shuffle} className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground transition-colors hover:text-primary"><RefreshCw className="size-3" />换一批</button> : undefined}
     >
       {fallback.isLoading && !pool.length ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
         <div className="space-y-3">
@@ -491,13 +488,13 @@ function RandomWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
               <RankMark n={i + 1} />
               <div className="min-w-0">
                 <p className="line-clamp-1 text-xs font-medium hover:text-primary">{item.title}</p>
-                {showSummary && item.summary ? <p className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">{item.summary}</p> : null}
-                {showMeta ? <p className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><MessageCircle className="size-3" />{formatCount(item.comment_count || 0)} 评论 · {item.author?.nickname}</p> : null}
+                {showSummary && item.summary ? <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.summary}</p> : null}
+                {showMeta ? <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><MessageCircle className="size-3" />{formatCount(item.comment_count || 0)} 评论 · {item.author?.nickname}</p> : null}
               </div>
             </Link>
           ))}
         </div>
-      ) : <div className="py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-[11px] text-muted-foreground">暂无内容</p></div>}
+      ) : <div className="py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground">暂无内容</p></div>}
     </Shell>
   );
 }
@@ -518,15 +515,15 @@ function StatsWidget({ block }: { block: BlockItem }) {
     { label: '论坛帖子', value: stats.posts, on: blockOption(block, 'showPosts', true) },
     { label: '文章', value: stats.articles, on: blockOption(block, 'showArticles', true) },
     { label: '图文', value: stats.works, on: blockOption(block, 'showWorks', true) },
-  ].filter((row) => row.on);
+  ].filter((row) => row.on && row.value != null);
   if (!rows.length) return null;
   return (
     <Shell title={block.title || '站点数据'} extra={<ChartNoAxesColumn className="size-3.5 text-muted-foreground" />}>
       <div className="grid grid-cols-2 gap-2">
         {rows.map((row) => (
           <div key={row.label} className="rounded-md bg-muted px-2.5 py-2">
-            <b className="stat-num block text-sm">{formatCount(row.value || 0)}</b>
-            <span className="text-[10px] text-muted-foreground">{row.label}</span>
+            <b className="stat-num block text-sm">{formatCount(row.value)}</b>
+            <span className="text-xs text-muted-foreground">{row.label}</span>
           </div>
         ))}
       </div>
@@ -550,7 +547,7 @@ function LinksWidget({ block }: { block: BlockItem }) {
     <Shell title={block.title || '友情链接'}>
       <div className="flex flex-wrap gap-1.5">
         {rows.map((l) => (
-          <a key={l.id} href={l.url} target={newTab ? '_blank' : undefined} rel={newTab ? 'noreferrer noopener' : undefined} className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary hover:text-primary">
+          <a key={l.id} href={l.url} target={newTab ? '_blank' : undefined} rel={newTab ? 'noreferrer noopener' : undefined} className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary">
             {showLogo ? (l.logo ? <MediaImage src={l.logo} alt="" compact sizes="16px" thumbSquare className="size-3.5 rounded-sm object-cover" /> : <Activity className="size-3" />) : null}{l.name}
           </a>
         ))}

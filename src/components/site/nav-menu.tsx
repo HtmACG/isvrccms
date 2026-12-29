@@ -97,7 +97,7 @@ function DropdownRow({ item, depth, pathname, homePath, closeAll }: { item: NavI
   };
   const active = itemActive(item, pathname, homePath);
   const rowCls = cn(
-    'flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] transition-colors hover:bg-muted/70',
+    'flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm transition-colors hover:bg-muted/70',
     active ? 'font-medium text-primary-ink' : 'text-foreground/85',
   );
   if (!hasChildren) {
@@ -163,7 +163,7 @@ function DesktopDropdown({ item, pathname, homePath }: { item: NavItemConfig; pa
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
+          'relative flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors',
           active ? 'font-semibold text-primary-ink' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
           open && 'bg-muted text-foreground',
         )}
@@ -205,7 +205,7 @@ export function DesktopNav({ items, homePath = '/' }: { items: NavItemConfig[]; 
             key={item.id}
             item={item}
             className={cn(
-              'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
+              'relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors',
               active ? 'font-semibold text-primary-ink' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
           >
