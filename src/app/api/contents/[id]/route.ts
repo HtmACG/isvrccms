@@ -21,9 +21,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (row.status !== 'published' && !privileged) throw new ApiError(404, '内容不存在', 'not_found');
     // 可见性：私密/仅关注者内容对无关访客按不存在处理
     if (!preview && !(await canViewContent(row, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
-    const bumped = !(await seenToday(`view:${viewer?.id || clientIp(request)}:${row.id}`));
+    // 草稿仅供续写和预览。增加浏览量也会触发 updated_at 自动更新，打乱草稿顺序。
+    const recordView = row.status !== 'draft';
+    const bumped = recordView && !(await seenToday(`view:${viewer?.id || clientIp(request)}:${row.id}`));
     if (bumped) await execute('UPDATE contents SET view_count=view_count+1 WHERE id=?', [row.id]);
-    if (viewer) await execute('INSERT INTO view_history (user_id,content_id,viewed_at) VALUES (?,?,NOW()) ON DUPLICATE KEY UPDATE viewed_at=NOW()', [viewer.id, row.id]);
+    if (recordView && viewer) await execute('INSERT INTO view_history (user_id,content_id,viewed_at) VALUES (?,?,NOW()) ON DUPLICATE KEY UPDATE viewed_at=NOW()', [viewer.id, row.id]);
     const item = contentFromRow({ ...row, view_count: (row.view_count || 0) + (bumped ? 1 : 0) });
     await hydrateTags([item]);
     if (item.author) {
