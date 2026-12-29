@@ -20,8 +20,10 @@ export async function GET(request: NextRequest) {
     if (!member) throw new ApiError(403, '没有权限', 'forbidden');
     const before = Number(url.searchParams.get('before') || 0);
     if (!Number.isSafeInteger(before) || before < 0) throw new ApiError(400, '游标无效');
+    // MySQL 5.7 在选择消息正文时偏向旧的时间索引，按会话、状态和 id 翻页可直接倒序取 50 条。
     const rows = await query<any>(
-      `SELECT m.*,u.nickname,u.avatar FROM messages m LEFT JOIN users u ON u.id=m.sender_id
+      `SELECT m.*,u.nickname,u.avatar FROM messages m USE INDEX (idx_messages_visible)
+       LEFT JOIN users u ON u.id=m.sender_id
        WHERE m.conversation_id=? AND (?=0 OR m.id<?) AND m.status='sent'
        AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.user_id=? AND h.message_id=m.id)
        ORDER BY m.id DESC LIMIT 50`,[conversationId,before,before,viewer.id]);

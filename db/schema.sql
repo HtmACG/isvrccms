@@ -321,7 +321,8 @@ CREATE TABLE IF NOT EXISTS messages (
   mentions TEXT DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  KEY idx_messages_conversation (conversation_id, created_at)
+  KEY idx_messages_conversation (conversation_id, created_at),
+  KEY idx_messages_visible (conversation_id, status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 消息本地删除（仅本人不可见；旧版 chat_message_hides 同口径）
@@ -403,6 +404,7 @@ CREATE TABLE IF NOT EXISTS media_files (
   ip VARCHAR(45) DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  KEY idx_media_user (user_id),
   KEY idx_media_kind (kind),
   KEY idx_media_url (url)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -502,6 +504,7 @@ CREATE TABLE IF NOT EXISTS cert_applications (
   expire_at DATETIME DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_cert_user_status (user_id, status),
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

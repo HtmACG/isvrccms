@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
 import { deleteMedia } from '@/lib/media';
-import path from 'node:path';
-import { query, one, execute } from '@/lib/db';
+import { query, one } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
 import { assertCreator } from '@/lib/creator';
 import { POST as uploadPost } from '@/app/api/upload/route';
@@ -27,13 +26,21 @@ export async function GET(request: NextRequest) {
     const kind = KINDS.includes(String(sp.get('kind'))) ? String(sp.get('kind')) : 'all';
     const where = kind === 'all' ? BASE_WHERE : `${BASE_WHERE} AND kind=?`;
     const args: unknown[] = kind === 'all' ? [viewer.id] : [viewer.id, kind];
-    const list = await query<any>(`SELECT id,url,name,kind,size,width,height,duration,storage_driver,created_at FROM media_files WHERE ${where} ORDER BY id DESC LIMIT ? OFFSET ?`, [...args, pageSize, (page - 1) * pageSize]);
-    const count = await one<{ c: number }>(`SELECT COUNT(*) c FROM media_files WHERE ${where}`, args);
-    const sum = await one<{ totalCount: number; totalSize: number }>(`SELECT COUNT(*) totalCount, COALESCE(SUM(size),0) totalSize FROM media_files WHERE ${BASE_WHERE}`, [viewer.id]);
-    const kinds = await query<{ kind: string; c: number }>(`SELECT kind, COUNT(*) c FROM media_files WHERE ${BASE_WHERE} GROUP BY kind`, [viewer.id]);
+    const [list, kinds] = await Promise.all([
+      query<any>(`SELECT id,url,name,kind,size,width,height,duration,storage_driver,created_at FROM media_files WHERE ${where} ORDER BY id DESC LIMIT ? OFFSET ?`, [...args, pageSize, (page - 1) * pageSize]),
+      query<{ kind: string; count: number; bytes: string }>(
+        'SELECT kind, COUNT(*) AS count, SUM(size) AS bytes FROM media_files WHERE ' + BASE_WHERE + ' GROUP BY kind',
+        [viewer.id]),
+    ]);
     const byKind: Record<string, number> = {};
-    for (const k of kinds) byKind[k.kind] = Number(k.c);
-    return ok({ list, total: Number(count?.c || 0), stats: { totalCount: Number(sum?.totalCount || 0), totalSize: Number(sum?.totalSize || 0), byKind } });
+    let totalCount = 0, totalSize = 0;
+    for (const row of kinds) {
+      byKind[row.kind] = Number(row.count);
+      totalCount += byKind[row.kind];
+      totalSize += Number(row.bytes);
+    }
+    const total = kind === 'all' ? totalCount : (byKind[kind] || 0);
+    return ok({ list, total, stats: { totalCount, totalSize, byKind } });
   } catch (error) { return fail(error); }
 }
 
