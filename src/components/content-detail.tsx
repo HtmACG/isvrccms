@@ -108,7 +108,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
     onReport: () => setReportOpen(true),
   };
   return (
-    <div className={cn('page-wrap py-4', reading && 'reading-wrap')} data-reading-active={reading ? 'true' : undefined}>
+    <div className={cn('page-wrap content-view py-4', reading && 'reading-wrap')} data-reading-active={reading ? 'true' : undefined}>
       <FloatingActions
         content={content}
         onLike={() => act('like')}
@@ -152,17 +152,17 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
               <UserAvatar user={author} size={36} link badges />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <Link href={`/furid/${author?.fur_id}`} className="text-sm font-medium hover:text-primary">{author?.nickname}</Link>
+                  <Link href={`/furid/${author?.fur_id}`} className="truncate text-sm font-medium hover:text-primary">{author?.nickname}</Link>
                 </div>
                 <p className="text-xs text-muted-foreground">{isVideo ? (author?.bio || '创作者') : `${formatDate(content.published_at)}${content.ip_location ? ` · IP属地：${content.ip_location}` : ''}${content.location ? ` · ${content.location}` : ''}`}</p>
               </div>
-              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:h-9 max-md:px-4 max-md:text-xs" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
-              <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:grid max-md:size-9 max-md:place-items-center max-md:p-0 max-md:active:bg-muted" onClick={() => setReportOpen(true)} aria-label="更多操作"><MoreHorizontal className="size-4" /></button>
+              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:h-11 max-md:shrink-0 max-md:rounded-xl max-md:bg-accent max-md:text-[13px] max-md:text-primary-ink" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
+              <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:grid max-md:size-11 max-md:shrink-0 max-md:place-items-center max-md:p-0 max-md:active:bg-muted" onClick={() => setReportOpen(true)} aria-label="更多操作"><MoreHorizontal className="size-4" /></button>
             </div>
             {!isVideo ? (
               <>
                 <h1 className="mt-4 text-[22px] font-bold leading-8 sm:text-[24px]">{content.title}</h1>
-                {content.summary && (type === 'article' || content.summary !== content.content?.replace(/<[^>]*>/g, '').trim()) ? <p className="mt-2 text-sm leading-6 text-muted-foreground max-md:text-[15px] max-md:leading-7 max-md:text-secondary-foreground/85">{content.summary}</p> : null}
+                {content.summary && (type === 'work' || content.summary !== content.content?.replace(/<[^>]*>/g, '').trim()) ? <p className="mt-2 text-sm leading-6 text-muted-foreground max-md:text-[15px] max-md:leading-7 max-md:text-secondary-foreground/85">{content.summary}</p> : null}
                 {type === 'work' && gallery.length ? (
                   <div className="mt-4 space-y-2">
                     {gallery.map((src, i) => (
@@ -186,6 +186,15 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                   <>
                     <TocCollapse toc={toc} />
                     <RichContent html={content.content || ''} className="rich-text mt-4" onToc={setToc} />
+                    {type === 'post' && gallery.length > 0 && !/<img\b/i.test(content.content || '') ? (
+                      <div className={cn('mt-3 grid gap-1.5', gallery.length === 2 ? 'grid-cols-2' : gallery.length > 2 && 'grid-cols-3')}>
+                        {gallery.map((src, i) => (
+                          <button key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="overflow-hidden rounded-xl bg-muted">
+                            <MediaImage src={src} alt="" loading="lazy" thumbSquare={gallery.length > 1} className={gallery.length > 1 ? 'aspect-square w-full object-cover' : 'max-h-[60vh] w-full object-contain'} />
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                   </>
                 )}
               </>
@@ -198,7 +207,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 {content.tags?.map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="chip px-2 py-1 hover:text-primary max-md:px-2.5 max-md:py-1.5">#{tag.name}</Link>)}
               </div>
             ) : null}
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <div className="detail-actions mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
               {(site?.features.like !== false || content.liked) && <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />}
               {(site?.features.favorite !== false || content.favorited) && <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />}
               <ActionButton icon={<MessageCircle className="size-4" />} count={content.comment_count} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
@@ -248,7 +257,7 @@ function contentHref(content: Content) {
 
 function ActionButton({ icon, count, label, active, onClick }: { icon: React.ReactNode; count: number; label: string; active?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[12px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-[13px] max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
+    <button aria-label={label} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[12px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-[13px] max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
       {icon}{formatCount(count)}<span className="hidden sm:inline">{label}</span>
     </button>
   );
@@ -294,6 +303,7 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
   const site = useSite();
   const { openLogin } = useLoginDialog();
   const [value, setValue] = React.useState('');
+  const comments = React.useRef<HTMLElement>(null);
   const [replyTo, setReplyTo] = React.useState<Comment | null>(null);
   const [sort, setSort] = React.useState<'hot' | 'new'>('hot');
   const [refresh, setRefresh] = React.useState(0);
@@ -343,6 +353,10 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
   };
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
   const q = useQuery({ queryKey: ['comments', contentId, sort, refresh, preview], queryFn: () => api<{ items: Comment[]; total: number; allowComment: boolean }>(`/contents/${contentId}/comments?sort=${sort}` + '&preview=' + Number(preview)) });
+  const loaded = !!q.data;
+  React.useEffect(() => {
+    if (loaded && location.hash === '#comments') comments.current?.scrollIntoView({ block: 'start' });
+  }, [contentId, loaded]);
   const submit = async () => {
     if (!user) return toast.error('请先登录');
     if (!value.trim()) return;
@@ -356,7 +370,7 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
     } catch (e) { toast.error((e as Error).message); }
   };
   return (
-    <section id="comments" className={className ?? 'card-surface mt-4 p-4 sm:p-5'}>
+    <section ref={comments} id="comments" className={className ?? 'card-surface mt-4 p-4 sm:p-5'}>
       <div className="flex items-center gap-4 border-b border-border pb-3">
         <h2 className="text-[15px] font-semibold">评论<span className="stat-num ml-1.5 text-xs font-normal text-muted-foreground">{q.data?.total || 0}</span></h2>
         {enabled ? (

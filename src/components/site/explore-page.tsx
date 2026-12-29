@@ -53,7 +53,7 @@ export function ExplorePage() {
   if (query.data) booted.current = true;
   if (query.isLoading && !booted.current) {
     return (
-      <div className="page-wrap py-4 md:py-5">
+      <div className="page-wrap gallery py-4 md:py-5">
         <div className={cn('grid gap-4', sideBlocks.length && 'min-[1101px]:grid-cols-[minmax(0,1fr)_300px]')}>
           <div className="min-w-0">
             <div className="tab-row card-surface mb-4 px-3">
@@ -71,7 +71,7 @@ export function ExplorePage() {
     );
   }
   return (
-    <div className="page-wrap py-4 md:py-5">
+    <div className="page-wrap gallery py-4 md:py-5">
       <div className={cn('grid gap-4', sideBlocks.length && 'min-[1101px]:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0">
           {/* 分类栏与首页同款下划线选项卡 */}
@@ -83,6 +83,8 @@ export function ExplorePage() {
           <MainBlocks page="explore" className="mb-4" />
           {query.isLoading ? (
             <WorkMasonrySkeleton count={30} narrow={sideBlocks.length > 0} />
+          ) : query.isError ? (
+            <button className="card-surface min-h-11 w-full" onClick={() => void query.refetch()}>加载失败，点击重试</button>
           ) : items.length ? (
             <div className={cn('columns-2 gap-2.5 min-[769px]:columns-3 min-[769px]:gap-3.5', sideBlocks.length ? 'min-[1101px]:columns-3' : 'min-[1101px]:columns-4')}>
               {items.map((w) => {
@@ -90,7 +92,7 @@ export function ExplorePage() {
                 const href = w.type === 'video' ? `/video/${w.id}` : `/work/${w.id}`;
                 const onClick = w.type !== 'video' && desktop && site?.features?.linkBlank !== true ? (e: React.MouseEvent) => { e.preventDefault(); setViewId(w.id); } : undefined;
                 return (
-                  <Link key={w.id} href={href} onClick={onClick} data-inplace={onClick ? '1' : undefined} className="group mb-4 block break-inside-avoid min-[769px]:mb-6">
+                  <Link key={w.id} href={href} onClick={onClick} data-inplace={onClick ? '1' : undefined} className="gallery-item group mb-4 block break-inside-avoid min-[769px]:mb-6">
                     <div className="relative overflow-hidden rounded-lg bg-muted">
                       {cover ? <MediaImage src={cover} alt={w.title || ''} loading="lazy" sizes="(max-width: 768px) 48vw, (max-width: 1100px) 32vw, 240px" className="block h-auto w-full" fallbackClassName="aspect-[3/4]" /> : <div className="h-[200px] w-full" />}
                       {w.type === 'video' ? <span className="absolute right-2 top-2 rounded-md bg-black/55 p-1 text-white"><Video className="size-3.5" /></span> : null}

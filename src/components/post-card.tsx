@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { Dialog, DialogContent, DialogTitle, SHEET_CLASS } from '@/components/ui/dialog';
+import { SheetHandle } from './site/sheet-handle';
 import { ReportDialog } from '@/components/content-detail';
 import { useShareSheet } from '@/components/site/share-sheet';
 import { useSite } from '@/components/site-provider';
@@ -51,12 +52,12 @@ export function PostCard({ content: initial }: { content: Content }) {
   };
   const share = () => openShare({ url: `${location.origin}${contentHref(content)}`, title: content.title });
   return (
-    <article className="card-surface p-4">
+    <article className="post-card card-surface p-4">
       <div className="flex items-center gap-2.5">
         <UserAvatar user={content.author} size={34} link badges />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <Link href={`/furid/${content.author?.fur_id || ''}`} className="text-[13px] font-medium hover:text-primary">{content.author?.nickname || '匿名'}</Link>
+            <Link href={`/furid/${content.author?.fur_id || ''}`} className="truncate text-[13px] font-medium hover:text-primary">{content.author?.nickname || '匿名'}</Link>
           </div>
           <p className="text-[11px] text-muted-foreground">{timeAgo(content.published_at || content.created_at)}{content.ip_location ? ` · IP属地：${content.ip_location}` : ''}{content.location ? ` · ${content.location}` : ''}</p>
         </div>
@@ -87,10 +88,10 @@ export function PostCard({ content: initial }: { content: Content }) {
           {content.tags?.slice(0, 3).map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="text-[11px] text-muted-foreground hover:text-primary">#{tag.name}</Link>)}
         </div>
       ) : null}
-      <div className="mt-3 flex items-center gap-5 border-t border-border pt-2.5 text-[12px] text-muted-foreground">
-        {(site?.features.like !== false || content.liked) && <button onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.liked && 'text-primary')}><Heart className={cn('size-4', content.liked && 'fill-current')} />{formatCount(content.like_count)}</button>}
-        <Link href={`${contentHref(content)}#comments`} className="stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5"><MessageCircle className="size-4" />{formatCount(content.comment_count)}</Link>
-        {(site?.features.favorite !== false || content.favorited) && <button onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.favorited && 'text-primary')}><Bookmark className={cn('size-4', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}</button>}
+      <div className="post-actions mt-3 flex items-center gap-5 border-t border-border pt-2.5 text-[12px] text-muted-foreground">
+        {(site?.features.like !== false || content.liked) && <button aria-label="喜欢" aria-pressed={!!content.liked} onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.liked && 'text-primary')}><Heart className={cn('size-4', content.liked && 'fill-current')} />{formatCount(content.like_count)}</button>}
+        <Link aria-label="评论" href={`${contentHref(content)}#comments`} className="stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5"><MessageCircle className="size-4" />{formatCount(content.comment_count)}</Link>
+        {(site?.features.favorite !== false || content.favorited) && <button aria-label="收藏" aria-pressed={!!content.favorited} onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.favorited && 'text-primary')}><Bookmark className={cn('size-4', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}</button>}
         {(site?.features.share !== false) && <button onClick={share} className="ml-auto inline-flex items-center gap-1 hover:text-primary"><Share2 className="size-4" />分享</button>}
       </div>
       {viewOpen ? <WorkModal id={content.id} onClose={() => setViewOpen(false)} /> : null}
@@ -98,7 +99,7 @@ export function PostCard({ content: initial }: { content: Content }) {
         {/* PC 居中态：显示标题行给关闭按钮留位、隐藏移动端拖拽条；禁用自动聚焦，避免首行焦点描边被圆角容器裁成一条杂线 */}
         <DialogContent className={cn('max-w-sm gap-0 p-0', SHEET_CLASS)} onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogTitle className="sr-only md:not-sr-only md:block md:px-4 md:pb-1.5 md:pt-3.5 md:text-sm">内容操作</DialogTitle>
-          <div className="mx-auto mb-1 mt-3 h-1 w-9 rounded-full bg-muted md:hidden" />
+          <SheetHandle close={() => setMoreOpen(false)} />
           <div className="m-2 overflow-hidden rounded-lg bg-muted/60">
             {(site?.features.like !== false || content.liked) && <button onClick={() => { act('like'); setMoreOpen(false); }} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
               <Heart className={cn('size-4', content.liked ? 'fill-current text-primary' : 'text-muted-foreground')} />{content.liked ? '取消喜欢' : '喜欢'}

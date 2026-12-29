@@ -29,8 +29,8 @@ export function AgreementDialog() {
           <span className="mt-2 block">点击「同意并继续」即表示您已阅读、理解并同意以上全部内容；若您不同意，将无法使用本平台的完整服务，仅可浏览公开内容。</span>
         </DialogDescription>
         <div className="mt-2 flex flex-col items-center gap-2">
-          <Button className="w-full" onClick={agree}>同意并继续</Button>
-          <button className="text-xs text-muted-foreground" onClick={() => setOpen(false)}>不同意</button>
+          <Button className="w-full max-md:h-11" onClick={agree}>同意并继续</Button>
+          <button className="text-xs text-muted-foreground max-md:min-h-11 max-md:px-4" onClick={() => setOpen(false)}>不同意</button>
         </div>
       </DialogContent>
     </Dialog>

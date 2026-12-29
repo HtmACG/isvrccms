@@ -79,7 +79,7 @@ function MobileNavNode({ item, depth, pathname, homePath, onNavigate, row, iconB
   return <span className={cls}>{inner}</span>;
 }
 
-/* 移动端侧边抽屉：导航 + 投稿 + 账号服务，替代桌面悬停菜单；桌面（≥lg）不渲染触发器 */
+/* 移动端侧边抽屉：导航 + 投稿 + 账号服务，替代桌面悬停菜单；桌面（≥1100px）不渲染触发器 */
 export function MobileMenu() {
   const [open, setOpen] = React.useState(false);
   const site = useSite();
@@ -87,6 +87,13 @@ export function MobileMenu() {
   const { openLogin } = useLoginDialog();
   const router = useRouter();
   const pathname = usePathname();
+  React.useEffect(() => {
+    if (!open) return;
+    const wide = window.matchMedia('(min-width: 1100px)');
+    const closeIfWide = () => { if (wide.matches) setOpen(false); };
+    wide.addEventListener('change', closeIfWide);
+    return () => wide.removeEventListener('change', closeIfWide);
+  }, [open]);
   // 页面管理 / 导航栏设置：抽屉导航的顺序、文字、图标、URL 与嵌套关系全部来自后台配置
   const pages = usePages();
   const navItems = pages.nav;
@@ -108,24 +115,24 @@ export function MobileMenu() {
   const iconBox = 'grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground';
   return (
     <>
-      <button type="button" aria-label="打开菜单" aria-expanded={open} onClick={() => setOpen(true)} className="-ml-2 grid size-11 place-items-center rounded-md text-secondary-foreground active:bg-muted md:hidden">
+      <button type="button" aria-label="打开菜单" aria-expanded={open} onClick={() => setOpen(true)} className="-ml-2 grid size-11 place-items-center rounded-md text-secondary-foreground active:bg-muted min-[1100px]:hidden">
         <Menu className="size-5" />
       </button>
       <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
         <DialogPrimitive.Portal>
           <div className="modal-layer">
-            <DialogPrimitive.Overlay className="overlay-anim pointer-events-auto absolute inset-0 bg-black/45 md:hidden" />
+            <DialogPrimitive.Overlay className="overlay-anim pointer-events-auto absolute inset-0 bg-black/45 min-[1100px]:hidden" />
             <DialogPrimitive.Content
               aria-label="站点菜单"
-              className="drawer-anim pointer-events-auto absolute inset-y-0 left-0 z-10 flex w-[300px] max-w-[86vw] flex-col bg-card pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-pop-lg outline-none md:hidden"
+              className="drawer-anim pointer-events-auto absolute inset-y-0 left-0 z-10 flex w-[320px] max-w-[88vw] pl-[env(safe-area-inset-left)] flex-col bg-card pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-pop-lg outline-none min-[1100px]:hidden"
             >
             <DialogPrimitive.Title className="sr-only">站点菜单</DialogPrimitive.Title>
             <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-              <span className="flex items-center gap-2 text-[14px] font-semibold">
+              <span className="flex min-w-0 items-center gap-2 truncate text-[14px] font-semibold">
                 {site?.site.logo ? <img src={site.site.logo} alt="" className={cn('h-7 object-contain', site?.site.logoMode === 'image' ? 'max-w-[180px]' : 'max-w-[110px]')} /> : null}
                 {site?.site.logoMode === 'image' ? null : site?.site.name || 'InkCharmSeerPro'}
               </span>
-              <DialogPrimitive.Close aria-label="关闭菜单" className="rounded-md p-2 text-muted-foreground hover:bg-muted"><X className="size-4.5" /></DialogPrimitive.Close>
+              <DialogPrimitive.Close aria-label="关闭菜单" className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted"><X className="size-4.5" /></DialogPrimitive.Close>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
               {user ? (

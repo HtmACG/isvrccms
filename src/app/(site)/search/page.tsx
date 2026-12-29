@@ -116,13 +116,13 @@ function SearchInner() {
   const total = contents.length + users.length + tags.length;
 
   return (
-    <div className="page-wrap py-4">
+    <div className="page-wrap search-view py-4">
       {/* 搜索框 + 结果 tabs 同卡（掘金口径） */}
       <div className="card-surface">
         <form onSubmit={submit} className="relative p-4 max-md:p-3">
           <SearchIcon className="pointer-events-none absolute left-7 top-1/2 size-4 -translate-y-1/2 text-muted-foreground max-md:left-6" />
           <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="搜索内容、用户、词条" autoFocus={!q} className="h-11 w-full rounded-md border border-border bg-card pl-10 pr-24 text-sm outline-none transition-colors max-md:text-base focus:border-primary" />
-          <button type="submit" className="absolute right-6 top-1/2 h-8 -translate-y-1/2 rounded-md bg-primary px-5 text-[13px] font-medium text-white transition-colors hover:bg-primary-deep max-md:right-5 max-md:h-9 max-md:px-4 max-md:text-sm">搜索</button>
+          <button type="submit" className="absolute right-6 top-1/2 h-8 -translate-y-1/2 rounded-md bg-primary px-5 text-[13px] font-medium text-white transition-colors hover:bg-primary-deep max-md:right-3 max-md:h-11 max-md:px-4 max-md:text-sm">搜索</button>
         </form>
         {q ? (
           <div className="tab-row border-b-0 px-4 max-md:px-3">
@@ -163,7 +163,9 @@ function SearchInner() {
             </div>
           ) : null}
         </div>
-      ) : search.isLoading ? <SearchResultsSkeleton /> : (
+      ) : search.isLoading ? <SearchResultsSkeleton /> : search.isError ? (
+        <button className="card-surface mt-3 min-h-11 w-full" onClick={() => void search.refetch()}>加载失败，点击重试</button>
+      ) : (
         <>
           <p className="mt-4 text-xs text-muted-foreground">共找到 <b className="stat-num font-semibold text-foreground">{total}</b> 条与「<span className="text-primary">{q}</span>」相关的结果</p>
           {tab === 'contents' ? (
@@ -172,13 +174,13 @@ function SearchInner() {
                 {/* 类型筛选（带计数）+ 排序 */}
                 <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2">
                   {['all', 'work', 'video', 'article'].map((k) => (
-                    <button key={k} onClick={() => setKind(k)} className={cn('stat-num rounded-md px-2.5 py-1.5 text-[13px] max-md:min-h-9 max-md:px-3', kind === k ? 'bg-accent font-medium text-accent-foreground' : 'text-secondary-foreground/80 hover:text-foreground')}>
+                    <button key={k} onClick={() => setKind(k)} className={cn('stat-num rounded-md px-2.5 py-1.5 text-[13px] max-md:min-h-11 max-md:px-2', kind === k ? 'bg-accent font-medium text-accent-foreground' : 'text-secondary-foreground/80 hover:text-foreground')}>
                       {KIND_LABEL[k]}{search.data ? <span className="ml-1 text-xs opacity-70">{kindCount(k)}</span> : null}
                     </button>
                   ))}
                   <div className="ml-auto flex items-center gap-1 max-md:ml-0 max-md:w-full max-md:border-t max-md:border-border/60 max-md:pt-1.5">
                     {SORTS.map(([key, label]) => (
-                      <button key={key} onClick={() => setSort(key)} className={cn('rounded-md px-2 py-1 text-xs max-md:min-h-9 max-md:px-3', sort === key ? 'font-medium text-primary' : 'text-secondary-foreground/75 hover:text-foreground')}>{label}</button>
+                      <button key={key} onClick={() => setSort(key)} className={cn('rounded-md px-2 py-1 text-xs max-md:min-h-11 max-md:px-2', sort === key ? 'font-medium text-primary' : 'text-secondary-foreground/75 hover:text-foreground')}>{label}</button>
                     ))}
                   </div>
                 </div>
@@ -228,7 +230,7 @@ function SearchInner() {
 
 export default function SearchPage() {
   return (
-    <React.Suspense fallback={<div className="page-wrap py-4"><SearchResultsSkeleton /></div>}>
+    <React.Suspense fallback={<div className="page-wrap search-view py-4"><SearchResultsSkeleton /></div>}>
       <SearchInner />
     </React.Suspense>
   );

@@ -48,7 +48,7 @@ export function ImageViewer({
   const src = images[safeIndex];
   const prev = React.useCallback(() => onIndexChange((safeIndex - 1 + images.length) % images.length), [safeIndex, images.length, onIndexChange]);
   const next = React.useCallback(() => onIndexChange((safeIndex + 1) % images.length), [safeIndex, images.length, onIndexChange]);
-  const touchX = React.useRef<number | null>(null);
+  const swipe = React.useRef<{ x: number; y: number } | null>(null);
   const [scale, setScale] = React.useState(1);
   const [offset, setOffset] = React.useState({ x: 0, y: 0 });
   const [dragging, setDragging] = React.useState(false);
@@ -113,32 +113,41 @@ export function ImageViewer({
       aria-label="图片预览"
       /* Radix 模态对话框打开时 body 为 pointer-events:none；灯箱直挂 body 需显式恢复，否则在设置抽屉等弹窗内打开时整层不可点 */
       style={{ pointerEvents: 'auto', backgroundColor: 'rgba(0, 0, 0, 0.92)' }}
-      className="fixed inset-0 z-[400] flex flex-col bg-black/90 [backdrop-filter:blur(8px)] [-webkit-backdrop-filter:blur(8px)]"
+      className="fixed inset-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] z-[400] flex flex-col bg-black/90 [backdrop-filter:blur(8px)] [-webkit-backdrop-filter:blur(8px)]"
       onClick={onClose}
     >
-      <div className="flex h-12 shrink-0 items-center gap-3 px-4 pt-[env(safe-area-inset-top)] text-white/80">
-        <span className="stat-num text-xs">{safeIndex + 1} / {images.length}</span>
+      <div className="flex box-content h-12 shrink-0 items-center gap-3 px-4 max-md:gap-1 max-md:px-2 pt-[env(safe-area-inset-top)] text-white/80">
+        <span className="stat-num shrink-0 text-xs">{safeIndex + 1} / {images.length}</span>
         <span className="truncate text-[11px] text-white/50 max-md:hidden">点击遮罩或按 Esc 关闭</span>
-        <span className="truncate text-[11px] text-white/50 md:hidden">左右滑动切换 · 点遮罩关闭</span>
         <span className="ml-auto flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          <button onClick={() => zoomTo(scale / 1.25)} aria-label="缩小" title="缩小" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-10"><ZoomOut className="size-4" /></button>
+          <button onClick={() => zoomTo(scale / 1.25)} aria-label="缩小" title="缩小" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-11"><ZoomOut className="size-4" /></button>
           <span className="stat-num w-12 text-center text-xs">{Math.round(scale * 100)}%</span>
-          <button onClick={() => zoomTo(scale * 1.25)} aria-label="放大" title="放大" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-10"><ZoomIn className="size-4" /></button>
-          <button onClick={() => zoomTo(1)} aria-label="适应屏幕" title="适应屏幕（0）" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-10"><Maximize className="size-4" /></button>
+          <button onClick={() => zoomTo(scale * 1.25)} aria-label="放大" title="放大" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-11"><ZoomIn className="size-4" /></button>
+          <button onClick={() => zoomTo(1)} aria-label="适应屏幕" title="适应屏幕（0）" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-11"><Maximize className="size-4" /></button>
         </span>
-        <button ref={closeRef} onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label="关闭预览" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-10">
+        <button ref={closeRef} onClick={(e) => { e.stopPropagation(); onClose(); }} aria-label="关闭预览" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-11">
           <X className="size-4" />
         </button>
       </div>
       <div
         ref={stageRef}
         className={cn('relative min-h-0 flex-1 overflow-hidden', scale > 1 && (dragging ? 'cursor-grabbing' : 'cursor-grab'))}
-        style={{ touchAction: scale > 1 ? 'none' : 'pan-y' }}
+        style={{ touchAction: scale > 1 ? 'none' : 'pan-y pinch-zoom' }}
         onMouseDown={(e) => { if (scale > 1) { e.preventDefault(); startPan(e.clientX, e.clientY); } }}
-        onTouchStart={(e) => { if (scale > 1) { startPan(e.touches[0].clientX, e.touches[0].clientY); touchX.current = null; } else touchX.current = e.touches[0].clientX; }}
+        onTouchStart={(e) => {
+          const { clientX: x, clientY: y } = e.touches[0];
+          swipe.current = e.touches.length === 1 && scale <= 1 && x > 20 && x < innerWidth - 20 ? { x, y } : null;
+          if (scale > 1 && e.touches.length === 1) startPan(x, y);
+        }}
+        onTouchCancel={() => { swipe.current = null; dragRef.current = null; setDragging(false); }}
         onTouchEnd={(e) => {
-          if (scale > 1) { dragRef.current = null; setDragging(false); touchX.current = null; return; }
-          const dx = e.changedTouches[0].clientX - (touchX.current ?? e.changedTouches[0].clientX); touchX.current = null; if (images.length > 1 && Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+          const origin = swipe.current;
+          swipe.current = null;
+          if (scale > 1) { dragRef.current = null; setDragging(false); return; }
+          if (!origin || images.length < 2) return;
+          const dx = e.changedTouches[0].clientX - origin.x;
+          const dy = e.changedTouches[0].clientY - origin.y;
+          if (Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.5)) (dx < 0 ? next : prev)();
         }}
       >
         <div
@@ -168,7 +177,7 @@ export function ImageViewer({
         ) : null}
       </div>
       {images.length > 1 ? (
-        <div className="flex shrink-0 justify-center gap-1.5 overflow-x-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 justify-center-safe gap-1.5 overflow-x-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
           {images.map((item, i) => (
             <button
               key={`${item}-${i}`}

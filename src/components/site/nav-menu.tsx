@@ -196,7 +196,7 @@ function DesktopDropdown({ item, pathname, homePath }: { item: NavItemConfig; pa
 export function DesktopNav({ items, homePath = '/' }: { items: NavItemConfig[]; homePath?: string }) {
   const pathname = usePathname() || '/';
   return (
-    <nav className="hidden shrink-0 items-center gap-1 md:flex" aria-label="主导航">
+    <nav className="hidden shrink-0 items-center gap-1 min-[1100px]:flex" aria-label="主导航">
       {items.map((item) => {
         if (item.children?.length) return <DesktopDropdown key={item.id} item={item} pathname={pathname} homePath={homePath} />;
         const active = isUrlActive(item.url, pathname, homePath);

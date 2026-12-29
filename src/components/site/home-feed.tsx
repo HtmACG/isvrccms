@@ -69,6 +69,7 @@ function HomeFeedInner() {
   const home = useQuery({ queryKey: ['home'], queryFn: () => api<HomeData>('/home?view=widgets') });
   const boards = useQuery({ queryKey: ['forum-boards'], queryFn: () => api<Board[]>('/boards') });
   const boardList = boards.data || [];
+  const strip = React.useRef<HTMLDivElement>(null);
   const activeBoard = boardList.find((b) => b.slug === boardSlug) || null;
   /* 选中板块 / 订阅 / 精华时只看帖子，其余情况保持全站聚合（图文/视频/文章/帖子） */
   const postScoped = Boolean(boardSlug) || sort === 'subscribed' || featuredOnly;
@@ -129,6 +130,17 @@ function HomeFeedInner() {
   const feedSettled = Boolean(feed.data) || feed.isError || ((sort === 'following' || sort === 'subscribed') && !user);
   if (home.isFetched && boards.isFetched && !loading && feedSettled) booted.current = true;
 
+  const showFeed = booted.current;
+  React.useEffect(() => {
+    const rail = strip.current;
+    const selected = rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!rail || !selected) return;
+    const offset = selected.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+    if (offset < 0 || offset + selected.offsetWidth > rail.clientWidth) {
+      rail.scrollLeft += offset - (rail.clientWidth - selected.offsetWidth) / 2;
+    }
+  }, [boardSlug, showFeed, boardList.length]);
+
   const quickPublish = async () => {
     if (loading) return;
     if (!user) { openLogin('/'); return; }
@@ -144,34 +156,41 @@ function HomeFeedInner() {
     } catch (e) { toast.error((e as Error).message); }
     finally { setPosting(false); }
   };
-  const focusComposer = () => { composerRef.current?.focus(); composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  const focusComposer = () => {
+    if (!user && !composerRef.current?.offsetWidth) {
+      openLogin(activeBoard ? `/publish/post?board=${activeBoard.slug}` : '/publish/post');
+      return;
+    }
+    composerRef.current?.focus();
+    composerRef.current?.scrollIntoView({ block: 'center' });
+  };
 
   if (!booted.current) {
     return (
-      <div className="page-wrap py-4">
+      <div className="page-wrap community py-4" aria-busy="true" aria-label="正在加载社区内容">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
             <BannerGridSkeleton />
-            <div className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2.5">
+            <div className="board-strip mt-3 flex items-center gap-2 overflow-hidden rounded-lg border border-border bg-card px-3 py-2.5">
               {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[30px] w-16 shrink-0 rounded-full" />)}
             </div>
             <div className="tab-row animate-rise mt-3 bg-card px-3">
               {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="my-2.5 h-4 w-10 shrink-0" />)}
               <Skeleton className="ml-auto h-6 w-14 shrink-0 rounded-full" />
             </div>
-            <div className="card-surface mt-3 flex items-center gap-2.5 p-3">
+            <div className={cn('quick-post card-surface mt-3 flex items-center gap-2.5 p-3', !user && 'max-md:hidden')}>
               <Skeleton className="size-[34px] shrink-0 rounded-full" />
               <Skeleton className="h-9 min-w-0 flex-1" />
               <Skeleton className="size-9 shrink-0" />
               <Skeleton className="h-9 w-16 shrink-0" />
             </div>
             {homeMainBlocks.length ? <div className="mt-3"><BlocksSkeleton blocks={homeMainBlocks} /></div> : null}
-            <div className="card-surface mt-3 flex items-center gap-2 px-3 py-2.5">
+            <div className="trend-strip card-surface mt-3 flex min-h-11 items-center gap-2 overflow-hidden px-3 py-2.5">
               <Skeleton className="size-4 shrink-0" />
               <Skeleton className="h-3 w-16" />
               {[1, 2, 3].map((i) => <Skeleton key={i} className="h-5 w-12 rounded-sm" />)}
             </div>
-            <div className="mt-3"><PostListSkeleton count={3} /></div>
+            <div className="feed-list mt-3"><PostListSkeleton count={3} /></div>
           </div>
           <StickySide className="hidden space-y-3 lg:sticky lg:block lg:self-start">
             <div className="card-surface p-4">
@@ -198,67 +217,76 @@ function HomeFeedInner() {
   }
 
   return (
-    <div className="page-wrap py-4">
+    <div className="page-wrap community py-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           <BannerGrid banners={home.data?.banners || []} fallback={home.data?.works || []} loading={home.isLoading} />
 
           {/* 板块导航（原社区页）：紧凑 chips + 真实帖子数 */}
-          <div className="no-scrollbar animate-rise mt-3 flex items-center gap-2 overflow-x-auto rounded-lg border border-border bg-card px-3 py-2.5">
-            <button onClick={() => selectBoard('')} className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors', !boardSlug ? 'border-primary/40 bg-primary/10 font-medium text-primary' : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground')}>
+          {boardList.length || boardSlug ? <div ref={strip} role="group" aria-label="选择板块" className="board-strip no-scrollbar animate-rise mt-3 flex items-center gap-2 overflow-x-auto rounded-lg border border-border bg-card px-3 py-2.5">
+            <button aria-pressed={!boardSlug} onClick={() => selectBoard('')} className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors', !boardSlug ? 'border-primary/40 bg-primary/10 font-medium text-primary' : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground')}>
               <LayoutGrid className="size-3.5" />全部
             </button>
             {boardList.map((b) => (
-              <button key={b.id} onClick={() => selectBoard(boardSlug === b.slug ? '' : b.slug)} className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors', boardSlug === b.slug ? 'border-primary/40 bg-primary/10 font-medium text-primary' : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground')}>
+              <button key={b.id} aria-pressed={boardSlug === b.slug} onClick={() => selectBoard(boardSlug === b.slug ? '' : b.slug)} className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors', boardSlug === b.slug ? 'border-primary/40 bg-primary/10 font-medium text-primary' : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground')}>
                 <BoardIcon icon={b.icon} name={b.name} slug={b.slug} className="size-3.5" />
-                {b.name}
+                <span className="max-w-[50vw] truncate">{b.name}</span>
                 <span className={cn('stat-num text-[10px]', boardSlug === b.slug ? 'text-primary/70' : 'text-muted-foreground/70')}>{formatCount(b.post_count)}</span>
               </button>
             ))}
-          </div>
+          </div> : null}
 
           {/* 当前板块上下文：简介 / 订阅 */}
           {activeBoard ? (
-            <div className="animate-rise mt-3 flex items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
-              <BoardIcon icon={activeBoard.icon} name={activeBoard.name} slug={activeBoard.slug} className="size-4 text-primary" />
-              <span className="text-[13px] font-semibold">{activeBoard.name}</span>
-              {activeBoard.description ? <span className="min-w-0 truncate text-xs text-muted-foreground">{activeBoard.description}</span> : null}
-              <span className="stat-num ml-auto shrink-0 text-[11px] text-muted-foreground">{formatCount(activeBoard.post_count)} 篇帖子 · {formatCount(activeBoard.sub_count)} 人订阅</span>
-              <Button variant={activeBoard.subscribed ? 'outline' : 'default'} size="sm" className="h-7 shrink-0 px-2.5 text-[11px]" onClick={toggleSubscribe} disabled={subBusy}>
-                {activeBoard.subscribed ? <><Check className="size-3" />已订阅</> : <><Plus className="size-3" />订阅</>}
-              </Button>
-              <button onClick={() => selectBoard('')} className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground hover:text-primary"><X className="size-3" />退出板块</button>
-            </div>
+            <section aria-label="当前板块" className="board-info card-surface mt-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <BoardIcon icon={activeBoard.icon} name={activeBoard.name} slug={activeBoard.slug} className="size-4 shrink-0 text-primary" />
+                <h2 className="truncate text-[15px] font-semibold" title={activeBoard.name}>{activeBoard.name}</h2>
+              </div>
+              {activeBoard.description ? <p className="board-about text-[13px] text-secondary-foreground">{activeBoard.description}</p> : null}
+              <span className="board-count stat-num text-xs text-muted-foreground">{formatCount(activeBoard.post_count)} 篇帖子 · {formatCount(activeBoard.sub_count)} 人订阅</span>
+              <button className="board-subscribe grid min-h-11 place-items-center px-1 disabled:opacity-60" aria-pressed={activeBoard.subscribed} onClick={toggleSubscribe} disabled={subBusy}>
+                <span className={cn('inline-flex h-8 items-center gap-1 rounded-xl px-3 text-[13px] font-medium', activeBoard.subscribed ? 'bg-muted text-secondary-foreground' : 'bg-accent text-primary-ink')}>
+                  {activeBoard.subscribed ? <><Check className="size-3.5" />已订阅</> : <><Plus className="size-3.5" />订阅</>}
+                </span>
+              </button>
+              <button aria-label="退出板块" onClick={() => selectBoard('')} className="board-exit grid size-11 place-items-center rounded-full text-muted-foreground active:bg-muted"><X className="size-[18px]" /></button>
+            </section>
           ) : null}
 
           {/* 排序 Tab：全站/关注/订阅/热门 + 精华开关 */}
           <div className="tab-row animate-rise mt-3 bg-card px-3">
             {SORTS.map((s) => (
-              <button key={s.key} onClick={() => selectSort(s.key)} className={cn('tab-item', sort === s.key && 'tab-item-active')}>{s.label}</button>
+              <button key={s.key} aria-pressed={sort === s.key} onClick={() => selectSort(s.key)} className={cn('tab-item', sort === s.key && 'tab-item-active')}>{s.label}</button>
             ))}
-            <button onClick={toggleFeatured} className={cn('ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:py-1.5', featuredOnly ? 'border-amber-400/60 bg-amber-400/10 font-medium text-amber-600' : 'border-border text-muted-foreground hover:border-amber-400/50 hover:text-amber-600')}>
+            <button aria-pressed={featuredOnly} onClick={toggleFeatured} className={cn('featured-toggle ml-auto inline-flex shrink-0 items-center gap-1 self-center rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:py-1.5', featuredOnly ? 'border-amber-400/60 bg-amber-400/10 font-medium text-amber-600' : 'border-border text-muted-foreground hover:border-amber-400/50 hover:text-amber-600')}>
               <Award className="size-3" />精华
             </button>
-            {total ? <span className="stat-num shrink-0 self-center pl-2 text-[11px] text-muted-foreground">{formatCount(total)} 篇帖子</span> : null}
+            {total ? <span className="stat-num shrink-0 self-center pl-2 max-md:hidden text-[11px] text-muted-foreground">{formatCount(total)} {postScoped ? '篇帖子' : '条内容'}</span> : null}
           </div>
 
           {/* 快捷发布：自动归属当前板块，可进完整编辑器 */}
-          <div className="card-surface mt-3 flex items-center gap-2.5 p-3">
+          <div className={cn('quick-post card-surface mt-3 flex items-center gap-2.5 p-3', !user && 'max-md:hidden')}>
             <UserAvatar user={user} size={34} />
-            <input ref={composerRef} value={quick} onChange={(e) => setQuick(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') quickPublish(); }} placeholder={activeBoard ? `在「${activeBoard.name}」发一帖…` : '来说点什么吧...'} className="h-9 min-w-0 flex-1 rounded-md border border-transparent bg-muted px-3 text-[13px] outline-none focus:border-primary/40 focus:bg-card" />
+            <input ref={composerRef} value={quick} onChange={(e) => setQuick(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) quickPublish(); }} placeholder={activeBoard ? `在「${activeBoard.name}」发一帖…` : '来说点什么吧...'} className="h-9 min-w-0 flex-1 rounded-md border border-transparent bg-muted px-3 text-[13px] outline-none focus:border-primary/40 focus:bg-card" />
             <Link href={activeBoard ? `/publish/post?board=${activeBoard.slug}` : '/publish/post'} title="完整编辑器（图片 / 排版 / 话题）" className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-primary"><SquarePen className="size-4" /></Link>
             <Button size="sm" onClick={quickPublish} disabled={posting || !quick.trim()}><PenLine className="size-3.5" />发布</Button>
           </div>
 
           <MainBlocks page="home" ctx={sideBlocksCtx} className="mt-3" />
-          <div className="card-surface mt-3 flex flex-wrap items-center gap-2 px-3 py-2.5">
+          {home.data?.tags?.length ? <div className="trend-strip no-scrollbar card-surface mt-3 flex flex-wrap items-center gap-2 px-3 py-2.5">
             <Flame className="size-4 text-primary" />
             <span className="text-xs text-muted-foreground">热门话题</span>
             {(home.data?.tags || []).slice(0, 5).map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="chip hover:text-primary">#{tag.name}</Link>)}
-            <span className="stat-num ml-auto text-[10px] text-muted-foreground">{formatCount(home.data?.stats.contents || 0)} 条内容</span>
-          </div>
-          <div className="mt-3 space-y-3">
-            {feed.isLoading && !items.length ? <PostListSkeleton count={3} /> : items.length ? items.map((content) => <PostCard key={content.id} content={content} />) : (sort === 'following' || sort === 'subscribed') && !user ? (
+            {postScoped && <span className="stat-num ml-auto text-[10px] text-muted-foreground">{formatCount(home.data?.stats.contents || 0)} 条内容</span>}
+          </div> : null}
+          <div className="feed-list mt-3 space-y-3" aria-busy={feed.isFetching}>
+            {feed.isLoading && !items.length ? <PostListSkeleton count={3} /> : feed.isError && !items.length ? (
+              <div role="alert" className="card-surface py-8 text-center">
+                <p className="mb-3">内容加载失败</p>
+                <Button variant="outline" className="min-h-11" onClick={() => void feed.refetch()}>重试</Button>
+              </div>
+            ) : items.length ? items.map((content) => <PostCard key={content.id} content={content} />) : (sort === 'following' || sort === 'subscribed') && !user ? (
               <div className="text-center">
                 <EmptyState text={sort === 'following' ? '登录后可以看你关注的人发的内容' : '登录后可以订阅板块，汇总查看它们的帖子'} imgClass="h-24" />
                 {!loading ? <Button size="sm" className="-mt-4" onClick={() => openLogin('/')}>去登录</Button> : null}
@@ -281,9 +309,9 @@ function HomeFeedInner() {
             )}
           </div>
           {feed.hasNextPage ? (
-            <button disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()} className="card-surface mt-4 w-full py-2.5 text-xs text-muted-foreground hover:text-primary">加载更多</button>
+            <button disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()} className="card-surface mt-4 min-h-11 w-full py-2.5 text-sm text-secondary-foreground hover:text-primary">{feed.isFetchingNextPage ? '加载中…' : feed.isFetchNextPageError ? '加载失败，点击重试' : '加载更多'}</button>
           ) : items.length ? <div className="pt-3"><ListEnd /></div> : null}
-          <p className="mt-7 flex items-center justify-center gap-2 text-center text-[11px] text-muted-foreground"><img src="/brand/sit.png" alt="" className="h-7 w-auto" />到底啦，去发现更多创作吧</p>
+
         </div>
         <StickySide className="hidden space-y-3 lg:sticky lg:block lg:self-start">
           {/* 活跃创作者（原社区页侧栏）：滚到附近才拉数据 */}

@@ -21,7 +21,7 @@ import { MainBlocks, WidgetList, useMainBlocks, useSideBlocks } from '@/componen
 import { StickySide } from '@/components/site/sticky-side';
 import { ArticleRowSkeleton, ArticlesPageSkeleton } from '@/components/skeletons';
 import { MediaImage } from '@/components/media-image';
-import { usePresence } from '@/components/use-presence';
+import { MobileSheet } from './sheet-handle';
 
 /* 旧版文章列表页：分类卡 + 活跃用户条 + 左图右文列表 + 方形分页；侧栏推荐文章/热门文章/标签 */
 const FEEDS = [
@@ -75,8 +75,7 @@ export function ArticlesPage() {
   const liveSheetRow = sheetId == null ? null : items.find((i) => i.id === sheetId) || null;
   const lastSheetRow = React.useRef(liveSheetRow);
   if (liveSheetRow) lastSheetRow.current = liveSheetRow;
-  const sheetPresence = usePresence(liveSheetRow != null, 240);
-  const sheetRow = sheetPresence.mounted ? (liveSheetRow || lastSheetRow.current) : null;
+  const sheetRow = liveSheetRow || lastSheetRow.current;
   const sideBlocks = useSideBlocks('articles');
   const mainBlocks = useMainBlocks('articles');
   const widgetCtx = { tag, onTag: (slug: string) => { setTag(slug); setPage(1); } };
@@ -101,7 +100,7 @@ export function ArticlesPage() {
   };
   if (query.isLoading && !booted.current) return <ArticlesPageSkeleton sideBlocks={sideBlocks} mainBlocks={mainBlocks} />;
   return (
-    <div className="page-wrap py-4">
+    <div className="page-wrap article-channel py-4">
       <div className="card-surface mb-4 p-3 min-[961px]:hidden">{searchCard}</div>
       <div className={cn('grid gap-4', sideBlocks.length && 'min-[961px]:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0">
@@ -125,6 +124,8 @@ export function ArticlesPage() {
             </div>
             {query.isLoading ? (
               <div className="space-y-0">{Array.from({ length: 10 }, (_, i) => <ArticleRowSkeleton key={i} />)}</div>
+            ) : query.isError ? (
+              <button className="min-h-11 w-full" onClick={() => void query.refetch()}>加载失败，点击重试</button>
             ) : items.length ? items.map((a) => (
               <article key={a.id} onClick={() => router.push(`/article/${a.slug || a.id}`)} className="group relative flex cursor-pointer gap-4 border-b border-border px-5 py-4 last:border-0 max-md:gap-3 max-md:border-b max-md:px-3.5 max-md:py-3.5 max-md:pr-10 max-md:active:bg-muted/40">
                 <div className="h-[140px] w-[200px] shrink-0 overflow-hidden rounded-md bg-muted max-md:h-[84px] max-md:w-[112px] max-md:rounded-lg max-[359px]:h-[76px] max-[359px]:w-[100px]">
@@ -137,7 +138,7 @@ export function ArticlesPage() {
                     {a.category ? <span className="truncate font-medium text-amber-600 dark:text-amber-400">{a.category.name}</span> : null}
                     {a.tags?.[0] ? <span className="truncate text-sky-600 dark:text-sky-400">{a.tags[0].name}</span> : null}
                   </div>
-                  <h2 className="mt-1 truncate text-[17px] font-semibold leading-7 group-hover:text-primary max-md:line-clamp-2 max-md:block max-md:h-[45px] max-md:text-base max-md:leading-[1.4]">
+                  <h2 className="mt-1 truncate text-[17px] font-semibold leading-7 group-hover:text-primary max-md:line-clamp-2 max-md:whitespace-normal max-md:h-[45px] max-md:text-base max-md:leading-[1.4]">
                     <span className="truncate max-md:whitespace-normal">{a.title}</span>
                   </h2>
                   {a.summary ? <p className="mb-2.5 mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-muted-foreground max-md:hidden">{a.summary}</p> : null}
@@ -157,14 +158,14 @@ export function ArticlesPage() {
                     <span className="md:hidden">· {timeAgo(a.published_at || a.created_at)}</span>
                   </div>
                 </div>
-                <button aria-label="更多操作" onClick={(e) => { e.stopPropagation(); setSheetId(a.id); }} className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center text-secondary-foreground/70 active:bg-muted/50 md:hidden"><MoreHorizontal className="size-[18px]" /></button>
+                <button aria-label="更多操作" onClick={(e) => { e.stopPropagation(); setSheetId(a.id); }} className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-secondary-foreground/70 active:bg-muted/50 md:hidden"><MoreHorizontal className="size-[18px]" /></button>
               </article>
             )) : <EmptyState text="暂无文章" />}
             {pagination && pagination.totalPages > 1 ? (
-              <div className="flex items-center justify-center gap-1.5 py-3.5">
+              <div className="article-pagination flex items-center justify-center gap-1.5 py-3.5">
                 <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label="上一页" className="grid size-8 place-items-center rounded-md border border-border bg-card disabled:opacity-40"><ChevronLeft className="size-4" /></button>
                 {pageWindow(page, pagination.totalPages).map((n, i) => n === 'gap' ? <span key={`g${i}`} className="px-1 text-xs text-muted-foreground">…</span> : (
-                  <button key={n} onClick={() => setPage(n)} className={cn('stat-num grid size-8 place-items-center rounded-md border text-xs', n === page ? 'border-primary bg-primary font-semibold text-white' : 'border-border bg-card hover:border-primary')}>{n}</button>
+                  <button key={n} aria-current={n === page ? 'page' : undefined} onClick={() => setPage(n)} className={cn('stat-num grid size-8 place-items-center rounded-md border text-xs', n === page ? 'border-primary bg-primary font-semibold text-white' : 'border-border bg-card hover:border-primary')}>{n}</button>
                 ))}
                 <button disabled={page >= pagination.totalPages} onClick={() => setPage((p) => p + 1)} aria-label="下一页" className="grid size-8 place-items-center rounded-md border border-border bg-card disabled:opacity-40"><ChevronRight className="size-4" /></button>
               </div>
@@ -181,27 +182,24 @@ export function ArticlesPage() {
       </div>
       {/* 手机文章操作底部面板 */}
       {sheetRow ? (
-        <div data-state={sheetPresence.state} className="overlay-anim fixed inset-0 z-[100] bg-black/40 md:hidden" onClick={() => setSheetId(null)}>
-          <div data-state={sheetPresence.state} className="sheet-anim absolute inset-x-0 bottom-0 rounded-t-2xl bg-card p-2 pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
-            <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-muted" />
-            <div className="overflow-hidden rounded-lg bg-muted/60">
-              {(site?.features.like !== false || sheetRow.liked) && <button onClick={() => act('like', sheetRow)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
-                <Heart className={cn('size-4', sheetRow.liked ? 'fill-current text-primary' : 'text-muted-foreground')} />点赞
-              </button>}
-              {(site?.features.favorite !== false || sheetRow.favorited) && <button onClick={() => act('favorite', sheetRow)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
-                <Bookmark className={cn('size-4', sheetRow.favorited ? 'fill-current text-primary' : 'text-muted-foreground')} />收藏
-              </button>}
-              {(site?.features.share !== false) && <button onClick={() => share(sheetRow)} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm">
-                <Share2 className="size-4 text-muted-foreground" />转发
-              </button>}
-            </div>
-            <div className="mt-2 overflow-hidden rounded-lg bg-muted/60">
-              <button onClick={() => { setReportId(sheetRow.id); setSheetId(null); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm text-primary">
-                <Flag className="size-4" />举报
-              </button>
-            </div>
+        <MobileSheet title="文章操作" open={!!liveSheetRow} close={() => setSheetId(null)}>
+          <div className="overflow-hidden rounded-lg bg-muted/60">
+            {(site?.features.like !== false || sheetRow.liked) && <button onClick={() => act('like', sheetRow)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
+              <Heart className={cn('size-4', sheetRow.liked ? 'fill-current text-primary' : 'text-muted-foreground')} />点赞
+            </button>}
+            {(site?.features.favorite !== false || sheetRow.favorited) && <button onClick={() => act('favorite', sheetRow)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
+              <Bookmark className={cn('size-4', sheetRow.favorited ? 'fill-current text-primary' : 'text-muted-foreground')} />收藏
+            </button>}
+            {(site?.features.share !== false) && <button onClick={() => share(sheetRow)} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm">
+              <Share2 className="size-4 text-muted-foreground" />转发
+            </button>}
           </div>
-        </div>
+          <div className="mt-2 overflow-hidden rounded-lg bg-muted/60">
+            <button onClick={() => { setReportId(sheetRow.id); setSheetId(null); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm text-primary">
+              <Flag className="size-4" />举报
+            </button>
+          </div>
+        </MobileSheet>
       ) : null}
       <ReportDialog open={reportId != null} onOpenChange={(v) => { if (!v) setReportId(null); }} targetId={reportId || 0} />
     </div>

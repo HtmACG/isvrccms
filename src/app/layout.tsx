@@ -10,12 +10,10 @@ export const metadata: Metadata = {
   icons: { icon: '/brand/logo.png' },
 };
 
-/* 移动端 / 小程序 web-view 嵌入：禁双击缩放、覆盖刘海安全区 */
+/* 移动端 / 小程序 web-view 嵌入：覆盖安全区，允许双指缩放 */
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
 };
 

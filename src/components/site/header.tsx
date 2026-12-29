@@ -209,19 +209,19 @@ export function Header() {
   const menuChevron = 'size-3.5 shrink-0 text-muted-foreground/60';
   return (
     <header className={cn('sticky top-0 z-40 border-b border-border bg-card pt-[env(safe-area-inset-top)]', ['/settings', '/mine', '/chat'].includes(pathname) && 'max-md:hidden')}>
-      <div className="page-wrap flex h-14 items-center gap-3 lg:gap-6">
+      <div className="page-wrap flex h-14 items-center gap-3 max-md:h-[52px] max-md:gap-1 min-[1100px]:gap-6">
         <MobileMenu />
-        <Link href={pages.homePath} className="flex shrink-0 items-center gap-2">
+        <Link href={pages.homePath} className="site-brand flex min-w-0 items-center gap-2 md:shrink-0">
           {site ? (
             <>
-              {logo ? <img src={logo} alt={site?.site.name} className={cn('h-7 object-contain md:h-8', site?.site.logoMode === 'image' ? 'max-w-[128px] md:max-w-[220px]' : 'max-w-[112px] md:max-w-[140px]')} /> : <span className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-white">F</span>}
-              {site?.site.logoMode === 'image' ? null : <span className="hidden text-[15px] font-semibold tracking-tight sm:block">{site?.site.name || 'InkCharmSeerPro'}</span>}
+              {logo ? <img src={logo} alt={site?.site.name} className={cn('h-7 object-contain md:h-8', site?.site.logoMode === 'image' ? 'max-w-[128px] md:max-w-[220px]' : 'max-w-[112px] md:max-w-[140px]')} /> : <img src="/brand/small/mascot-head.webp" alt="" className="size-8 shrink-0 object-contain" />}
+              {logo && site?.site.logoMode === 'image' ? null : <span className="truncate text-[16px] font-bold tracking-tight">{site?.site.name || 'IsvrcCMS'}</span>}
             </>
           ) : <HeaderLogoSkeleton />}
         </Link>
-        {site ? <DesktopNav items={navItems} homePath={pages.homePath} /> : <nav className="hidden shrink-0 items-center gap-1 md:flex"><HeaderNavSkeleton /></nav>}
+        {site ? <DesktopNav items={navItems} homePath={pages.homePath} /> : <nav className="hidden shrink-0 items-center gap-1 min-[1100px]:flex"><HeaderNavSkeleton /></nav>}
         <Link href="/search" aria-label="搜索" className="ml-auto hidden rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex lg:hidden"><Search className="size-[18px]" /></Link>
-        <form ref={searchRef} onSubmit={submit} className="relative ml-auto hidden w-full max-w-[360px] lg:block">
+        <form ref={searchRef} onSubmit={submit} className="relative ml-auto hidden w-full min-w-0 max-w-[360px] lg:block">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setHistOpen(true)} onKeyDown={(e) => { if (e.key === 'Escape') setHistOpen(false); }} placeholder="搜索内容、用户、话题" className="h-9 w-full rounded-md border border-transparent bg-muted pl-9 pr-3 text-xs outline-none focus:border-primary/40 focus:bg-card" />
           {histPresence.mounted ? (
@@ -344,7 +344,7 @@ export function Header() {
             </HoverPanel>
           ) : null)}
           {!user && !authLoading ? (
-            <Button variant="outline" size="sm" className="h-9 px-3.5 max-md:h-10 max-md:px-4 max-md:text-[13px]" onClick={() => openLogin(pathname)}>登录</Button>
+            <Button variant="outline" size="sm" className="h-9 px-3.5 max-md:h-11 max-md:border-0 max-md:bg-transparent max-md:px-2 max-md:text-sm max-md:text-primary-ink" onClick={() => openLogin(pathname)}>登录</Button>
           ) : null}
         </div>
       </div>

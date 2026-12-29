@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/client';
 import type { Banner, Content } from '@/lib/types';
+import { useIsMobile } from '@/lib/viewport';
 import { cn } from '@/lib/utils';
 import { MEDIA_WIDTHS, thumbSrcSet } from '@/lib/thumb';
 import { MediaFailure } from '@/components/media-image';
@@ -17,7 +18,7 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
   const [paused, setPaused] = React.useState(false);
   const [loaded, setLoaded] = React.useState<Record<number, boolean>>({});
   const [failed, setFailed] = React.useState<Record<number, boolean>>({});
-  const touchX = React.useRef<number | null>(null);
+  const start = React.useRef<{ x: number; y: number } | null>(null);
   const swiped = React.useRef(false);
   React.useEffect(() => {
     if (slides.length < 2 || paused) return;
@@ -26,24 +27,41 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
     return () => clearInterval(t);
   }, [slides.length, interval, paused]);
   if (!slides.length) return <div className={cn('rounded-lg bg-muted', className)} />;
-  const current = slides[idx];
+  const selected = idx % slides.length;
+  const current = slides[selected];
   const currentReady = !current || loaded[current.id] || failed[current.id];
   const bannerSizes = kind === 'main' ? '(max-width: 768px) 100vw, (max-width: 1200px) 60vw, 760px' : '(max-width: 768px) 100vw, 300px';
   return (
     <div
       className={cn('group relative overflow-hidden rounded-lg bg-muted', !currentReady && 'skeleton', className)}
-      style={{ touchAction: 'pan-y' }}
+      style={{ touchAction: 'pan-y pinch-zoom' }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      onTouchStart={(e) => { touchX.current = e.touches[0].clientX; swiped.current = false; setPaused(true); }}
-      onTouchMove={(e) => { if (touchX.current !== null && Math.abs(e.touches[0].clientX - touchX.current) > 10) swiped.current = true; }}
-      onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touchX.current ?? e.changedTouches[0].clientX); touchX.current = null; setPaused(false); if (slides.length > 1 && Math.abs(dx) > 40) setIdx((i) => (i + (dx < 0 ? 1 : -1) + slides.length) % slides.length); }}
+      onTouchStart={(e) => {
+        const { clientX: x, clientY: y } = e.touches[0];
+        start.current = e.touches.length === 1 && x > 20 && x < window.innerWidth - 20 ? { x, y } : null;
+        swiped.current = false;
+        setPaused(true);
+      }}
+      onTouchCancel={() => { start.current = null; setPaused(false); }}
+      onTouchEnd={(e) => {
+        const origin = start.current;
+        start.current = null;
+        setPaused(false);
+        if (!origin || e.touches.length) return;
+        const dx = e.changedTouches[0].clientX - origin.x;
+        const dy = e.changedTouches[0].clientY - origin.y;
+        swiped.current = Math.hypot(dx, dy) > 10;
+        if (slides.length > 1 && Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.5)) {
+          setIdx((selected + (dx < 0 ? 1 : -1) + slides.length) % slides.length);
+        }
+      }}
       onClickCapture={(e) => { if (swiped.current) { e.preventDefault(); e.stopPropagation(); swiped.current = false; } }}
     >
       {slides.map((b, i) => {
         const bannerSrcSet = thumbSrcSet(b.image, MEDIA_WIDTHS);
         return (
-        <Link key={b.id} href={b.link || '#'} tabIndex={i === idx ? 0 : -1} aria-hidden={i !== idx} className={cn('absolute inset-0 block transition-opacity duration-500', i === idx ? 'opacity-100' : 'pointer-events-none opacity-0')}>
+        <Link key={b.id} href={b.link || '#'} tabIndex={i === selected ? 0 : -1} aria-hidden={i !== selected} className={cn('absolute inset-0 block transition-opacity duration-500', i === selected ? 'opacity-100' : 'pointer-events-none opacity-0')}>
           {failed[b.id] ? (
             <MediaFailure className="absolute inset-0" />
           ) : (
@@ -73,24 +91,25 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
       })}
       {slides.length > 1 ? (
         <>
-          <button aria-label="上一张" onClick={() => setIdx((idx - 1 + slides.length) % slides.length)} className="absolute left-2 top-1/2 hidden size-7 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white opacity-0 transition-opacity hover:bg-black/50 group-hover:opacity-100 md:grid"><ChevronLeft className="size-4" /></button>
+          <button aria-label="上一张" onClick={() => setIdx((selected - 1 + slides.length) % slides.length)} className="absolute left-2 top-1/2 hidden size-7 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white opacity-0 transition-opacity hover:bg-black/50 group-hover:opacity-100 md:grid"><ChevronLeft className="size-4" /></button>
           <button aria-label="下一张" onClick={() => setIdx((idx + 1) % slides.length)} className="absolute right-2 top-1/2 hidden size-7 -translate-y-1/2 place-items-center rounded-full bg-black/30 text-white opacity-0 transition-opacity hover:bg-black/50 group-hover:opacity-100 md:grid"><ChevronRight className="size-4" /></button>
         </>
       ) : null}
-      <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1">
+      {slides.length > 1 && <div className="banner-dots absolute inset-x-0 bottom-0 flex justify-center gap-1">
         {slides.map((b, i) => (
-          <button key={b.id} aria-label={`切换到第${i + 1}张`} onClick={() => setIdx(i)} className={cn('flex h-8 min-w-8 items-end justify-center px-1.5', kind === 'main' ? 'pb-1.5' : 'pb-1')}>
-            <span className={cn('rounded-full transition-all', kind === 'main' ? 'h-[3px] w-5' : 'size-1.5', i === idx ? 'bg-white' : 'bg-white/50 hover:bg-white/80')} />
+          <button key={b.id} aria-pressed={i === selected} aria-label={`切换到第${i + 1}张`} onClick={() => setIdx(i)} className={cn('flex h-8 min-w-8 items-end justify-center px-1.5', kind === 'main' ? 'pb-1.5' : 'pb-1')}>
+            <span className={cn('rounded-full transition-all', kind === 'main' ? 'h-[3px] w-5' : 'size-1.5', i === selected ? 'bg-white' : 'bg-white/50 hover:bg-white/80')} />
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
 
 /** 旧版三宫格轮播：左大轮播 + 右上/右下小图，各页独立内容 */
 export function BannerGrid({ banners, fallback, loading = false }: { banners: Banner[]; fallback: Content[]; loading?: boolean }) {
-  const toSlide = (w: Content): Slide => ({ id: w.id, title: w.title || '', image: w.cover || w.images?.[0] || '', link: `/work/${w.id}` });
+  const compact = useIsMobile();
+  const toSlide = (w: Content): Slide => ({ id: -w.id, title: w.title || '', image: w.cover || w.images?.[0] || '', link: w.type === 'article' ? `/article/${w.slug || w.id}` : `/work/${w.id}` });
   const toBannerSlide = (b: Banner): Slide => ({ id: b.id, title: b.title || '', image: b.image || '', link: b.link || '#' });
   const sorted = [...banners].filter((b) => b.image).sort((a, b) => (Number(a.sort) - Number(b.sort)) || (b.id - a.id));
   const pick = (pos: string) => sorted.filter((b) => (pos === 'main' ? b.position !== 'side_top' && b.position !== 'side_bottom' : b.position === pos));
@@ -102,14 +121,20 @@ export function BannerGrid({ banners, fallback, loading = false }: { banners: Ba
   const bottomRaw = pick('side_bottom').slice(0, 1);
   const sideTop: Slide[] = topRaw.length ? topRaw.map(toBannerSlide) : sideFallback.slice(1, 2);
   const sideBottom: Slide[] = bottomRaw.length ? bottomRaw.map(toBannerSlide) : sideFallback.slice(2, 3);
+  // 手机只渲染一个轮播，保留配置的侧位，去掉与主位重复的回退图。
+  if (compact) {
+    for (const slide of [...sideTop, ...sideBottom]) {
+      if (!mainSlides.some(s => s.link === slide.link && s.image === slide.image)) mainSlides.push(slide);
+    }
+  }
   if (!mainSlides.length && !sideTop.length && !sideBottom.length) return loading ? <BannerGridSkeleton /> : null;
   return (
-    <section className="animate-rise grid grid-cols-1 gap-3 min-[861px]:grid-cols-[1fr_280px] min-[861px]:gap-4 min-[993px]:grid-cols-[1fr_320px]">
+    <section className="banner-grid animate-rise grid grid-cols-1 gap-3 min-[861px]:grid-cols-[1fr_280px] min-[861px]:gap-4 min-[993px]:grid-cols-[1fr_320px]">
       <CarouselCell slides={mainSlides} interval={5000} kind="main" className="h-[152px] min-[769px]:h-[320px]" />
-      <div className="flex flex-row gap-3 min-[861px]:flex-col min-[861px]:gap-4">
-        <CarouselCell slides={sideTop} interval={6000} kind="side" className="h-[152px] flex-1" />
-        <CarouselCell slides={sideBottom} interval={6000} kind="side" className="h-[152px] flex-1" />
-      </div>
+      {!compact && (sideTop.length > 0 || sideBottom.length > 0) && <div className="flex flex-row gap-3 min-[861px]:flex-col min-[861px]:gap-4">
+        {sideTop.length > 0 && <CarouselCell slides={sideTop} interval={6000} kind="side" className="h-[152px] flex-1" />}
+        {sideBottom.length > 0 && <CarouselCell slides={sideBottom} interval={6000} kind="side" className="h-[152px] flex-1" />}
+      </div>}
     </section>
   );
 }

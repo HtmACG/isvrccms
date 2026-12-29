@@ -45,7 +45,7 @@ export function LoginDialogProvider({ children }: { children: React.ReactNode })
     <LoginDialogCtx.Provider value={value}>
       {children}
       <Dialog open={open} onOpenChange={(v) => { if (!v) value.closeLogin(); }}>
-        <DialogContent className="max-w-[400px] gap-0 p-6">
+        <DialogContent className="auth-sheet max-w-[400px] gap-0 p-6">
           {open ? <AuthCard next={next} view={view} setView={setView} close={value.closeLogin} /> : null}
         </DialogContent>
       </Dialog>
@@ -87,7 +87,7 @@ function AuthCard({ next, view, setView, close }: { next: string; view: AuthView
   return (
     <>
       <div className="text-center">
-        {site?.site.logo ? <img src={site.site.logo} alt="" className="mx-auto h-10 w-auto max-w-[200px] object-contain" /> : <div className="mx-auto grid size-10 place-items-center rounded-md bg-primary text-lg font-bold text-white">F</div>}
+        {site?.site.logo ? <img src={site.site.logo} alt="" className="mx-auto h-10 w-auto max-w-[200px] object-contain" /> : <img className="mx-auto size-10 object-contain" src="/brand/small/mascot-head.webp" alt="" />}
         <DialogTitle className="mt-2 text-lg font-bold">{view === 'login' ? '欢迎回来' : view === 'register' ? `加入 ${site?.site.name || '社区'}` : '找回密码'}</DialogTitle>
         <DialogDescription className="mt-0.5 text-[11px]">{view === 'login' ? `登录 ${site?.site.name || '社区'}，继续你的创作` : view === 'register' ? '分享创作与日常，找到兴趣相投的人' : '通过注册邮箱重置密码'}</DialogDescription>
       </div>
@@ -172,7 +172,7 @@ function LoginView({ next, close, switchView }: { next: string; close: () => voi
         {mode === 'password' ? (
           <>
             <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="用户名 / 邮箱" autoComplete="username" />
-            <div className="relative"><Input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="密码" autoComplete="current-password" className="pr-9" /><button type="button" onClick={() => setShow((v) => !v)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div>
+            <div className="relative"><Input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="密码" autoComplete="current-password" className="pr-11" /><button type="button" aria-label={show ? '隐藏密码' : '显示密码'} onClick={() => setShow((v) => !v)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">{show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</button></div>
             {needCaptcha ? <CaptchaRow cap={cap} /> : null}
             <div className="flex items-center justify-between text-[11px] text-muted-foreground"><label className="flex items-center gap-1"><input type="checkbox" defaultChecked />记住密码</label><button type="button" onClick={() => switchView('forgot')} className="text-primary">忘记密码？</button></div>
           </>

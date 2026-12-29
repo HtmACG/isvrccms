@@ -68,7 +68,7 @@ export function ArticleRowSkeleton() {
 /** 三宫格轮播骨架：与 BannerGrid 同尺寸，加载时占住位置 */
 export function BannerGridSkeleton() {
   return (
-    <section className="grid grid-cols-1 gap-3 min-[861px]:grid-cols-[1fr_280px] min-[861px]:gap-4 min-[993px]:grid-cols-[1fr_320px]">
+    <section className="banner-grid grid grid-cols-1 gap-3 min-[861px]:grid-cols-[1fr_280px] min-[861px]:gap-4 min-[993px]:grid-cols-[1fr_320px]">
       <Skeleton className="h-[152px] rounded-lg min-[769px]:h-[320px]" />
       <div className="flex flex-row gap-3 min-[861px]:flex-col min-[861px]:gap-4">
         <Skeleton className="h-[152px] flex-1 rounded-lg" />
