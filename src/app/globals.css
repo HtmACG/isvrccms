@@ -897,6 +897,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
   .post-card > .grid { border-radius: 9px; gap: 6px; }
   .post-card > .grid > a { border-radius: 8px; }
   .community .sticky-side .card-surface { padding: 16px 18px; }
+  .community .sticky-side .sidebar-recommendations { padding-inline: 14px; }
   .community .sticky-side h3 { font-size: 16px; }
   .gallery-item { border-radius: 12px; background: var(--card); padding-bottom: 14px; overflow: hidden; }
   .gallery-item > div:first-child { border-radius: 0; }

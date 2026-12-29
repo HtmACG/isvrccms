@@ -509,7 +509,7 @@ function RandomWidget({ block, siblings, home }: { block: BlockItem; siblings: B
   const rows = Array.from({ length: Math.min(limit, pool.length) }, (_, i) => pool[(offset + i) % pool.length]);
   if (!loading && !rows.length && ranked.size) return null;
   return (
-    <Shell title={block.title || '随便看看'} loading={loading}
+    <Shell title={block.title || '随便看看'} loading={loading} className="sidebar-recommendations"
       icon={<Compass aria-hidden className="size-4 shrink-0 text-primary" />}
       extra={showShuffle && pool.length > limit && (
         <button type="button" onClick={() => setOffset(n => (n + limit) % pool.length)}
@@ -527,7 +527,9 @@ function RandomWidget({ block, siblings, home }: { block: BlockItem; siblings: B
                   <span className="min-w-0 flex-1">
                     {/* 给标题与摘要共用两行，长标题优先，换批时下方榜单不跳动。 */}
                     <span className={cn('block', showSummary && 'h-10 overflow-hidden')}>
-                      <span className="sidebar-title">{item.title || item.summary || '无标题'}</span>
+                      <span className={cn('sidebar-title', !cover && 'text-wrap tracking-[-0.03em]')}>
+                        {item.title || item.summary || '无标题'}
+                      </span>
                       {showSummary && item.title && item.summary && item.summary !== item.title &&
                         <span className="mt-1 block truncate text-xs leading-4 text-secondary-foreground">{item.summary}</span>}
                     </span>
