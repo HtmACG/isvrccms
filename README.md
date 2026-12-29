@@ -6,6 +6,7 @@
 <p align="center"><strong>为兴趣社区和创作者搭建的论坛与内容管理系统</strong></p>
 <p align="center">在板块里发起讨论，用图文展示作品，把经验整理成文章或视频。</p>
 <p align="center">
+  <a href="docs/v2.1.md">2.1.0 更新与实测</a> ·
   <a href="#三端预览">三端预览</a> ·
   <a href="docs/ui-comparisons.md">红框对比</a> ·
   <a href="#社区功能">社区功能</a> ·
@@ -81,6 +82,7 @@
 | [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
 | [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
 | [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/compare/refresh-settings.png) · [下拉菜单](docs/images/select-open.png) |
+| [2.1.0 编辑与互动](docs/v2.1.md) | 个人设置按需保存、发帖暂存与恢复、窄屏回复和互动防重 | [16 组实测对比](docs/v2.1.md#实际页面对比) |
 
 <details>
 <summary>查看帖子配图、评论和登录按钮的改动</summary>
