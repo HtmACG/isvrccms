@@ -31,7 +31,7 @@
   <a href="docs/images/phone.png"><img src="docs/images/phone.png" width="39%" alt="手机端首页，390 × 844，滑动轮播、板块和底部导航"></a>
 </p>
 
-<p align="center">左图为平板 820 × 1180，右图为手机 390 × 844。点击图片可查看原图。</p>
+<p align="center"><a href="docs/images/tablet.png">查看平板原图 820 × 1180</a> · <a href="docs/images/phone.png">查看手机原图 390 × 844</a></p>
 
 <details>
 <summary>查看更多手机页面 · 图文瀑布流与深色文章频道</summary>
@@ -45,7 +45,7 @@
 
 以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
-[查看全部 39 组修改前后对比](docs/ui-comparisons.md) · [个人设置](docs/images/refresh/settings.png) · [手机首页](docs/images/refresh/phone.png) · [电脑首页](docs/images/refresh/desktop.png)
+[逐张查看 39 组改动 · 78 张原尺寸标注图](docs/ui-comparisons.md) · [个人设置](docs/images/refresh/settings/after.png) · [手机首页](docs/images/refresh/phone/after.png) · [电脑首页](docs/images/refresh/desktop/after.png)
 
 ## 社区功能
 
@@ -80,16 +80,16 @@
 | [投稿与审核](docs/phase2.md) | 统一稿件状态、定时发布和可见范围，提示多人编辑冲突 | [第二阶段](https://github.com/HtmACG/isvrccms/compare/75de9d9...d70559b) |
 | [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
 | [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
-| [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/refresh/settings.png) · [下拉菜单](docs/images/select-open.png) |
+| [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/refresh/settings/after.png) · [下拉菜单](docs/images/select-open.png) |
 
 <details>
 <summary>查看帖子配图、评论和登录按钮的改动</summary>
 
-以下截图取自[前端修订版 #3](https://github.com/HtmACG/isvrccms/pull/3)，左侧为修改前，右侧为修改后。
+以下截图取自[前端修订版 #3](https://github.com/HtmACG/isvrccms/pull/3)，下方链接分别打开单张标注图。
 
-- [小屏登录按钮](docs/images/login-small.png)恢复描边，保留上下触控范围。
-- [帖子详情配图](docs/images/post-desktop.png)按原比例逐张显示，保留完整构图。
-- [评论排序与访客入口](docs/images/comments-comment.png)收紧间距，排序控件从 52 像素降到 30 像素。
+- [小屏登录按钮](docs/images/history/login-small/after.png)恢复描边，保留上下触控范围。
+- [帖子详情配图](docs/images/history/post-desktop/after.png)按原比例逐张显示，保留完整构图。
+- [评论排序与访客入口](docs/images/history/comments-comment/after.png)收紧间距，排序控件从 52 像素降到 30 像素。
 
 </details>
 
