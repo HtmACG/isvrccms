@@ -1,50 +1,96 @@
-# IsvrcCMS 2.0.0
+<h1 align="center">
+  <img src="public/brand/small/mascot-head.webp" width="48" alt="" align="absmiddle">
+  IsvrcCMS
+</h1>
 
-当前按宝塔「网站 → Node项目」交付。参见 [第三阶段性能验收](docs/phase3.md)、[第二阶段交接与验收](docs/phase2.md)、[第一阶段验收与限制](docs/phase1.md) 和 [后端、安全与 CMS 精简方案](docs/plan.md)。
+<p align="center"><strong>为兴趣社区和创作者搭建的论坛与内容管理系统</strong></p>
+<p align="center">在板块里发起讨论，用图文展示作品，把经验整理成文章或视频。</p>
+<p align="center">
+  <a href="#三端预览">三端预览</a> ·
+  <a href="docs/ui-comparisons.md">红框对比</a> ·
+  <a href="#社区功能">社区功能</a> ·
+  <a href="docs/deployment.md">部署指南</a> ·
+  <a href="#开发入口">开发入口</a> ·
+  <a href="#更新记录">更新记录</a>
+</p>
 
-## 从哪里开始
+## 三端预览
 
-| 工作 | 入口 |
-| --- | --- |
-| 前台 | `src/app/(site)/`、`src/components/`，Next.js + React |
-| 服务端 | `src/app/api/`、`src/lib/`，含后台通配路由和独立路由 |
-| 当前后台 | `geeker-admin/src/`，Vue + Vite，生产路径 `/admin/`，调用 `/api`。随包的 `public/admin/` 为已编译产物 |
-| 数据和部署 | `db/schema.sql`、`deploy/`、`.env.example`，MySQL、可选 Redis，备用容器配置 |
+### 电脑端 · 1440 × 1000
 
-`src/app/_admin_legacy/` 为历史实现。当前管理端以 Vue 源码为准。
+首页左侧按板块浏览帖子，右侧查看活跃创作者、热门讨论和实时动态。
 
-## 宝塔管理与重建
+[![电脑端首页，展示推荐作品、板块导航、帖子和创作者排行](docs/images/desktop.png)](docs/images/desktop.png)
 
-1. 在宝塔中新建独立 MySQL 空库和专用本机账号。源码目录由运行用户管理，禁止设置为静态站点根目录。对已有环境先备份数据库、`public/uploads/`、`storage/chat/` 和私密配置，记录当前提交。
-2. 复制 `.env.example` 为项目根目录的 `.env`，限制到运行用户可读写。填写数据库参数、独立随机 `JWT_SECRET`（至少 32 字符）、`SITE_URL` 和 `PORT`。站点地址必须与浏览器访问的协议、主机、端口一致。不要在 `VITE_*` 中填写任何私密值。
-3. 存量升级先停机备份。第一阶段库先按 [第二阶段说明](docs/phase2.md) 执行一次 `db/phase2.sql`。第二阶段库按 [第三阶段说明](docs/phase3.md) 执行一次 `db/phase3.sql`，确认私信等索引已就绪再部署新代码。全新空库跳过增量脚本。使用宝塔已安装的 Node 24。更新已有站点时在宝塔停止项目，再由运行用户执行下列安装、校验和构建命令。后台依赖跳过模板安装钩子。首次建库在根项目安装后、构建前单独执行下一段的初始化步骤。
+### 平板端与手机端
 
-```bash
-npm ci
-npm --prefix geeker-admin ci --ignore-scripts
-npm run check
-npm run build:admin
-npm run build
-```
+平板保留横向推荐区，折叠顶部导航。手机可以左右滑动切换推荐作品和板块，从底栏发布内容。
 
-首次初始化时用临时环境变量 `SEED_ADMIN_PASSWORD` 注入独立密码，执行 `npm run db:setup`，随后清除该变量。脚本仅接受已创建的空库，创建默认用户 `admin`。表齐全且已有超级管理员时跳过，其他非空库中止。表名检查不能验证旧库结构，存量环境不得以此替代迁移。
+<p align="center">
+  <a href="docs/images/tablet.png"><img src="docs/images/tablet.png" width="59%" alt="平板端首页，820 × 1180，横向推荐区与单栏帖子列表"></a>
+  <a href="docs/images/phone.png"><img src="docs/images/phone.png" width="39%" alt="手机端首页，390 × 844，滑动轮播、板块和底部导航"></a>
+</p>
 
-4. 在宝塔「网站 → Node项目」选择项目根目录、Node 24、npm 脚本 `start`、用户 `www` 和端口 `4300`。通过面板启动、停止、重启和查看日志。应用绑定 `127.0.0.1`。本次未启用外网映射。没有单独的后台服务，`/admin/` 由主站提供。
-5. 本机验证首页、`/api/common/init`、登录和后台。首次交接后更换初始密码并绑定身份验证器，确认恢复方式后再启用全局强制二步验证。对外发布另行在面板配置域名和 HTTPS，更新 `SITE_URL`，核对反代覆盖转发头、可信代理范围及 Cookie 设置，重新构建并通过面板启动。
+<p align="center"><a href="docs/images/tablet.png">查看平板原图 820 × 1180</a> · <a href="docs/images/phone.png">查看手机原图 390 × 844</a></p>
 
-后台的生产资源由 `npm run build:admin` 重新生成并随 Git 交付，命令会替换 `public/admin/`。发布请一起更新前后台，避免旧客户端缺失写请求验证头。保留原始后台模板目录名和主站路由。Redis 在本机验收环境关闭。容器文件仅保留作工程兼容检查。
+<details>
+<summary>查看更多手机页面 · 图文瀑布流与深色文章频道</summary>
 
-## 交接与回退
+<p align="center">
+  <a href="docs/images/gallery.png"><img src="docs/images/gallery.png" width="47%" alt="图文频道的双列作品瀑布流"></a>
+  <a href="docs/images/night.png"><img src="docs/images/night.png" width="47%" alt="深色模式下的文章频道和搜索栏"></a>
+</p>
 
-本地 `main` 的首个提交 `95ef992` 是接手快照。原目录没有 .git，更早的提交历史未知。按任务分次提交，提交说明记录影响和验证结果。未跟踪的后台模板 mock 导出含示例登录数据，无业务源码直接引用。
+</details>
 
-交接时可在项目根运行以下命令，将文件保存在网站目录之外的受控位置。Git 包含源码和已提交历史。数据库、上传文件、实际环境配置和密钥需要单独备份与安全移交。Web 服务只暴露应用和允许公开的资源，禁止将仓库根目录当作静态站点发布。
+以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
-```bash
-git status --short --branch
-git log --oneline --decorate -10
-git bundle create "$HOME/IsvrcCMS.bundle" --all
-git bundle verify "$HOME/IsvrcCMS.bundle"
-```
+[查看 39 组完整对比图 · 左侧修改前，右侧修改后](docs/ui-comparisons.md) · [个人设置](docs/images/compare/refresh-settings.png) · [手机首页](docs/images/compare/refresh-phone.png) · [电脑首页](docs/images/compare/refresh-desktop.png)
 
-接收方可用 `git clone IsvrcCMS.bundle IsvrcCMS` 还原并核对提交。回退应用变更优先用 `git revert` 保留历史。数据库和文件需使用对应的迁移或备份恢复，Git 回退不会恢复它们。
+## 社区功能
+
+- **讨论与订阅**　按板块发帖，关注作者或订阅板块。读者可评论、收藏、分享，也可通过 `/rss.xml` 订阅最新公开内容。
+- **创作与发布**　在创作者中心管理帖子、图文、文章和视频，保存草稿、提交审核或安排定时发布。
+- **社区运营**　管理员在同一后台管理板块、分类和首页推荐，处理投稿、举报与回收站内容。
+- **权限与审核**　按角色分配审核、编辑和删除权限。后台支持二步验证和操作审计。
+
+## 部署
+
+主站、API 与管理后台共用一个 Node.js 项目。使用 Node.js 24 和 MySQL，Redis 可选。
+
+1. 新站按[全新安装](docs/deployment.md#全新安装)配置环境并初始化空库。已有数据的站点请先看[存量升级](docs/deployment.md#存量升级)。
+2. 执行 `npm run check`，再依次执行 `npm run build:admin` 和 `npm run build`。
+3. 在宝塔「网站 → Node 项目」中选择 `start` 脚本。默认监听 `127.0.0.1:4300`，管理后台位于 `/admin/`。跨设备访问请按[构建与启动](docs/deployment.md#构建与启动)配置反向代理。
+
+## 开发入口
+
+| 模块 | 技术 | 代码位置 |
+| --- | --- | --- |
+| 社区前台 | Next.js 16、React 19、TypeScript | [页面](src/app/%28site%29/) · [组件](src/components/) |
+| 服务端 | Next.js Route Handlers、MySQL | [API](src/app/api/) · [业务逻辑](src/lib/) · [数据库结构](db/schema.sql) |
+| 管理后台 | Vue 3、Vite | [后台源码](geeker-admin/src/) · [构建产物](public/admin/) |
+
+历史后台位于 `src/app/_admin_legacy/`。当前后台请修改 `geeker-admin/src/`，并同步构建产物。另有[备用容器配置](deploy/)和[交接与回退说明](docs/deployment.md#交接与回退)。
+
+## 更新记录
+
+| 阶段 | 主要变化 | 代码对比 |
+| --- | --- | --- |
+| [工程恢复与安全](docs/phase1.md) | 恢复前后台构建、空库初始化和文件读取，补齐请求验证、角色权限与审计 | [第一阶段](https://github.com/HtmACG/isvrccms/compare/95ef992...75de9d9) |
+| [投稿与审核](docs/phase2.md) | 统一稿件状态、定时发布和可见范围，提示多人编辑冲突 | [第二阶段](https://github.com/HtmACG/isvrccms/compare/75de9d9...d70559b) |
+| [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
+| [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
+| [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/compare/refresh-settings.png) · [下拉菜单](docs/images/select-open.png) |
+
+<details>
+<summary>查看帖子配图、评论和登录按钮的改动</summary>
+
+以下截图取自[前端修订版 #3](https://github.com/HtmACG/isvrccms/pull/3)，每张图左侧是修改前，右侧是修改后。
+
+- [小屏登录按钮](docs/images/compare/history-login-small.png)恢复描边，保留上下触控范围。
+- [帖子详情配图](docs/images/compare/history-post-desktop.png)按原比例逐张显示，保留完整构图。
+- [评论排序与访客入口](docs/images/compare/history-comments-comment.png)收紧间距，排序控件从 52 像素降到 30 像素。
+
+</details>
+
+[项目规划与设计取舍](docs/plan.md)
