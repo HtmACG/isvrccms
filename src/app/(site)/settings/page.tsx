@@ -12,8 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { api, patch } from '@/lib/client';
-import type { User } from '@/lib/types';
+import { api } from '@/lib/client';
+import { useProfileForm } from '@/components/site/use-profile-form';
 import { cn } from '@/lib/utils';
 import { useSettingsDialog } from '@/components/site/settings-dialog';
 import { AvatarPickerDialog } from '@/components/site/avatar-picker-dialog';
@@ -30,10 +30,9 @@ type EditKey = 'nickname' | 'birthday' | 'bio' | 'tags';
 const EDIT_TITLES: Record<EditKey, string> = { nickname: '修改昵称', birthday: '修改生日', bio: '修改简介', tags: '个性标签' };
 
 export default function SettingsPage() {
-  const { user, loading, setUser, refresh, logout } = useAuth();
+  const { user, loading, refresh, logout } = useAuth();
   const router = useRouter();
-  const [form, setForm] = React.useState<any>({});
-  const [saving, setSaving] = React.useState(false);
+  const { form, set, saving, save, dirty, notifySave, requestLeave, guard } = useProfileForm(true);
   const [editKey, setEditKey] = React.useState<EditKey | null>(null);
   const [editValue, setEditValue] = React.useState('');
   const [tags, setTags] = React.useState<string[]>([]);
@@ -58,7 +57,6 @@ export default function SettingsPage() {
     askedLogin.current = true;
     openLogin('/settings');
   }, [loading, openLogin, user]);
-  React.useEffect(() => { if (user) setForm({ ...user, birthday: (user as any).birthday || '' }); }, [user]);
   const { openSettings } = useSettingsDialog();
   const oauthQuery = useQuery({
     queryKey: ['me-oauth'],
@@ -96,15 +94,6 @@ export default function SettingsPage() {
     }
   }, [user, openSettings, router]);
   if (!user) return <SettingsPageSkeleton />;
-  const set = (key: string, value: any) => setForm((f: any) => ({ ...f, [key]: value }));
-  const save = async () => {
-    setSaving(true);
-    try {
-      const updated = await patch<User>('/me/profile', form);
-      setUser(updated); await refresh(); toast.success('资料已保存');
-    } catch (e) { toast.error((e as Error).message); }
-    finally { setSaving(false); }
-  };
   const upload = async (file: File, key: 'avatar' | 'cover') => {
     if (file.size > maxMb * 1024 * 1024) { toast.error(`图片不能超过 ${maxMb}MB（跟随后台媒体设置）`); return; }
     const fd = new FormData(); fd.append('file', file);
@@ -147,9 +136,9 @@ export default function SettingsPage() {
       <div className="mobile-settings md:hidden">
       <input ref={coverInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f, 'cover'); e.target.value = ''; }} />
       <header className="sticky top-0 z-30 grid min-h-12 grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-card px-3 pt-[env(safe-area-inset-top)]">
-        <button onClick={() => router.push('/mine')} aria-label="返回" className="-ml-2 grid size-11 place-items-center justify-self-start rounded-md text-secondary-foreground active:bg-muted"><ArrowLeft className="size-5" /></button>
+        <button onClick={() => requestLeave(() => router.push('/mine'))} aria-label="返回" className="-ml-2 grid size-11 place-items-center justify-self-start rounded-md text-secondary-foreground active:bg-muted"><ArrowLeft className="size-5" /></button>
         <h1 className="text-base font-semibold">资料设置</h1>
-        <button onClick={save} disabled={saving} className="-mr-1 inline-flex min-h-11 items-center justify-self-end px-2 text-sm font-medium text-primary disabled:opacity-50 active:opacity-70">{saving ? '保存中...' : '保存'}</button>
+        <button onClick={save} disabled={saving || !dirty} className="-mr-1 inline-flex min-h-11 items-center justify-self-end px-2 text-sm font-medium text-primary disabled:opacity-50 active:opacity-70">{saving ? '保存中...' : '保存'}</button>
       </header>
 
       <div className="space-y-3 px-3 pt-3">
@@ -168,7 +157,7 @@ export default function SettingsPage() {
           </div>
           <Cell label="生日" value={form.birthday || '未设置'} onClick={() => openEdit('birthday')}><Arrow /></Cell>
           <Cell label="简介" value={form.bio || '未设置'} onClick={() => openEdit('bio')}><Arrow /></Cell>
-          <Cell label="标签" value={tagsPreview(form.user_tags) || '添加个性标签'} onClick={() => openEdit('tags')}><Arrow /></Cell>
+          <Cell label="标签" value={tagsPreview(form.user_tags || '') || '添加个性标签'} onClick={() => openEdit('tags')}><Arrow /></Cell>
           <div className="px-3 py-2.5">
             <p className="text-sm">主页背景</p>
             <div className="mt-2">
@@ -193,7 +182,7 @@ export default function SettingsPage() {
         <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">账户安全</p>
         <div className="divide-y divide-border">
           <Cell label="邮箱" value={form.email || '未绑定'} onClick={() => setEmailOpen(true)}>
-            {qqBound && !form.email ? <span className="text-xs font-medium text-primary">绑定 QQ 邮箱</span> : bound(form.email)}
+            {qqBound && !form.email ? <span className="text-xs font-medium text-primary">绑定 QQ 邮箱</span> : bound(form.email || '')}
             <Arrow />
           </Cell>
           <Cell label="密码" value="修改登录密码" onClick={() => setPwdOpen(true)}><Arrow /></Cell>
@@ -242,10 +231,10 @@ export default function SettingsPage() {
       <section className="card-surface overflow-hidden">
         <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">通知设置</p>
         <div className="divide-y divide-border">
-          <Toggle label="私信" desc="新私信与约稿沟通" checked={form.notify_message !== 0} onChange={(v) => set('notify_message', v)} />
-          <Toggle label="点赞" desc="作品和动态收到新的喜欢" checked={form.notify_like !== 0} onChange={(v) => set('notify_like', v)} />
-          <Toggle label="评论与回复" desc="评论、回复和提及你的消息" checked={form.notify_comment !== 0} onChange={(v) => set('notify_comment', v)} />
-          <Toggle label="系统消息" desc="账号安全与重要站内通知" checked={form.notify_system !== 0} onChange={(v) => set('notify_system', v)} />
+          <Toggle label="私信" desc="新私信与约稿沟通" checked={form.notify_message !== 0} onChange={(v) => notifySave('notify_message', Number(v))} />
+          <Toggle label="点赞" desc="作品和动态收到新的喜欢" checked={form.notify_like !== 0} onChange={(v) => notifySave('notify_like', Number(v))} />
+          <Toggle label="评论与回复" desc="评论、回复和提及你的消息" checked={form.notify_comment !== 0} onChange={(v) => notifySave('notify_comment', Number(v))} />
+          <Toggle label="系统消息" desc="账号安全与重要站内通知" checked={form.notify_system !== 0} onChange={(v) => notifySave('notify_system', Number(v))} />
         </div>
       </section>
 
@@ -264,7 +253,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="card-surface overflow-hidden">
-        <button onClick={doLogout} className="w-full py-3.5 text-center text-sm font-medium text-rose-600 active:bg-muted">退出登录</button>
+        <button onClick={() => requestLeave(doLogout)} className="w-full py-3.5 text-center text-sm font-medium text-rose-600 active:bg-muted">退出登录</button>
       </section>
       </div>
 
@@ -293,10 +282,11 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
 
+      {guard}
       <AvatarPickerDialog open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} onSelect={pickAvatar} />
       <CloudDrivePicker open={coverDriveOpen} onClose={() => setCoverDriveOpen(false)} single onInsert={(urls) => { if (urls[0]) { set('cover', urls[0]); toast.success('封面已选择，请保存'); } setCoverDriveOpen(false); }} />
       <ChangePasswordDialog open={pwdOpen} onOpenChange={setPwdOpen} email={String(form.email || '')} />
-      <EmailBindDialog open={emailOpen} onOpenChange={setEmailOpen} currentEmail={String(form.email || '')} qqBound={qqBound} onSaved={(email) => set('email', email)} />
+      <EmailBindDialog open={emailOpen} onOpenChange={setEmailOpen} currentEmail={String(form.email || '')} qqBound={qqBound} onSaved={() => void refresh()} />
     </>
   );
 }

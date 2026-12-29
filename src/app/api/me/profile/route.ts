@@ -32,6 +32,7 @@ export async function PATCH(request: NextRequest) {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
     const body = await request.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, '资料格式错误', 'bad_request');
     const existing = await one<any>('SELECT * FROM users WHERE id=? LIMIT 1', [viewer.id]);
     if (!existing) throw new ApiError(404, '账号不存在', 'not_found');
     const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
@@ -105,18 +106,23 @@ export async function PATCH(request: NextRequest) {
       if (!has(key)) return existing[key] ?? fallback;
       return body[key] === false || body[key] === 0 || body[key] === '0' ? 0 : 1;
     };
-    await withTransaction(async conn => {
-      if (codeId) await consumeCode(conn,codeId);
-      await conn.execute(
-      `UPDATE users SET nickname=?, bio=?, gender=?, birthday=?, avatar=?, avatar_source=?, qq_avatar=?, cover=?, user_tags=?, email=?,
-        hide_likes=?, hide_following=?, hide_followers=?, hide_status=?, hide_favorites=?, limit_stranger_dm=?,
-        notify_message=?, notify_like=?, notify_comment=?, notify_system=?, notify_dnd=? WHERE id=?`,
-      [
-        nickname, bio, gender, birthday, avatar, avatarSource, nextQqAvatar, cover, userTags, email,
-        flag('hide_likes'), flag('hide_following'), flag('hide_followers'), flag('hide_status'), flag('hide_favorites'), flag('limit_stranger_dm'),
-        flag('notify_message', 1), flag('notify_like', 1), flag('notify_comment', 1), flag('notify_system', 1), flag('notify_dnd'), viewer.id,
-      ],
-    );
+    // 仅从服务器定义的字段中组装补丁，避免并发修改其他分组时写回旧值。
+    const fields: Record<string, string | number | null> = {};
+    for (const [key, value] of Object.entries({ nickname, bio, gender, birthday, cover, user_tags: userTags })) {
+      if (has(key)) fields[key] = value;
+    }
+    for (const key of ['hide_likes', 'hide_following', 'hide_followers', 'hide_status', 'hide_favorites',
+      'limit_stranger_dm', 'notify_message', 'notify_like', 'notify_comment', 'notify_system', 'notify_dnd']) {
+      if (has(key)) fields[key] = flag(key);
+    }
+    if (codeId) Object.assign(fields, { email, qq_avatar: nextQqAvatar });
+    if (has('avatar') || has('avatar_source') || (codeId && avatar !== existing.avatar)) {
+      Object.assign(fields, { avatar, avatar_source: avatarSource });
+    }
+    if (Object.keys(fields).length) await withTransaction(async conn => {
+      if (codeId) await consumeCode(conn, codeId);
+      const assignments = Object.keys(fields).map(key => key + '=?').join(', ');
+      await conn.execute('UPDATE users SET ' + assignments + ' WHERE id=?', [...Object.values(fields), viewer.id]);
     });
     return ok(publicUser(await one('SELECT u.*, (SELECT COUNT(*) FROM cert_applications WHERE user_id=u.id AND status=\'approved\') > 0 certified FROM users u WHERE u.id=?', [viewer.id]), true), '保存成功');
   } catch (error) { return fail(error); }

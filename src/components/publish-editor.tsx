@@ -1,8 +1,9 @@
 'use client';
+import DOMPurify from 'dompurify';
 import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AlignCenter, AlignLeft, AlignRight, ArrowLeft, Baseline, Bold, Code2, HardDrive, Heading1, Heading2, Heading3, Highlighter, ImagePlus, Italic, Link2, List, ListOrdered, Loader2, MapPin, Minus, MonitorPlay, Pilcrow, Plus, Quote, Redo2, RemoveFormatting, Strikethrough, Table2, Underline, Undo2, Upload, Video as VideoIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select';
 import { Input, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown';
 import { CloudDrivePicker } from '@/components/site/cloud-drive-picker';
 import { EDITOR_LANGS, LANG_LABELS } from '@/lib/highlight-langs';
@@ -31,6 +32,23 @@ const thumbAttrs = (src: string, sizes: string) => {
 type Kind = 'post' | 'video' | 'article' | 'work';
 
 export function PublishEditor({ kind }: { kind: Kind }) {
+  return <React.Suspense><EditorEntry kind={kind} /></React.Suspense>;
+}
+
+function EditorEntry({ kind }: { kind: Kind }) {
+  const { user, loading } = useAuth();
+  const params = useSearchParams();
+  const router = useRouter();
+  React.useEffect(() => {
+    if (!loading && !user) router.replace('/login?next=' + encodeURIComponent(location.pathname + location.search));
+  }, [loading, user, router]);
+  if (!user) return <div aria-busy="true" className="page-wrap py-4"><div className="skeleton h-64" /></div>;
+  const id = params.get('id');
+  const board = params.get('board');
+  return <EditorForm key={JSON.stringify([user.id, kind, id, board])} kind={kind} id={id} board={board} />;
+}
+
+function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | null; board: string | null }) {
   const { user, loading } = useAuth();
   const creator = isCreatorAccount(user);
   const site = useSite();
@@ -57,24 +75,28 @@ export function PublishEditor({ kind }: { kind: Kind }) {
   const [declaration, setDeclaration] = React.useState('');
   const [scheduledAt, setScheduledAt] = React.useState('');
   const [saving, setSaving] = React.useState(false);
-  const [uploading, setUploading] = React.useState(false);
+  const [uploadProgress, setUploadProgress] = React.useState('');
+  const uploading = !!uploadProgress;
+  const uploadLock = React.useRef(false);
   const [biliOpen, setBiliOpen] = React.useState(false);
   const [biliInput, setBiliInput] = React.useState('');
   const [driveOpen, setDriveOpen] = React.useState(false);
   const [coverDriveOpen, setCoverDriveOpen] = React.useState(false);
   /* ---------- 离开守卫：有未保存改动时，站内跳转弹窗询问「存草稿 / 不保存退出」，关闭标签页走浏览器原生提醒 ---------- */
-  const formSnapshot = () => JSON.stringify({ type, title, content, summary, images, cover, videoUrl, categoryId, boardId, tags, location, allowComment, visibility, declaration, scheduledAt });
+  const fields = { type, title, content, summary, images, cover, videoUrl, categoryId, boardId, tags, location, allowComment, visibility, declaration, scheduledAt };
+  const snapshot = JSON.stringify(fields);
   const [baseline, setBaseline] = React.useState('');
+  const [loadError, setLoadError] = React.useState('');
   const [editLoaded, setEditLoaded] = React.useState(false);
-  const dirty = baseline !== '' && formSnapshot() !== baseline;
+  const dirty = baseline !== '' && snapshot !== baseline;
   const dirtyRef = React.useRef(false);
   dirtyRef.current = dirty;
   const bypassRef = React.useRef(false);
   const pendingHref = React.useRef('');
   const [leaveOpen, setLeaveOpen] = React.useState(false);
   // 新建：以空表单为基线；编辑：等内容回填后再取基线，避免把「加载」本身当成改动
-  React.useEffect(() => { setBaseline(formSnapshot()); }, []);
-  React.useEffect(() => { if (editLoaded) setBaseline(formSnapshot()); }, [editLoaded]);
+  React.useEffect(() => { setBaseline(snapshot); }, []);
+  React.useEffect(() => { if (editLoaded) setBaseline(snapshot); }, [editLoaded]);
   React.useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (bypassRef.current || !dirtyRef.current) return;
@@ -99,6 +121,60 @@ export function PublishEditor({ kind }: { kind: Kind }) {
   }, []);
   const savedRange = React.useRef<Range | null>(null);
   const editorRef = React.useRef<HTMLDivElement>(null);
+  // 只在本标签页保存未提交的编辑，按用户、入口、稿件版本隔离。
+  const [draftKey, setDraftKey] = React.useState('');
+  const [recovery, setRecovery] = React.useState<typeof fields | null>(null);
+  const restoreButton = React.useRef<HTMLButtonElement>(null);
+  const [localSaved, setLocalSaved] = React.useState(false);
+  React.useEffect(() => {
+    if (!user || (sourceId && !editLoaded)) return;
+    const key = JSON.stringify([user.id, kind, board, editId, original?.revision]);
+    const storageKey = 'isvrc-editor:' + key;
+    try {
+      const data = sessionStorage.getItem(storageKey);
+      if (data) {
+        const draft = JSON.parse(data);
+        if (draft && Object.keys(fields).every(k => typeof draft[k] === typeof fields[k as keyof typeof fields]) &&
+            Array.isArray(draft.images) && draft.images.every((url: unknown) => typeof url === 'string') &&
+            (draft.type === kind || (kind === 'post' && draft.type === 'video'))) setRecovery(draft);
+        else sessionStorage.removeItem(storageKey);
+      }
+      setDraftKey(storageKey);
+    } catch { setDraftKey(''); }
+  }, [user?.id, kind, editLoaded, editId, original?.revision]);
+
+  function clearDraft() {
+    try { if (draftKey) sessionStorage.removeItem(draftKey); } catch { /* 存储不可用时仍可手动存稿 */ }
+    setLocalSaved(false);
+  }
+  React.useEffect(() => {
+    if (!draftKey || recovery || !baseline || !user || bypassRef.current) return;
+    if (!dirty) { clearDraft(); return; }
+    setLocalSaved(false);
+    const store = () => {
+      if (bypassRef.current) return;
+      try { sessionStorage.setItem(draftKey, snapshot); setLocalSaved(true); }
+      catch { setLocalSaved(false); }
+    };
+    const timer = window.setTimeout(store, 450);
+    window.addEventListener('pagehide', store);
+    return () => { clearTimeout(timer); window.removeEventListener('pagehide', store); };
+  }, [snapshot, draftKey, recovery, baseline, user?.id, dirty]);
+
+  function restoreDraft() {
+    if (!recovery) return;
+    const html = DOMPurify.sanitize(deserializeContent(recovery.content), {
+      USE_PROFILES: { html: true }, FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'],
+      FORBID_ATTR: ['style', 'id', 'name'],
+    });
+    if (editorRef.current) editorRef.current.innerHTML = html;
+    setContent(html); setType(recovery.type); setTitle(recovery.title); setSummary(recovery.summary);
+    setImages(recovery.images.slice(0, maxImages)); setCover(recovery.cover); setVideoUrl(recovery.videoUrl);
+    setCategoryId(recovery.categoryId); setBoardId(recovery.boardId); setTags(recovery.tags);
+    setLocation(recovery.location); setAllowComment(recovery.allowComment); setVisibility(recovery.visibility);
+    setDeclaration(recovery.declaration); setScheduledAt(recovery.scheduledAt); setRecovery(null);
+  }
+
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const dragRef = React.useRef<{ startX: number; startW: number; maxW: number } | null>(null);
   const [selImg, setSelImg] = React.useState<HTMLImageElement | null>(null);
@@ -144,7 +220,6 @@ export function PublishEditor({ kind }: { kind: Kind }) {
     img.removeAttribute('width'); img.removeAttribute('height');
     setContent(editorRef.current?.innerHTML || ''); placeImgBox();
   };
-  React.useEffect(() => { if (!loading && !user) router.replace(`/login?next=${window.location.pathname}`); }, [loading, user, router]);
   // 图文 / 视频 / 文章需创作者认证：未认证直接落到认证申请页（论坛 post 免认证）
   React.useEffect(() => { if (!loading && user && kind !== 'post' && !creator) router.replace('/settings/creator'); }, [loading, user, kind, creator, router]);
   const categories = (site?.categories || []).filter((c) => c.kind === (type === 'article' ? 'article' : type === 'work' ? 'work' : 'post'));
@@ -152,15 +227,18 @@ export function PublishEditor({ kind }: { kind: Kind }) {
     if (kind !== 'post') return;
     api<{ id: number; name: string; slug: string; icon?: string }[]>('/boards').then((list) => {
       setBoards(list || []);
-      const pre = new URLSearchParams(window.location.search).get('board');
-      if (pre) { const hit = (list || []).find((b) => b.slug === pre); if (hit) { setBoardId(String(hit.id)); setBaseline((b) => (b ? JSON.stringify({ ...JSON.parse(b), boardId: String(hit.id) }) : b)); } }
+      const pre = board;
+      if (pre && !dirtyRef.current && !sourceId) { const hit = (list || []).find((b) => b.slug === pre); if (hit) { setBoardId(String(hit.id)); setBaseline((b) => (b ? JSON.stringify({ ...JSON.parse(b), boardId: String(hit.id) }) : b)); } }
     }).catch(() => setBoards([]));
   }, [kind]);
   React.useEffect(() => {
-    const id = Number(new URLSearchParams(window.location.search).get('id') || 0);
-    if (!id || !user) return;
+    const id = Number(sourceId);
+    if (!sourceId || !user) return;
+    if (!Number.isSafeInteger(id) || id <= 0) { setLoadError('稿件地址无效'); return; }
+    let current = true;
     api<{ content: Content }>(`/contents/${id}`).then(({ content: item }) => {
-      if (item.user_id !== user.id) { toast.error('没有权限编辑'); return; }
+      if (!current) return;
+      if (item.user_id !== user.id) { setLoadError('没有权限编辑'); return; }
       setOriginal(item);
       if (item.scheduled_at) {
         const date = new Date(item.scheduled_at);
@@ -171,8 +249,9 @@ export function PublishEditor({ kind }: { kind: Kind }) {
       setTags((item.tags || []).map((t) => t.name).join(',')); setLocation(item.location || ''); setAllowComment(Boolean(item.allow_comment)); setVisibility(item.visibility || 'public'); setDeclaration(item.declaration || '');
       if (editorRef.current) editorRef.current.innerHTML = deserializeContent(item.content || '');
       setEditLoaded(true);
-    }).catch((e) => toast.error(e.message));
-  }, [user]);
+    }).catch((e) => { if (current) setLoadError(e.message || '稿件加载失败'); });
+    return () => { current = false; };
+  }, [user?.id]);
   /** 客户端探测视频分辨率/时长（上传元信息上报；失败返回 null 不阻断上传） */
   const probeVideoMeta = (file: File) => new Promise<{ width: number; height: number; duration: number } | null>((resolve) => {
     const url = URL.createObjectURL(file);
@@ -185,23 +264,36 @@ export function PublishEditor({ kind }: { kind: Kind }) {
     v.src = url;
   });
   const upload = async (file: File, target: 'image' | 'cover' | 'video') => {
-    if (!user) return toast.error('请先登录');
-    setUploading(true);
+    const fd = new FormData(); fd.append('file', file);
+    if (target === 'video') {
+      const meta = await probeVideoMeta(file);
+      if (meta) { fd.append('width', String(meta.width)); fd.append('height', String(meta.height)); fd.append('duration', String(meta.duration)); }
+    }
+    const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.message);
+    if (target === 'image') setImages((list) => [...list, json.data.url].slice(0, maxImages));
+    else if (target === 'cover') setCover(json.data.url);
+    else setVideoUrl(json.data.url);
+  };
+
+  const uploadFiles = async (input: HTMLInputElement, target: 'image' | 'cover' | 'video') => {
+    if (!user || uploadLock.current || saving) return;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+    if (target === 'image' && files.length + images.length > maxImages) {
+      toast.error(`还可以添加 ${maxImages - images.length} 张图片`); return;
+    }
+    uploadLock.current = true;
     try {
-      const fd = new FormData(); fd.append('file', file);
-      if (target === 'video') {
-        const meta = await probeVideoMeta(file);
-        if (meta) { fd.append('width', String(meta.width)); fd.append('height', String(meta.height)); fd.append('duration', String(meta.duration)); }
+      for (const [index, file] of files.entries()) {
+        setUploadProgress(`上传中 ${index + 1}/${files.length}`);
+        await upload(file, target);
       }
-      const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message);
-      if (target === 'image') setImages((list) => [...list, json.data.url].slice(0, maxImages));
-      else if (target === 'cover') setCover(json.data.url);
-      else setVideoUrl(json.data.url);
       toast.success('上传成功');
     } catch (e) { toast.error((e as Error).message); }
-    finally { setUploading(false); }
+    finally { uploadLock.current = false; setUploadProgress(''); }
   };
   const exec = (command: string, value?: string) => { editorRef.current?.focus(); document.execCommand(command, false, value); setContent(editorRef.current?.innerHTML || ''); };
   /**
@@ -420,8 +512,8 @@ export function PublishEditor({ kind }: { kind: Kind }) {
     return id ? `<div class="bili-ph" data-bili="${id}"><br></div>` : m;
   });
   const submit = async (status: 'published' | 'draft', redirectTo?: string): Promise<boolean> => {
-    if (!user) return false;
-    if (new URLSearchParams(window.location.search).has('id') && !original) return false;
+    if (!user || saving || uploadLock.current || bypassRef.current) return false;
+    if (sourceId && !original) return false;
     if (status !== 'draft') {
       if (!title.trim()) { toast.error('请填写标题'); return false; }
       if (kind !== 'work' && !(editorRef.current?.innerText || content).trim()) { toast.error('请填写正文'); return false; }
@@ -440,6 +532,7 @@ export function PublishEditor({ kind }: { kind: Kind }) {
       toast.success(({ draft:'已保存草稿', pending:'待审核', scheduled:'已定时', published:'已发布' } as Record<string,string>)[item.status] || '已保存');
       const href = item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? '/video/' + item.id : `/detail/${item.id}`;
       bypassRef.current = true;
+      clearDraft();
       router.push(redirectTo ?? (item.status === 'published' ? href : '/content'));
       return true;
     } catch (e) { toast.error((e as Error).message); return false; }
@@ -452,23 +545,37 @@ export function PublishEditor({ kind }: { kind: Kind }) {
   };
   const leaveWithoutSave = () => {
     bypassRef.current = true;
+    clearDraft();
     setLeaveOpen(false);
     router.push(pendingHref.current || '/content');
   };
-  const typeTabs: { key: Kind; label: string }[] = kind === 'article' ? [{ key: 'article', label: '文章' }] : kind === 'work' ? [{ key: 'work', label: '图文' }] : [{ key: 'post', label: '帖子' }, { key: 'video', label: '视频' }];
+  if (loadError) return <div className="page-wrap py-8 text-center" role="alert">{loadError} <Link className="text-primary" href="/content">返回稿件列表</Link></div>;
+  const typeTabs: { key: Kind; label: string }[] = kind === 'article' ? [{ key: 'article', label: '文章' }] : kind === 'work' ? [{ key: 'work', label: '图文' }] : kind === 'video' ? [{ key: 'video', label: '视频' }] : [{ key: 'post', label: '帖子' }, { key: 'video', label: '视频' }];
   return (
-    <div className="page-wrap max-w-6xl py-4">
-      <div className="mb-3 flex items-center gap-2"><Link href="/content" className="card-surface rounded-md p-1.5"><ArrowLeft className="size-4" /></Link><h1 className="text-lg font-bold">{editId ? '编辑内容' : kind === 'article' ? '写文章' : kind === 'work' ? '发布图文' : '发布内容'}</h1></div>
+    <div className="publish-editor page-wrap max-w-6xl py-4">
+      <div className="mb-3 flex items-center gap-2"><Link href="/content" className="card-surface rounded-md p-1.5"><ArrowLeft className="size-4" /></Link><h1 className="text-lg font-bold">{editId ? '编辑内容' : kind === 'article' ? '写文章' : kind === 'work' ? '发布图文' : '发布内容'}</h1>
+        <span role="status" className="ml-auto shrink-0 text-xs text-muted-foreground">{uploadProgress || (localSaved ? '本页已暂存' : '')}</span>
+      </div>
+      <Dialog open={!!recovery} onOpenChange={v => { if (!v) restoreDraft(); }}>
+        <DialogContent className="max-w-sm" onOpenAutoFocus={e => { e.preventDefault(); restoreButton.current?.focus(); }}>
+          <DialogTitle>恢复未提交的内容？</DialogTitle>
+          <DialogDescription className="line-clamp-2 break-all text-sm">{recovery?.title || '此标签页保留了一份编辑记录。'}</DialogDescription>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => { clearDraft(); setRecovery(null); }}>放弃暂存</Button>
+            <Button ref={restoreButton} onClick={restoreDraft}>恢复编辑</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {/* 移动端必须显式 grid-cols-1：默认的 auto 列宽会按内容 max-content 撑开，
           正文里一行长代码（或长链接）就能把整页撑出横向滚动条。 */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_280px]">
-        <div className="space-y-3">
+      <div inert={saving || (!!sourceId && !editLoaded)} aria-busy={!!sourceId && !editLoaded} className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_248px] lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-3">
           <div className="card-surface p-4">
             <div className="flex gap-1">{typeTabs.map((t) => <button key={t.key} onClick={() => setType(t.key)} className={cn('rounded-md px-3 py-1.5 text-xs max-md:py-2', type === t.key ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground')}>{t.label}</button>)}</div>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="请输入标题（必填）" maxLength={255} className="mt-3 h-11 border-0 bg-muted/60 text-base font-medium focus:ring-0" />
             {kind !== 'work' ? (
               <>
-                <div className="mt-3 flex flex-wrap items-center gap-0.5 border-b border-border pb-2 text-muted-foreground">
+                <div role="group" aria-label="正文格式" className="editor-tools mt-3 flex flex-wrap items-center gap-0.5 border-b border-border pb-2 text-muted-foreground">
                   <ToolbarButton onClick={() => exec('undo')} icon={<Undo2 />} title="撤销" />
                   <ToolbarButton onClick={() => exec('redo')} icon={<Redo2 />} title="重做" />
                   <span className="mx-1 h-4 w-px bg-border" />
@@ -535,12 +642,12 @@ export function PublishEditor({ kind }: { kind: Kind }) {
                     <input type="color" defaultValue="#fff3a3" className="absolute inset-0 size-full cursor-pointer opacity-0" onChange={(e) => exec('hiliteColor', e.target.value)} />
                   </label>
                   <span className="mx-1 h-4 w-px bg-border" />
-                  {creator || kind !== 'post' ? <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] hover:bg-muted"><ImagePlus className="size-3.5" />图片<input type="file" accept="image/*" multiple className="hidden" onChange={(e) => Array.from(e.target.files || []).forEach((f) => upload(f, 'image'))} /></label> : null}
+                  {creator || kind !== 'post' ? <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] hover:bg-muted"><ImagePlus className="size-3.5" />图片<input type="file" disabled={uploading || saving} accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'image')} /></label> : null}
                   {creator ? <ToolbarButton onClick={() => { const sel = window.getSelection(); if (sel?.rangeCount && editorRef.current?.contains(sel.getRangeAt(0).startContainer)) savedRange.current = sel.getRangeAt(0).cloneRange(); setDriveOpen(true); }} icon={<HardDrive />} title="云盘图片" /> : null}
-                  {uploading ? <Loader2 className="size-3.5 animate-spin" /> : null}
+
                 </div>
                 <div className="relative" ref={wrapRef}>
-                  <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={onEditorInput} onKeyDown={onEditorKeyDown} onClick={onEditorClick} data-placeholder="写点什么吧..." className="rich-text min-h-[420px] py-3 outline-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]" />
+                  <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={onEditorInput} onKeyDown={onEditorKeyDown} onClick={onEditorClick} data-placeholder="写点什么吧..." role="textbox" aria-label="正文" aria-multiline="true" className="rich-text min-h-[420px] py-3 outline-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]" />
                   {selImg && imgBox ? (
                     <>
                       <span className="pointer-events-none absolute z-10 rounded border border-primary/60" style={{ left: imgBox.left - imgBox.w, top: imgBox.top - imgBox.h, width: imgBox.w, height: imgBox.h }} />
@@ -552,7 +659,7 @@ export function PublishEditor({ kind }: { kind: Kind }) {
               </>
             ) : null}
             {kind === 'video' || type === 'video' ? (
-              <div className="mt-3 space-y-2"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground"><VideoIcon className="size-4" />上传视频文件<input type="file" accept="video/*" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], 'video')} /></label>{videoUrl ? <p className="truncate text-[11px] text-emerald-600">已上传：{videoUrl}</p> : <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="或填写视频外链地址" />}</div>
+              <div className="mt-3 space-y-2"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground"><VideoIcon className="size-4" />上传视频文件<input type="file" disabled={uploading || saving} accept="video/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'video')} /></label>{videoUrl ? <p className="truncate text-[11px] text-emerald-600">已上传：{videoUrl}</p> : <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="或填写视频外链地址" />}</div>
             ) : null}
             {kind === 'post' && !creator ? (
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2.5 text-[11px] text-muted-foreground">
@@ -561,7 +668,7 @@ export function PublishEditor({ kind }: { kind: Kind }) {
                 <Link href="/settings/creator" className="ml-auto shrink-0 text-primary">去申请创作者认证</Link>
               </div>
             ) : (
-              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{images.map((src) => <div key={src} className="group relative aspect-square overflow-hidden rounded-lg bg-muted"><img src={src} {...thumbAttrs(src, '(max-width: 640px) 30vw, 110px')} alt="" className="size-full object-cover" /><button onClick={() => setImages(images.filter((x) => x !== src))} className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white max-md:p-1.5"><X className="size-3" /></button></div>)}{images.length < maxImages ? <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary/40"><Plus className="size-5" /><input type="file" accept="image/*" multiple className="hidden" onChange={(e) => Array.from(e.target.files || []).forEach((f) => upload(f, 'image'))} /></label> : null}</div>
+              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{images.map((src) => <div key={src} className="group relative aspect-square overflow-hidden rounded-lg bg-muted"><img src={src} {...thumbAttrs(src, '(max-width: 640px) 30vw, 110px')} alt="" className="size-full object-cover" /><button onClick={() => setImages(images.filter((x) => x !== src))} className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white max-md:p-1.5"><X className="size-3" /></button></div>)}{images.length < maxImages ? <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary/40"><Plus className="size-5" /><input type="file" disabled={uploading || saving} accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'image')} /></label> : null}</div>
             )}
           </div>
           {kind === 'article' || kind === 'work' ? <div className="card-surface p-4"><label className="text-[11px] text-muted-foreground">{kind === 'work' ? '简介' : '摘要'}</label><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={500} placeholder={kind === 'work' ? '介绍一下这组图文（选填）' : '一句话介绍这篇文章（选填）'} className="mt-1 min-h-20" /></div> : null}
@@ -586,11 +693,12 @@ export function PublishEditor({ kind }: { kind: Kind }) {
             <SelectField label="声明" value={declaration} onChange={setDeclaration} options={[{ value: '', label: '无声明' }, { value: 'original', label: '原创' }, { value: 'repost', label: '转载' }, { value: 'ai', label: 'AI 辅助创作' }]} className="mt-1" />
             <label className="mt-3 block text-[11px] text-muted-foreground">定时发布</label>
             <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 text-[13px]" />
-            {kind === 'article' ? <div className="mt-3"><label className="text-[11px] text-muted-foreground">封面图</label><div className="mt-1 flex flex-wrap items-center gap-2">{cover ? <><img src={cover} {...thumbAttrs(cover, '48px')} alt="" className="size-12 rounded object-cover" /><button onClick={() => setCover('')} className="text-[10px] text-red-500">移除</button></> : null}<label className="flex cursor-pointer items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><Upload className="size-3" />上传封面<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], 'cover')} /></label>{creator ? <button type="button" onClick={() => setCoverDriveOpen(true)} className="flex items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><HardDrive className="size-3" />云盘选择</button> : null}</div></div> : null}
+            {kind === 'article' ? <div className="mt-3"><label className="text-[11px] text-muted-foreground">封面图</label><div className="mt-1 flex flex-wrap items-center gap-2">{cover ? <><img src={cover} {...thumbAttrs(cover, '48px')} alt="" className="size-12 rounded object-cover" /><button onClick={() => setCover('')} className="text-[10px] text-red-500">移除</button></> : null}<label className="flex cursor-pointer items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><Upload className="size-3" />上传封面<input type="file" disabled={uploading || saving} accept="image/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'cover')} /></label>{creator ? <button type="button" onClick={() => setCoverDriveOpen(true)} className="flex items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><HardDrive className="size-3" />云盘选择</button> : null}</div></div> : null}
           </div>
           <div className="card-surface p-4">
-            <Button className="w-full" onClick={() => submit('published')} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存修改' : '发布'}</Button>
-            {canDraft && <Button variant="outline" className="mt-2 w-full" onClick={() => submit('draft')} disabled={saving}>保存草稿</Button>}
+            {uploading && <p className="mb-2 text-xs text-muted-foreground">{uploadProgress}</p>}
+            <Button className="w-full" onClick={() => submit('published')} disabled={saving || uploading}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存修改' : '发布'}</Button>
+            {canDraft && <Button variant="outline" className="mt-2 w-full" onClick={() => submit('draft')} disabled={saving || uploading}>保存草稿</Button>}
             <p className="mt-2 text-center text-[10px] text-muted-foreground">发布即表示同意社区规则</p>
           </div>
         </aside>
@@ -614,8 +722,8 @@ export function PublishEditor({ kind }: { kind: Kind }) {
           <p className="text-xs leading-5 text-muted-foreground">{canDraft ? '要先存为草稿再离开吗？' : '修改尚未保存，确定离开吗？'}</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setLeaveOpen(false)}>取消</Button>
-            <Button variant="outline" size="sm" onClick={leaveWithoutSave}>不保存退出</Button>
-            {canDraft && <Button size="sm" onClick={leaveWithDraft} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存并离开' : '存草稿并离开'}</Button>}
+            <Button variant="outline" size="sm" onClick={leaveWithoutSave} disabled={uploading || saving}>不保存退出</Button>
+            {canDraft && <Button size="sm" onClick={leaveWithDraft} disabled={saving || uploading}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存并离开' : '存草稿并离开'}</Button>}
           </div>
         </DialogContent>
       </Dialog>

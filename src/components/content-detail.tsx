@@ -2,6 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useFollow, useReactions } from './use-reactions';
 import { useQuery } from '@tanstack/react-query';
 import { AtSign, Bookmark, ChevronRight, Eye, Heart, MessageCircle, MoreHorizontal, PenLine, Send, Share2, Tag, X, SmilePlus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -69,6 +70,8 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   }, [reading]);
   const sideBlocks = useSideBlocks(pageKey);
   React.useEffect(() => { if (detail.data?.content) setContent(detail.data.content); }, [detail.data]);
+  const react = useReactions(content, fields => setContent(prev => prev && prev.id === content?.id ? { ...prev, ...fields } : prev));
+  const toggleFollow = useFollow();
   if (detail.isLoading) return <DetailPageSkeleton />;
   if (detail.isError || !content) return (
     <div className="page-wrap flex flex-col items-center py-16 text-center">
@@ -83,19 +86,16 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
     </div>
   );
   const author = content.author;
-  const act = async (action: 'like' | 'favorite') => {
-    if (!user) { openLogin(); return; }
-    try {
-      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id, active: action === 'like' ? !content.liked : !content.favorited });
-      setContent((c) => c ? action === 'like' ? { ...c, liked: data.liked, like_count: data.count } : { ...c, favorited: data.favorited, favorite_count: data.count } : c);
-    } catch (e) { toast.error((e as Error).message); }
+  const act = (action: 'like' | 'favorite') => {
+    if (!user) return openLogin();
+    void react(action);
   };
-  const follow = async () => {
-    if (!user) { openLogin(); return; }
-    try {
-      const data = await post<{ followed: boolean }>('/interactions', { action: 'follow', targetType: 'user', targetId: author?.id });
-      if (author) setContent({ ...content, author: { ...author, followed: data.followed } });
-    } catch (e) { toast.error((e as Error).message); }
+  const follow = () => {
+    if (!user) return openLogin();
+    if (!author) return;
+    void toggleFollow('user', author.id, !author.followed, followed => {
+      setContent(prev => prev?.author?.id === author.id ? { ...prev, author: { ...prev.author, followed } } : prev);
+    });
   };
   const share = () => openShare({ url: location.href, title: content.title });
   const isVideo = type === 'video' && Boolean(content.video_url);
@@ -156,7 +156,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 </div>
                 <p className="text-xs text-muted-foreground">{isVideo ? (author?.bio || '创作者') : `${formatDate(content.published_at)}${content.ip_location ? ` · IP属地：${content.ip_location}` : ''}${content.location ? ` · ${content.location}` : ''}`}</p>
               </div>
-              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:relative max-md:h-7 max-md:shrink-0 max-md:rounded-md max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 max-md:bg-accent max-md:text-xs max-md:text-primary-ink" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
+              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:relative max-md:h-7 max-md:shrink-0 max-md:rounded-md max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 max-md:bg-accent max-md:text-xs max-md:text-primary-ink" aria-pressed={!!author.followed} onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
               <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:grid max-md:size-11 max-md:shrink-0 max-md:place-items-center max-md:p-0 max-md:active:bg-muted" onClick={() => setReportOpen(true)} aria-label="更多操作"><MoreHorizontal className="size-4" /></button>
             </div>
             {!isVideo ? (
@@ -235,7 +235,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
           <div data-reading-hide>
             <MainBlocks page={pageKey} ctx={widgetCtx} className="mt-4" />
             {site?.features.vote !== false && detail.data?.vote ? <VoteBox vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
-            <CommentSection contentId={content.id} enabled={Boolean(content.allow_comment)} />
+            <CommentSection key={content.id} onPosted={() => setContent(prev => prev?.id === content.id ? { ...prev, comment_count: prev.comment_count + 1 } : prev)} contentId={content.id} enabled={Boolean(content.allow_comment)} />
           </div>
         </div>
         {/* 侧栏小工具只在桌面显示；手机模式（<lg 单栏）隐藏，避免掉到评论区下方占屏；阅读模式一并隐藏 */}
@@ -257,7 +257,7 @@ function contentHref(content: Content) {
 
 function ActionButton({ icon, count, label, active, onClick }: { icon: React.ReactNode; count: number; label: string; active?: boolean; onClick: () => void }) {
   return (
-    <button aria-label={label} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[12px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-[13px] max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
+    <button aria-label={label} aria-pressed={active} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[12px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-[13px] max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
       {icon}{formatCount(count)}<span className="hidden sm:inline">{label}</span>
     </button>
   );
@@ -298,11 +298,13 @@ function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
   );
 }
 
-export function CommentSection({ contentId, enabled, className }: { contentId: number; enabled: boolean; className?: string }) {
+export function CommentSection({ contentId, enabled, className, onPosted }: { onPosted?: () => void; contentId: number; enabled: boolean; className?: string }) {
   const { user } = useAuth();
   const site = useSite();
   const { openLogin } = useLoginDialog();
   const [value, setValue] = React.useState('');
+  const [sending, setSending] = React.useState(false);
+  const postedId = React.useRef<number | null>(null);
   const comments = React.useRef<HTMLElement>(null);
   const [replyTo, setReplyTo] = React.useState<Comment | null>(null);
   const [sort, setSort] = React.useState<'hot' | 'new'>('hot');
@@ -314,7 +316,7 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
   const [mentionQuery, setMentionQuery] = React.useState('');
   const mentionInput = React.useRef(false);
   const taRef = React.useRef<HTMLTextAreaElement>(null);
-  const relations = useQuery({ queryKey: ['me-relations'], queryFn: () => api<{ following: User[]; followers: User[] }>('/me/relations'), enabled: Boolean(user), staleTime: 60_000 });
+  const relations = useQuery({ queryKey: ['me-relations', user?.id], queryFn: () => api<{ following: User[]; followers: User[] }>('/me/relations'), enabled: Boolean(user), staleTime: 60_000 });
   const insert = (t: string) => {
     const el = taRef.current;
     if (!el) { setValue((v) => (v + t).slice(0, 2000)); return; }
@@ -352,12 +354,29 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
     setMention(false);
   };
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
-  const q = useQuery({ queryKey: ['comments', contentId, sort, refresh, preview], queryFn: () => api<{ items: Comment[]; total: number; allowComment: boolean }>(`/contents/${contentId}/comments?sort=${sort}` + '&preview=' + Number(preview)) });
+  const q = useQuery({ queryKey: ['comments', contentId, sort, refresh, preview, user?.id], queryFn: () => api<{ items: Comment[]; total: number; allowComment: boolean }>(`/contents/${contentId}/comments?sort=${sort}` + '&preview=' + Number(preview)) });
   const loaded = !!q.data;
   React.useEffect(() => {
     if (loaded && location.hash === '#comments') comments.current?.scrollIntoView({ block: 'start' });
   }, [contentId, loaded]);
+  React.useEffect(() => {
+    if (!q.data || !postedId.current) return;
+    const target = document.getElementById('comment-' + postedId.current);
+    if (target) {
+      target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      target.focus({ preventScroll: true });
+      postedId.current = null;
+    }
+  }, [q.data]);
+  const reply = (comment: Comment) => {
+    if (!user) return openLogin();
+    if (!enabled || sending) return;
+    setReplyTo(comment);
+    taRef.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => taRef.current?.scrollIntoView({ block: 'center' }));
+  };
   const submit = async () => {
+    if (sending) return;
     if (!user) return toast.error('请先登录');
     if (!value.trim()) return;
     // 把 @昵称 转成 [at:fur_id:昵称] 令牌：渲染为成员主页链接，后端据此通知被@者
@@ -365,9 +384,12 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
     const pool = [...(relations.data?.following || []), ...(relations.data?.followers || [])].sort((a, b) => b.nickname.length - a.nickname.length);
     for (const u of pool) text = text.split(`@${u.nickname}`).join(`[at:${u.fur_id}:${u.nickname}]`);
     try {
-      await post(`/contents/${contentId}/comments`, { content: text, parentId: replyTo?.id || null });
+      setSending(true);
+      const saved = await post<Comment>(`/contents/${contentId}/comments`, { content: text, parentId: replyTo?.id || null });
+      postedId.current = saved.id; onPosted?.();
       setValue(''); setReplyTo(null); setRefresh((n) => n + 1); toast.success('评论成功');
     } catch (e) { toast.error((e as Error).message); }
+    finally { setSending(false); }
   };
   return (
     <section ref={comments} id="comments" className={className ?? 'card-surface mt-4 p-4 sm:p-5'}>
@@ -383,18 +405,23 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
       </div>
       {enabled ? (
         user ? (
-          <div className="mt-4 flex gap-2.5">
+          <div className="mt-4 flex gap-2.5 max-sm:[&>*:first-child]:hidden">
             <UserAvatar user={user} size={32} />
             <div className="min-w-0 flex-1 rounded-lg border border-border bg-muted/40 transition-all focus-within:border-primary/50 focus-within:bg-card focus-within:shadow-[0_0_0_3px_var(--accent)]">
-              <Textarea ref={taRef} value={value} onChange={onChange} placeholder={replyTo ? `回复 @${replyTo.user?.nickname}...` : '说说你的想法，输入 @ 可以提醒小伙伴...'} className="min-h-20 border-0 bg-transparent px-3.5 py-2.5 text-[13px] shadow-none focus:ring-0" />
-              <div className="relative flex items-center gap-1 border-t border-border/60 px-2 py-1.5">
+              {replyTo && (
+                <div className="flex min-w-0 items-center gap-2 border-b border-border/60 bg-accent/50 pl-3 text-xs text-primary-ink">
+                  <span className="min-w-0 flex-1 truncate">回复 @{replyTo.user?.nickname}</span>
+                  <button type="button" aria-label="取消回复" disabled={sending} onClick={() => setReplyTo(null)} className="grid size-9 shrink-0 place-items-center"><X className="size-4" /></button>
+                </div>
+              )}
+              <Textarea ref={taRef} readOnly={sending} maxLength={2000} value={value} onChange={onChange} placeholder={replyTo ? '写下你的回复…' : '说说你的想法，输入 @ 可以提醒小伙伴...'} className="min-h-20 border-0 bg-transparent px-3.5 py-2.5 text-[13px] shadow-none focus:ring-0" />
+              <div inert={sending} className="relative flex items-center gap-1 border-t border-border/60 px-2 py-1.5">
                 <button type="button" aria-label="插入表情" aria-expanded={picker} title="表情" onClick={(e) => { setPickerPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setPicker((v) => !v); setMention(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', picker && 'bg-accent text-primary')}><SmilePlus className="size-4" /></button>
                 <button type="button" aria-label="艾特成员" aria-expanded={mention} title="@ 粉丝或关注的人" onClick={(e) => { mentionInput.current = false; setMentionQuery(''); setMentionPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setMention((v) => !v); setPicker(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', mention && 'bg-accent text-primary')}><AtSign className="size-4" /></button>
                 {picker ? <EmojiPicker onPick={insert} onClose={() => setPicker(false)} place={pickerPlace} /> : null}
                 {mention ? <MentionPicker onPick={pickMention} onClose={() => { setMention(false); mentionInput.current = false; }} place={mentionPlace} query={mentionQuery} /> : null}
-                {replyTo ? <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] leading-4 text-accent-foreground">回复 @{replyTo.user?.nickname}<button onClick={() => setReplyTo(null)} aria-label="取消回复"><X className="size-3" /></button></span> : null}
-                <span className="stat-num ml-auto text-[10px] text-muted-foreground/80">{value.length}/2000</span>
-                <Button size="sm" className="h-7 px-3 max-md:h-9 max-md:px-4" disabled={!value.trim()} onClick={submit}><Send className="size-3.5" />发送</Button>
+                <span className="stat-num ml-auto whitespace-nowrap text-[10px] text-muted-foreground/80">{value.length}/2000</span>
+                <Button size="sm" className="h-7 px-3 max-md:h-9 max-md:px-4" disabled={sending || !value.trim()} onClick={submit}><Send className="size-3.5" />{sending ? '发送中' : '发送'}</Button>
               </div>
             </div>
           </div>
@@ -411,8 +438,10 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
       <div className="mt-4">
         {q.isLoading ? (
           <div className="space-y-4">{[1, 2, 3].map((i) => <div key={i} className="flex gap-2.5"><div className="size-8 shrink-0 animate-pulse rounded-full bg-muted" /><div className="flex-1 space-y-2 pt-0.5"><div className="h-3 w-24 animate-pulse rounded-sm bg-muted" /><div className="h-3 w-full animate-pulse rounded-sm bg-muted" /><div className="h-3 w-2/3 animate-pulse rounded-sm bg-muted" /></div></div>)}</div>
+        ) : q.isError ? (
+          <button onClick={() => q.refetch()} className="w-full py-4 text-sm text-primary">评论加载失败，点击重试</button>
         ) : q.data?.items.length ? (
-          <div className="space-y-4">{q.data.items.map((comment, i) => <CommentItem key={comment.id} comment={comment} floor={i + 1} onReply={setReplyTo} />)}</div>
+          <div className="space-y-4">{q.data.items.map((comment, i) => <CommentItem key={comment.id} comment={comment} floor={i + 1} onReply={enabled ? reply : undefined} />)}</div>
         ) : (
           <div className="py-8 text-center"><img src={enabled ? '/brand/sofa.png' : '/brand/empty.png'} alt="" className="mx-auto h-24 w-auto" /><p className="mt-2 text-xs text-muted-foreground">{enabled ? '还没有评论，快来抢沙发' : '作者已关闭评论'}</p></div>
         )}
@@ -421,36 +450,43 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
   );
 }
 
-function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment; onReply: (c: Comment) => void; floor?: number; depth?: number }) {
+function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment; onReply?: (c: Comment) => void; floor?: number; depth?: number }) {
   const { user } = useAuth();
   const site = useSite();
   const { openLogin } = useLoginDialog();
+  const [liking, setLiking] = React.useState(false);
   const [liked, setLiked] = React.useState(comment.liked);
   const [count, setCount] = React.useState(comment.like_count);
   const like = async () => {
     if (!user) { openLogin(); return; }
-    try { const data = await post<{ liked: boolean; count: number }>(`/comments/${comment.id}/like`, {active: !liked}); setLiked(data.liked); setCount(data.count); } catch (e) { toast.error((e as Error).message); }
+    if (liking) return;
+    setLiking(true); setLiked(!liked); setCount(Math.max(0, count + (liked ? -1 : 1)));
+    try {
+      const data = await post<{ liked: boolean; count: number }>(`/comments/${comment.id}/like`, {active: !liked});
+      setLiked(data.liked); setCount(data.count);
+    } catch (e) { setLiked(liked); setCount(count); toast.error((e as Error).message); }
+    finally { setLiking(false); }
   };
   return (
-    <div>
+    <div id={'comment-' + comment.id} tabIndex={-1} className="scroll-mt-20 rounded-lg outline-none focus:bg-accent/50">
       <div className="flex gap-2.5">
         <UserAvatar user={comment.user} size={depth > 0 ? 24 : 32} link badges />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className={cn('font-medium', depth > 0 ? 'text-[11px]' : 'text-xs')}>{comment.user?.nickname}</span>
+            <span className={cn('min-w-0 truncate font-medium', depth > 0 ? 'text-[11px]' : 'text-xs')}>{comment.user?.nickname}</span>
             {comment.is_author ? <span title="作者" aria-label="作者" className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground"><PenLine className="size-3" /></span> : null}
-            {floor ? <span className="stat-num ml-auto text-[10px] text-muted-foreground">#{floor}</span> : null}
+            {floor ? <span className="stat-num ml-auto whitespace-nowrap text-[10px] text-muted-foreground">#{floor}</span> : null}
           </div>
-          <p className="mt-1 whitespace-pre-wrap text-[13px] leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 text-primary">回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
-          <div className="mt-1.5 flex items-center gap-4 text-[10px] text-muted-foreground">
+          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-[13px] leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 text-primary">回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
             <span className="stat-num">{timeAgo(comment.created_at)}</span>
             {comment.ip_location ? <span>IP属地：{comment.ip_location}</span> : null}
-            {(site?.features.like !== false || liked) && <button onClick={like} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1', liked && 'text-primary')}><Heart className={cn('size-3', liked && 'fill-current')} />{count || '赞'}</button>}
-            <button onClick={() => onReply(comment)} className="inline-flex items-center gap-1 hover:text-primary max-md:py-1"><MessageCircle className="size-3" />回复</button>
+            {(site?.features.like !== false || liked) && <button aria-pressed={!!liked} disabled={liking} onClick={like} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1', liked && 'text-primary')}><Heart className={cn('size-3', liked && 'fill-current')} />{count || '赞'}</button>}
+            {onReply && <button onClick={() => onReply(comment)} className="inline-flex items-center gap-1 hover:text-primary max-md:py-1"><MessageCircle className="size-3" />回复</button>}
           </div>
         </div>
       </div>
-      {comment.replies?.length ? <div className="ml-[42px] mt-2.5 space-y-3 rounded-md bg-muted/60 p-3">{comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} depth={depth + 1} />)}</div> : null}
+      {comment.replies?.length ? <div className={cn('mt-2.5 space-y-3 rounded-md', depth === 0 && 'ml-[42px] bg-muted/60 p-3 max-sm:ml-4')}>{comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} depth={depth + 1} />)}</div> : null}
     </div>
   );
 }

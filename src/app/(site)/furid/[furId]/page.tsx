@@ -2,16 +2,16 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageCircle, Settings, UserPlus, UserCheck } from 'lucide-react';
-import { toast } from 'sonner';
+import { useFollow } from '@/components/use-reactions';
 import { useAuth } from '@/components/auth-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { PostCard } from '@/components/post-card';
 import { WorkGrid } from '@/components/work-grid';
 import { ArticleList } from '@/components/article-list';
 import { Button } from '@/components/ui/button';
-import { api, post } from '@/lib/client';
+import { api } from '@/lib/client';
 import type { Content, User } from '@/lib/types';
 import { cn, formatCount, formatDate } from '@/lib/utils';
 import { EmptyState } from '@/components/empty-state';
@@ -31,10 +31,23 @@ export default function ProfilePage() {
   const { openLogin } = useLoginDialog();
   const { open: openMessageDialog } = useMessageDialog();
   const [tab, setTab] = React.useState<'posts' | 'works' | 'articles' | 'replies' | 'liked' | 'favorites'>('posts');
-  const q = useQuery({ queryKey: ['profile', furId], queryFn: () => api<ProfileData>(`/users/${furId}`) });
+  const cache = useQueryClient();
+  const toggleFollow = useFollow();
+  const queryKey = ['profile', furId, me?.id];
+  const q = useQuery({ queryKey, queryFn: () => api<ProfileData>(`/users/${furId}`) });
   const follow = async () => {
     if (!me) return openLogin(`/furid/${furId}`);
-    try { await post('/interactions', { action: 'follow', targetType: 'user', targetId: q.data?.user.id }); q.refetch(); } catch (e) { toast.error((e as Error).message); }
+    if (!q.data) return;
+    const account = q.data.user;
+    await toggleFollow('user', account.id, !account.followed, (followed, count) => {
+      cache.setQueryData<ProfileData>(queryKey, current => {
+        if (!current) return current;
+        const stats = current.user.stats;
+        const followers = count ?? Math.max(0, (account.stats?.followers ?? 0) + Number(followed) - Number(!!account.followed));
+        return { ...current, user: { ...current.user, followed, stats: stats && { ...stats, followers } } };
+      });
+      if (count !== undefined) void q.refetch();
+    });
   };
   if (q.isLoading) return <ProfilePageSkeleton />;
   if (!q.data) return <div className="page-wrap py-20 text-center text-sm text-muted-foreground">用户不存在</div>;
@@ -63,7 +76,7 @@ export default function ProfilePage() {
                 <Button variant="outline" size="sm" onClick={() => { if (window.matchMedia('(min-width: 768px)').matches) openSettings(); else router.push('/settings'); }}><Settings />编辑资料</Button>
               ) : (
                 <>
-                  <Button variant={user.followed ? 'secondary' : 'default'} size="sm" onClick={follow}>{user.followed ? <UserCheck /> : <UserPlus />}{user.followed ? '已关注' : '关注'}</Button>
+                  <Button variant={user.followed ? 'secondary' : 'default'} size="sm" aria-pressed={!!user.followed} onClick={follow}>{user.followed ? <UserCheck /> : <UserPlus />}{user.followed ? '已关注' : '关注'}</Button>
                   <Button variant="outline" size="sm" onClick={() => { if (!me) return openLogin(`/furid/${furId}`); openMessageDialog({ userId: user.id }); }}><MessageCircle />私信</Button>
                 </>
               )}
