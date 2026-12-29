@@ -34,19 +34,16 @@
   <a href="docs/images/phone.png"><img src="docs/images/phone.png" width="39%" alt="手机端首页，390 × 844，滑动轮播、板块和底部导航"></a>
 </p>
 
-<details>
-<summary>查看更多手机页面 · 图文瀑布流与深色文章频道</summary>
+### 手机端 · 图文瀑布流与深色文章频道
 
 <p align="center">
   <a href="docs/images/gallery.png"><img src="docs/images/gallery.png" width="47%" alt="图文频道的双列作品瀑布流"></a>
   <a href="docs/images/night.png"><img src="docs/images/night.png" width="47%" alt="深色模式下的文章频道和搜索栏"></a>
 </p>
 
-</details>
-
 以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
-[2.1.6 浏览与搜索 · 16 组红框对比](docs/v2.1.6.md) · [电脑文章](docs/images/v2.1.6/desktop-articles.png) · [平板图文](docs/images/v2.1.6/tablet-gallery.png) · [手机看图](docs/images/v2.1.6/phone-zoom.png) · [历次对比](docs/ui-comparisons.md)
+[2.1.6 浏览与搜索 · 16 组红框对比](docs/v2.1.6.md) · [历次对比](docs/ui-comparisons.md)
 
 ## 社区功能
 
@@ -90,15 +87,20 @@
 | [2.1.1 界面与示例](docs/v2.1.1.md) | 统一偏好开关与日期，优化小屏排版，补齐多频道示例与互动 | [61 组实测对比](docs/v2.1.1.md#页面对比) |
 | [2.1.0 编辑与互动](docs/v2.1.md) | 个人设置按需保存、发帖暂存与恢复、窄屏回复和互动防重 | [16 组实测对比](docs/v2.1.md#实际页面对比) |
 
-<details>
-<summary>查看帖子配图、评论和登录按钮的改动</summary>
+### 帖子配图、评论和登录按钮
 
 以下截图取自[前端修订版 #3](https://github.com/HtmACG/isvrccms/pull/3)，每张图左侧是修改前，右侧是修改后。
 
-- [小屏登录按钮](docs/images/compare/history-login-small.png)恢复描边，保留上下触控范围。
-- [帖子详情配图](docs/images/compare/history-post-desktop.png)按原比例逐张显示，保留完整构图。
-- [评论排序与访客入口](docs/images/compare/history-comments-comment.png)收紧间距，排序控件从 52 像素降到 30 像素。
+**小屏登录按钮**　恢复描边，保留上下触控范围。
 
-</details>
+[![小屏登录按钮修改前后对比](docs/images/compare/history-login-small.png)](docs/images/compare/history-login-small.png)
+
+**帖子详情配图**　按原比例逐张显示，保留完整构图。
+
+[![帖子详情配图修改前后对比](docs/images/compare/history-post-desktop.png)](docs/images/compare/history-post-desktop.png)
+
+**评论排序与访客入口**　收紧间距，排序控件从 52 像素降到 30 像素。
+
+[![评论排序与访客入口修改前后对比](docs/images/compare/history-comments-comment.png)](docs/images/compare/history-comments-comment.png)
 
 [项目规划与设计取舍](docs/plan.md)
