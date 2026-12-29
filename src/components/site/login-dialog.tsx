@@ -87,7 +87,7 @@ function AuthCard({ next, view, setView, close }: { next: string; view: AuthView
   }, [user, next, close, router]);
   return (
     <>
-      <div className="text-center">
+      <div className="auth-heading text-center">
         {site?.site.logo ? <img src={site.site.logo} alt="" className="mx-auto h-10 w-auto max-w-[200px] object-contain" /> : <img className="mx-auto size-10 object-contain" src="/brand/small/mascot-head.webp" alt="" />}
         <DialogTitle className="mt-2 text-lg font-bold">{view === 'login' ? '欢迎回来' : view === 'register' ? `加入 ${site?.site.name || '社区'}` : '找回密码'}</DialogTitle>
         <DialogDescription className="mt-0.5 text-xs">{view === 'login' ? `登录 ${site?.site.name || '社区'}，继续你的创作` : view === 'register' ? '分享创作与日常，找到兴趣相投的人' : '通过注册邮箱重置密码'}</DialogDescription>

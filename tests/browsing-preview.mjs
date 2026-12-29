@@ -137,8 +137,10 @@ try {
     Object.defineProperty(visualViewport, 'height', { configurable: true, value: height });
     visualViewport.dispatchEvent(new Event('resize'));
   }, h);
-  await resize(380);
+  await resize(365);
   assert.ok(await password.evaluate(el => el.getBoundingClientRect().bottom <= visualViewport.height));
+  const login = page.locator('.auth-sheet button[type=submit]');
+  assert.ok(await login.evaluate(el => el.getBoundingClientRect().bottom <= visualViewport.height));
   await resize(844);
   await page.waitForFunction(el => el.getBoundingClientRect().bottom > 380, await password.elementHandle());
   await page.keyboard.press('Escape');
