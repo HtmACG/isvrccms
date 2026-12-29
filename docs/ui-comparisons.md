@@ -2,7 +2,7 @@
 
 每一组对比图都保留同一设备的完整视口。**左边是修改前，右边是修改后**，红框编号对应下方说明。点击「左右对比」看大图，也可分别查看单张截图。
 
-[2.1.1 界面与示例 · 61 组对比](v2.1.1.md) · [2.1.0 编辑与互动 · 16 组对比](v2.1.md) · [个人设置原图](images/settings.png) · [下拉菜单展开效果](images/select-open.png) · [复测方法](mobile-ui.md)
+[2.1.2 首页侧栏 · 6 组对比](v2.1.2.md) · [2.1.1 界面与示例 · 61 组对比](v2.1.1.md) · [2.1.0 编辑与互动 · 16 组对比](v2.1.md) · [个人设置原图](images/settings.png) · [下拉菜单展开效果](images/select-open.png) · [复测方法](mobile-ui.md)
 
 [![电脑个人设置，左边修改前，右边修改后](images/compare/refresh-settings.png)](images/compare/refresh-settings.png)
 
