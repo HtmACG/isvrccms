@@ -7,6 +7,7 @@
 <p align="center">在板块里发起讨论，用图文展示作品，把经验整理成文章或视频。</p>
 <p align="center">
   <a href="#三端预览">三端预览</a> ·
+  <a href="docs/ui-comparisons.md">红框对比</a> ·
   <a href="#社区功能">社区功能</a> ·
   <a href="docs/deployment.md">部署指南</a> ·
   <a href="#开发入口">开发入口</a> ·
@@ -44,6 +45,8 @@
 
 以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
+[查看全部 39 组修改前后对比](docs/ui-comparisons.md) · [个人设置](docs/images/refresh/settings.png) · [手机首页](docs/images/refresh/phone.png) · [电脑首页](docs/images/refresh/desktop.png)
+
 ## 社区功能
 
 - **讨论与订阅**　按板块发帖，关注作者或订阅板块。读者可评论、收藏、分享，也可通过 `/rss.xml` 订阅最新公开内容。
@@ -77,9 +80,10 @@
 | [投稿与审核](docs/phase2.md) | 统一稿件状态、定时发布和可见范围，提示多人编辑冲突 | [第二阶段](https://github.com/HtmACG/isvrccms/compare/75de9d9...d70559b) |
 | [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
 | [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
+| [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/refresh/settings.png) · [下拉菜单](docs/images/select-open.png) |
 
 <details>
-<summary>查看最新界面调整的红框对比图</summary>
+<summary>查看帖子配图、评论和登录按钮的改动</summary>
 
 以下截图取自[前端修订版 #3](https://github.com/HtmACG/isvrccms/pull/3)，左侧为修改前，右侧为修改后。
 
