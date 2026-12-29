@@ -21,6 +21,18 @@ export function ListRetry({ retry }: { retry: () => void }) {
   );
 }
 
+export function ListMore({ query }: { query: {
+  hasNextPage: boolean; isFetching: boolean; isFetchNextPageError: boolean; fetchNextPage: () => unknown;
+} }) {
+  if (!query.hasNextPage) return null;
+  return (
+    <button type="button" className="card-surface mt-4 min-h-11 w-full py-2.5 text-sm text-secondary-foreground hover:text-primary"
+      disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>
+      {query.isFetching ? '加载中…' : query.isFetchNextPageError ? '加载失败，点击重试' : '加载更多'}
+    </button>
+  );
+}
+
 export function ListEnd() {
   return (
     <p className="flex items-center justify-center gap-2 py-6 text-center text-xs text-muted-foreground">

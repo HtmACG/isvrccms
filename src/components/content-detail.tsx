@@ -43,8 +43,8 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   const detail = useQuery({ queryKey: ['content', type, key, user?.id, preview], queryFn: () => api<DetailData>(`/contents/${key}` + '?preview=' + Number(preview) + (params.slug ? '&type=' + type : '')) });
   const authorId = detail.data?.content?.author?.id;
   const authorProfile = useQuery({
-    queryKey: ['author-profile', authorId],
-    queryFn: () => api<{ user: User; contents: Content[]; articles: Content[] }>(`/users/${authorId}`),
+    queryKey: ['author-profile', authorId, user?.id],
+    queryFn: () => api<{ user: User; contents: Content[]; articles: Content[] }>(`/users/${authorId}?recent=1`),
     enabled: Boolean(authorId),
   });
   const [content, setContent] = React.useState<Content | null>(() => detail.data?.content ?? null);

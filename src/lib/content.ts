@@ -26,7 +26,10 @@ const joinedFields = `,
 
 export const contentSelect = 'SELECT c.*' + joinedFields;
 export const cardSelect = 'SELECT ' + cardFields + joinedFields;
-export const historyCardSelect = 'SELECT h.id history_id, h.viewed_at,' + cardFields + joinedFields;
+export const profileCardSelect = (time: string, key: string) =>
+  `SELECT ${time} sort_time, ${key} sort_id,
+    EXISTS(SELECT 1 FROM likes mine WHERE mine.user_id=? AND mine.target_type='content' AND mine.target_id=c.id) liked,
+    EXISTS(SELECT 1 FROM favorites mine WHERE mine.user_id=? AND mine.content_id=c.id) favorited,` + cardFields + joinedFields;
 export const creatorCardSelect = 'SELECT c.review_reason,' + cardFields + joinedFields;
 
 export function contentFromRow(row: any): Content {

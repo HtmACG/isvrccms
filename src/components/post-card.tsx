@@ -18,7 +18,7 @@ import { WorkModal } from '@/components/work-modal';
 import { useDesktopViewport } from '@/components/image-viewer';
 import { MediaImage } from '@/components/media-image';
 
-export function contentHref(content: Content) {
+export function contentHref(content: Pick<Content, 'type' | 'slug' | 'id'>) {
   if (content.type === 'article') return `/article/${content.slug}`;
   if (content.type === 'work') return `/work/${content.id}`;
   if (content.type === 'video') return `/video/${content.id}`;
