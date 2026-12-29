@@ -25,12 +25,11 @@ import type { Content, SiteInit } from '@/lib/types';
 import { cn, formatCount } from '@/lib/utils';
 
 interface HomeData {
-  site: SiteInit['site']; footer: SiteInit['footer']; features: SiteInit['features'];
-  categories: SiteInit['categories']; tags: SiteInit['tags']; banners: SiteInit['banners'];
-  featured: Content | null; feed: Content[]; works: Content[]; articles: Content[]; hot: Content[];
-  users: SiteInit['user'][]; stats: SiteInit['stats'] & { contents: number; comments: number };
-  home: { heroTitle: string; heroDesc: string; announcement: string };
-  viewer: SiteInit['user'];
+  tags: SiteInit['tags'];
+  banners: SiteInit['banners'];
+  works: Content[];
+  hot: Content[];
+  stats: { contents: number };
 }
 interface Board { id: number; name: string; slug: string; icon?: string | null; description?: string | null; post_count: number; sub_count: number; subscribed: boolean }
 type SortMode = 'latest' | 'following' | 'subscribed' | 'hot';
@@ -67,7 +66,7 @@ function HomeFeedInner() {
   const [subBusy, setSubBusy] = React.useState(false);
   const composerRef = React.useRef<HTMLInputElement>(null);
 
-  const home = useQuery({ queryKey: ['home'], queryFn: () => api<HomeData>('/home') });
+  const home = useQuery({ queryKey: ['home'], queryFn: () => api<HomeData>('/home?view=widgets') });
   const boards = useQuery({ queryKey: ['forum-boards'], queryFn: () => api<Board[]>('/boards') });
   const boardList = boards.data || [];
   const activeBoard = boardList.find((b) => b.slug === boardSlug) || null;
@@ -115,9 +114,9 @@ function HomeFeedInner() {
       if (featuredOnly) p.set('featured', '1');
       return api<{ items: Content[]; pagination: { total: number; page: number; hasMore: boolean } }>(`/contents?${p.toString()}`);
     },
-    enabled: Boolean(home.data) && ((sort !== 'following' && sort !== 'subscribed') || Boolean(user)),
+    enabled: !loading && ((sort !== 'following' && sort !== 'subscribed') || Boolean(user)),
   });
-  const items = feed.data?.pages.flatMap(p => p.items) || (sort === 'latest' && !boardSlug && !featuredOnly ? home.data?.feed || [] : []);
+  const items = feed.data?.pages.flatMap(p => p.items) || [];
   const total = feed.data?.pages[0].pagination?.total;
 
   const creatorsView = useNearView<HTMLDivElement>();
@@ -128,7 +127,7 @@ function HomeFeedInner() {
   /* 首屏（首页聚合 + 板块 + 首屏 feed）全部落地前整页纯骨架，刷新不混排真实 chips / 页签 / 发布框 */
   const booted = React.useRef(false);
   const feedSettled = Boolean(feed.data) || feed.isError || ((sort === 'following' || sort === 'subscribed') && !user);
-  if (home.data && boards.data && !loading && feedSettled) booted.current = true;
+  if (home.isFetched && boards.isFetched && !loading && feedSettled) booted.current = true;
 
   const quickPublish = async () => {
     if (loading) return;

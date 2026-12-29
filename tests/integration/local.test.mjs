@@ -381,6 +381,62 @@ test('宝塔本机专用验收库', async t => {
       await sql('DELETE FROM votes WHERE id=?',[vote]);
     }
   });
+  await t.test('列表与搜索只取摘要，详情与开放接口保留正文', async () => {
+    const item = await article('public');
+    const needle = tag+'onlyInBody';
+    await sql('UPDATE contents SET summary=?,content=? WHERE id=?',[tag,'<p>'+needle+'</p>',item.id]);
+    for(const path of ['/api/contents?q='+needle, '/api/search?q='+needle]) {
+      const result = await call(path);
+      const rows = result.data.items || result.data.contents;
+      assert.deepEqual(rows.map(r=>r.id),[item.id]);
+      assert.equal(rows[0].summary,tag);
+      assert.ok(!result.text.includes(needle+'</p>'));
+      assert.equal(rows[0].content,'');
+    }
+    for(const prefix of ['/api/contents/','/api/open/v1/contents/']) {
+      assert.ok((await call(prefix+item.id)).data.content.content.includes(needle));
+    }
+  });
+  await t.test('首页首屏与原聚合的展示项相同，省略重复列表和正文', async () => {
+    const full = (await call('/api/home')).data;
+    const widgets = (await call('/api/home?view=widgets')).data;
+    assert.deepEqual(Object.keys(widgets).sort(),['banners','hot','stats','tags','works']);
+    assert.deepEqual(widgets.banners,full.banners);
+    assert.deepEqual(widgets.tags,full.tags);
+    assert.equal(widgets.stats.contents,full.stats.contents);
+    for(const group of ['works','hot']) {
+      assert.deepEqual(widgets[group],full[group].map(row=>({...row,content:''})));
+      assert.ok(!widgets[group].some(r=>[priv.id,fans.id,pending.id].includes(r.id)));
+    }
+  });
+  await t.test('历史同秒翻页、重访和权限收紧均不漏项或重复', async () => {
+    const list = [];
+    for(let i=0;i<7;i++) list.push((await article('public')).id);
+    await sql('DELETE FROM view_history WHERE user_id=?',[other.id]);
+    await sql('INSERT INTO view_history(user_id,content_id,viewed_at) VALUES ?', [list.map(id=>[other.id,id,'2026-01-01 12:00:00'])]);
+    const page = cursor=>call('/api/me/list/history?limit=2&cursor='+encodeURIComponent(cursor || ''),other);
+    assert.equal((await call('/api/me/list/history')).status,401);
+    assert.equal((await page('invalid')).status,400);
+    const first = (await page()).data;
+    assert.deepEqual(first.items.map(r=>r.id),list.slice(-2).reverse());
+    await sql("UPDATE contents SET visibility='private' WHERE id=?",[list[4]]);
+    await sql('UPDATE view_history SET viewed_at=NOW() WHERE user_id=? AND content_id=?',[other.id,list[5]]);
+    const second = (await page(first.nextCursor)).data;
+    const third = (await page(second.nextCursor)).data;
+    assert.deepEqual([...second.items,...third.items].map(r=>r.id),list.slice(0,4).reverse());
+    assert.equal(third.nextCursor,null);
+    assert.ok(Array.isArray((await call('/api/me/list/favorites',other)).data));
+  });
+  await t.test('媒体分页数量按筛选计算，容量按本人全部公开媒体统计', async () => {
+    const kinds = ['image','video','image','image','audio'];
+    await sql('INSERT INTO media_files(user_id,url,name,kind,size,storage_driver) VALUES ?',
+      [kinds.map((kind,i)=>[superuser.id,tag+'file'+i,tag,kind,100,i===3?'chat':'local'])]);
+    const page = (await call('/api/me/media?kind=image&pageSize=1&page=2',superuser)).data;
+    assert.equal(page.list.length,1);
+    assert.equal(page.total,2);
+    assert.deepEqual(page.stats,{totalCount:3,totalSize:300,byKind:{image:2,video:1}});
+    assert.equal((await call('/api/me/media?kind=video',superuser)).data.total,1);
+  });
   await t.test('代改密码使旧会话失效，审计和列表无原值', async () => {
     const change = passwd();
     await sql("INSERT INTO realname_applications(user_id,real_name,id_no_enc,contact) VALUES (?,?,?,?)", [other.id, tag, change, tag]);

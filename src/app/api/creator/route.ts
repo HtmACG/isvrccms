@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
-import { contentFromRow, contentSelect, hydrateTags } from '@/lib/content';
+import { contentFromRow, creatorCardSelect, hydrateTags } from '@/lib/content';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,21 +14,20 @@ export async function GET(request: NextRequest) {
     const page = Math.max(1, Math.floor(Number(params.get('page')) || 1));
     if (!['all','draft','pending','rejected','scheduled','published','offline'].includes(status)) throw new ApiError(400,'无效状态');
     const stats = await one<any>(
-      `SELECT
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND deleted_at IS NULL) total,
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='published' AND deleted_at IS NULL) published,
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='pending' AND deleted_at IS NULL) pending,
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='rejected' AND deleted_at IS NULL) rejected,
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='draft' AND deleted_at IS NULL) draft,
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='scheduled' AND deleted_at IS NULL) scheduled,
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='offline' AND deleted_at IS NULL) offline,
-        (SELECT COALESCE(SUM(view_count),0) FROM contents WHERE user_id=? AND deleted_at IS NULL) views,
-        (SELECT COALESCE(SUM(like_count),0) FROM contents WHERE user_id=? AND deleted_at IS NULL) likes,
-        (SELECT COALESCE(SUM(comment_count),0) FROM contents WHERE user_id=? AND deleted_at IS NULL) comments,
-        (SELECT COUNT(*) FROM follows WHERE target_type='user' AND target_id=?) followers`,
-      Array(11).fill(viewer.id),
+      `SELECT COUNT(*) total,
+        COUNT(IF(status='published',1,NULL)) published,
+        COUNT(IF(status='pending',1,NULL)) pending,
+        COUNT(IF(status='rejected',1,NULL)) rejected,
+        COUNT(IF(status='draft',1,NULL)) draft,
+        COUNT(IF(status='scheduled',1,NULL)) scheduled,
+        COUNT(IF(status='offline',1,NULL)) offline,
+        COALESCE(SUM(view_count),0) views, COALESCE(SUM(like_count),0) likes,
+        COALESCE(SUM(comment_count),0) comments,
+        (SELECT COUNT(*) FROM follows WHERE target_type='user' AND target_id=?) followers
+       FROM contents WHERE user_id=? AND deleted_at IS NULL`,
+      [viewer.id,viewer.id],
     );
-    const rows = await query<any>(`${contentSelect} WHERE c.user_id=? AND c.deleted_at IS NULL AND (?='all' OR c.status=?) ORDER BY c.created_at DESC,c.id DESC LIMIT 12 OFFSET ?`, [viewer.id,status,status,(page-1)*12]);
+    const rows = await query<any>(`${creatorCardSelect} WHERE c.user_id=? AND c.deleted_at IS NULL AND (?='all' OR c.status=?) ORDER BY c.created_at DESC,c.id DESC LIMIT 12 OFFSET ?`, [viewer.id,status,status,(page-1)*12]);
     // 首页横幅/右栏所需的只读补充：陪伴天数、身份认证、近期评论、平台通知
     const profile = await one<any>(
       `SELECT nickname, avatar, role, created_at,

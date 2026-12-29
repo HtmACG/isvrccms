@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, fail, ok, pageParams, ApiError } from '@/lib/http';
-import { contentFromRow, contentSelect, hydrateTags, visibilityWhere } from '@/lib/content';
+import { contentFromRow, cardSelect, hydrateTags, visibilityWhere } from '@/lib/content';
 import { publishContent } from '@/lib/content-service';
 import { escapeLike } from '@/lib/sanitize';
 
@@ -43,22 +43,20 @@ export async function GET(request: NextRequest) {
     const whereSql = where.join(' AND ');
     const order = sort === 'hot' ? 'c.is_pinned DESC, c.view_count DESC, c.like_count DESC' : sort === 'liked' ? 'c.is_pinned DESC, c.like_count DESC, c.created_at DESC' : 'c.is_pinned DESC, c.published_at DESC, c.created_at DESC';
     const viewerId = viewer?.id || 0;
-    const load = async () => {
-      const rows = await query<any>(
-        `SELECT x.*,
+    const joins = 'FROM contents c JOIN users u ON u.id=c.user_id' +
+      (category ? ' LEFT JOIN categories cat ON cat.id=c.category_id' : '');
+    const [rows, count] = await Promise.all([
+      query<any>(`SELECT x.*,
           EXISTS (SELECT 1 FROM likes l WHERE l.user_id=? AND l.target_type='content' AND l.target_id=x.id) liked,
           EXISTS (SELECT 1 FROM favorites f WHERE f.user_id=? AND f.content_id=x.id) favorited
-         FROM (${contentSelect} WHERE ${whereSql}) x
-         ORDER BY ${order.replaceAll('c.', 'x.')}, x.id DESC LIMIT ? OFFSET ?`,
-        [viewerId, viewerId, ...params, limit, offset],
-      );
-      const count = await one<{ c: number }>(`SELECT COUNT(*) c FROM (${contentSelect} WHERE ${whereSql}) x`, params);
-      const items = await hydrateTags(rows.map(contentFromRow));
-      return { items, total: count?.c || 0 };
-    };
-    const data = await load();
-    const total = data.total;
-    return ok({ items: data.items, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)), hasMore: page * limit < total } });
+        FROM (${cardSelect} WHERE ${whereSql} ORDER BY ${order}, c.id DESC LIMIT ? OFFSET ?) x
+        ORDER BY ${order.replaceAll('c.', 'x.')}, x.id DESC`,
+        [viewerId, viewerId, ...params, limit, offset]),
+      one<{ c: number }>('SELECT COUNT(*) c ' + joins + ' WHERE ' + whereSql, params),
+    ]);
+    const items = await hydrateTags(rows.map(contentFromRow));
+    const total = count?.c || 0;
+    return ok({ items, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)), hasMore: page * limit < total } });
   } catch (error) { return fail(error); }
 }
 

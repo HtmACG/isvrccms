@@ -3,14 +3,18 @@ import type { SessionUser } from './auth';
 import { mapCategory, mapContent, parseJson, publicUser } from './serialize';
 import type { Content } from './types';
 
-export const contentSelect = `
-  SELECT c.*,
+// 列表保留卡片字段，正文仅在详情、编辑、审核和开放接口读取。
+const cardFields = `c.id,c.type,c.format,c.user_id,c.category_id,c.board_id,c.title,c.slug,c.summary,
+    c.cover,c.images,c.video_url,c.revision,c.scheduled_at,c.status,c.is_pinned,c.is_official,c.is_featured,
+    c.allow_comment,c.visibility,c.location,c.ip_location,c.declaration,c.view_count,c.like_count,
+    c.comment_count,c.favorite_count,c.share_count,c.extra,c.published_at,c.created_at,c.updated_at,c.deleted_at`;
+
+const joinedFields = `,
     u.id AS a_id, u.username AS a_username, u.nickname AS a_nickname, u.avatar AS a_avatar,
     u.fur_id AS a_fur_id, u.role AS a_role, u.bio AS a_bio,
-    (SELECT COUNT(*) FROM cert_applications ca WHERE ca.user_id=u.id AND ca.status='approved')>0 AS a_certified,
+    EXISTS (SELECT 1 FROM cert_applications ca WHERE ca.user_id=u.id AND ca.status='approved') AS a_certified,
     cat.id AS cat_id, cat.kind AS cat_kind, cat.name AS cat_name, cat.slug AS cat_slug,
     cat.description AS cat_description, cat.icon AS cat_icon, cat.sort AS cat_sort,
-    JSON_LENGTH(c.images) AS image_count,
     mv.width AS video_width, mv.height AS video_height, mv.size AS video_size, mv.duration AS video_duration,
     mi.width AS cover_width, mi.height AS cover_height
   FROM contents c
@@ -19,6 +23,11 @@ export const contentSelect = `
   LEFT JOIN media_files mv ON mv.url = c.video_url
   LEFT JOIN media_files mi ON mi.url = c.cover
 `;
+
+export const contentSelect = 'SELECT c.*' + joinedFields;
+export const cardSelect = 'SELECT ' + cardFields + joinedFields;
+export const historyCardSelect = 'SELECT h.id history_id, h.viewed_at,' + cardFields + joinedFields;
+export const creatorCardSelect = 'SELECT c.review_reason,' + cardFields + joinedFields;
 
 export function contentFromRow(row: any): Content {
   const content = mapContent(row);
@@ -40,7 +49,7 @@ export function contentFromRow(row: any): Content {
 
 export async function hydrateTags(contents: Content[]) {
   if (!contents.length) return contents;
-  const ids = contents.map((c) => c.id);
+  const ids = [...new Set(contents.map((c) => c.id))];
   const placeholders = ids.map(() => '?').join(',');
   const rows = await query<any>(
     `SELECT ct.content_id, t.* FROM content_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.content_id IN (${placeholders})`,
