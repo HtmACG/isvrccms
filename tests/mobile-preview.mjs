@@ -43,7 +43,18 @@ try {
     await p.setViewportSize({width,height:width===844 ? 390 : 844});
     await p.waitForFunction(mobile => !!document.querySelector('.mobile-nav') === mobile, width < 768);
     await noOverflow();
-    if (width < 768) await checkStrip();
+    if (width < 768) {
+      await checkStrip();
+      const login = p.locator('header').getByRole('button', { name: '登录', exact: true });
+      assert.ok(await login.evaluate(button => {
+        const style = getComputedStyle(button);
+        const { x, y, width, height, right } = button.getBoundingClientRect();
+        const touchable = [-21.5, 21.5].every(offset =>
+          button.contains(document.elementFromPoint(x + width / 2, y + height / 2 + offset)));
+        return parseFloat(style.borderWidth) > 0 && style.borderColor !== style.backgroundColor &&
+          width >= 44 && right <= innerWidth && touchable;
+      }), `登录按钮缺少描边或触控范围不足（${width}px）`);
+    }
     const title = await $('.board-info h2').boundingBox();
     assert.ok(title.width >= 59 && title.height < 30);
     assert.ok((await $('.board-exit').boundingBox()).width >= 44);
