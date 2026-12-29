@@ -6,7 +6,7 @@
 <p align="center"><strong>为兴趣社区和创作者搭建的论坛与内容管理系统</strong></p>
 <p align="center">在板块里发起讨论，用图文展示作品，把经验整理成文章或视频。</p>
 <p align="center">
-  <a href="docs/v2.1.5.md">2.1.5 更新与实测</a> ·
+  <a href="docs/v2.1.6.md">2.1.6 更新与实测</a> ·
   <a href="#三端预览">三端预览</a> ·
   <a href="docs/ui-comparisons.md">红框对比</a> ·
   <a href="#社区功能">社区功能</a> ·
@@ -17,7 +17,7 @@
 
 ## 三端预览
 
-**实测版本 2.1.5** · [电脑原图](docs/images/desktop.png) · [平板原图](docs/images/tablet.png) · [手机原图](docs/images/phone.png)
+**实测版本 2.1.6** · [电脑原图](docs/images/desktop.png) · [平板原图](docs/images/tablet.png) · [手机原图](docs/images/phone.png)
 
 ### 电脑端 · 1366 × 900
 
@@ -46,7 +46,7 @@
 
 以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
-[2.1.5 阅读与分页 · 35 组红框对比](docs/v2.1.5.md) · [电脑榜单](docs/images/v2.1.5/desktop-rank.png) · [平板图文](docs/images/v2.1.5/tablet-gallery.png) · [手机文章](docs/images/v2.1.5/phone-articles.png) · [历次对比](docs/ui-comparisons.md)
+[2.1.6 浏览与搜索 · 16 组红框对比](docs/v2.1.6.md) · [电脑文章](docs/images/v2.1.6/desktop-articles.png) · [平板图文](docs/images/v2.1.6/tablet-gallery.png) · [手机看图](docs/images/v2.1.6/phone-zoom.png) · [历次对比](docs/ui-comparisons.md)
 
 ## 社区功能
 
@@ -82,6 +82,7 @@
 | [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
 | [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
 | [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/compare/refresh-settings.png) · [下拉菜单](docs/images/select-open.png) |
+| [2.1.6 浏览与搜索](docs/v2.1.6.md) | 返回时保留列表位置和筛选，优化中文搜索、图片缩放与软键盘避让 | [16 组实测对比](docs/v2.1.6.md) |
 | [2.1.5 阅读与分页](docs/v2.1.5.md) | 统一榜单标题和评论布局，补齐图文翻页，区分请求失败与空列表 | [35 组实测对比](docs/v2.1.5.md) |
 | [2.1.4 侧栏标题](docs/v2.1.4.md) | 统一热门帖子和随便看看的标题换行，保留排名和缩略图 | [3 组实测对比](docs/v2.1.4.md) |
 | [2.1.3 无图标题](docs/v2.1.3.md) | 「随便看看」无图标题优先排满首行，短标题下恢复摘要 | [3 组实测对比](docs/v2.1.3.md) |
