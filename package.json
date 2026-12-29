@@ -15,6 +15,7 @@
     "redis:probe": "node --env-file-if-exists=.env scripts/redis.mjs probe",
     "typecheck": "tsc --noEmit && npm --prefix geeker-admin run type:check",
     "test": "node --test tests/*.test.mjs",
+    "preview:readme": "node scripts/readme-previews.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs",
     "check": "npm test && npm run typecheck"
   },

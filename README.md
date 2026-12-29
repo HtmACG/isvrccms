@@ -17,6 +17,8 @@
 
 ## 三端预览
 
+**实测版本 2.1.1** · [电脑原图](docs/images/desktop.png) · [平板原图](docs/images/tablet.png) · [手机原图](docs/images/phone.png)
+
 ### 电脑端 · 1366 × 900
 
 首页左侧按板块浏览帖子，右侧查看活跃创作者、热门讨论和近期动态。
@@ -31,8 +33,6 @@
   <a href="docs/images/tablet.png"><img src="docs/images/tablet.png" width="59%" alt="平板端首页，820 × 1050，横向推荐区与单栏帖子列表"></a>
   <a href="docs/images/phone.png"><img src="docs/images/phone.png" width="39%" alt="手机端首页，390 × 844，滑动轮播、板块和底部导航"></a>
 </p>
-
-<p align="center"><a href="docs/images/tablet.png">查看平板原图 820 × 1050</a> · <a href="docs/images/phone.png">查看手机原图 390 × 844</a></p>
 
 <details>
 <summary>查看更多手机页面 · 图文瀑布流与深色文章频道</summary>
