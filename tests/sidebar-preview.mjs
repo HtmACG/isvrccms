@@ -62,18 +62,36 @@ try {
     json.data.hot = [];
     await route.fulfill({ response, json });
   });
+  let title = '请教一下，风中的沙丘的晨光应该怎样表现？';
   await page.route('**/api/contents?*', async route => {
     if (new URL(route.request().url()).searchParams.get('sort') !== 'hot') return route.continue();
     const response = await route.fetch();
     const json = await response.json();
     json.data.items = json.data.items.slice(0, 6);
     const last = json.data.items.at(-1);
-    Object.assign(last, { title: '长标题'.repeat(50), images: [], cover: null, summary: '' });
+    Object.assign(last, { title, images: [], cover: null, summary: '' });
     last.author.nickname = '很长的昵称'.repeat(15);
     await route.fulfill({ response, json });
   });
-  await page.reload();
-  await picks.locator('a').first().waitFor();
+  const measureTitle = async () => {
+    await page.reload();
+    return picks.locator('.sidebar-title').evaluate(async el => {
+      await document.fonts.ready;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return {
+        firstLineSpace: el.clientWidth - range.getClientRects()[0].width,
+        lines: el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight),
+      };
+    });
+  };
+  assert.equal((await measureTitle()).lines, 1, '无图推荐应放得下 20 字中文标题');
+  title = '无图标题'.repeat(7);
+  const wrapped = await measureTitle();
+  assert.equal(wrapped.lines, 2);
+  assert.ok(wrapped.firstLineSpace < 14, '无图标题应当排满首行再换行');
+  title = '长标题'.repeat(50);
+  assert.equal((await measureTitle()).lines, 2);
   assert.equal(await shuffle.count(), 0);
   assert.equal((await links(picks)).length, 1);
   assert.ok(await picks.locator('a').evaluate(a => a.scrollWidth <= a.clientWidth));
