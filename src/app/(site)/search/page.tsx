@@ -1,4 +1,5 @@
 'use client';
+import { CommentCount } from '@/components/comment-count';
 import { replaceFilters, useListScroll, useListNavigation } from '@/components/use-list-navigation';
 import * as React from 'react';
 import Link from 'next/link';
@@ -73,7 +74,7 @@ function ContentRow({ item, q }: { item: Content; q: string }) {
         <span>{KIND_LABEL[item.type]}</span>
         <span className="hidden items-center gap-1 md:inline-flex"><Eye className="size-3.5" />{formatCount(item.view_count)}</span>
         <span className="inline-flex items-center gap-1 max-md:ml-auto"><Heart className="size-3.5" />{formatCount(item.like_count)}</span>
-        <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" />{formatCount(item.comment_count)}</span>
+        <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>
       </div>
     </Link>
   );

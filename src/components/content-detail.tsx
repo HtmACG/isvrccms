@@ -3,7 +3,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useFollow, useReactions } from './use-reactions';
-import { useQuery } from '@tanstack/react-query';
+import { useCommentCount } from './comment-count';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AtSign, Bookmark, ChevronRight, Eye, Heart, MessageCircle, MoreHorizontal, PenLine, Send, Share2, Tag, X, SmilePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSite } from '@/components/site-provider';
@@ -25,7 +26,7 @@ import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets
 import { FloatingActions } from '@/components/site/floating-actions';
 import { StickySide } from '@/components/site/sticky-side';
 import { ImageViewer, useDesktopViewport } from '@/components/image-viewer';
-import { DetailError } from '@/components/empty-state';
+import { DetailError, ListMore } from '@/components/empty-state';
 import { MediaImage } from '@/components/media-image';
 import { DetailPageSkeleton } from '@/components/skeletons';
 
@@ -73,6 +74,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   React.useLayoutEffect(() => { setContent(detail.data?.content ?? null); }, [detail.data]);
   const react = useReactions(content, fields => setContent(prev => prev && prev.id === content?.id ? { ...prev, ...fields } : prev));
   const toggleFollow = useFollow();
+  const commentCount = useCommentCount(content);
   if (detail.isLoading || (!detail.isError && detail.data?.content && content?.id !== detail.data.content.id)) return <DetailPageSkeleton />;
   if (detail.isError || !content) {
     return <DetailError error={detail.error} retry={() => void detail.refetch()} login={() => openLogin()} />;
@@ -102,7 +104,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   return (
     <div className={cn('page-wrap content-view py-4', reading && 'reading-wrap')} data-reading-active={reading ? 'true' : undefined}>
       <FloatingActions
-        content={content}
+        content={{ ...content, comment_count: commentCount }}
         onLike={() => act('like')}
         onFavorite={() => act('favorite')}
         onShare={share}
@@ -202,7 +204,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
             <div className="detail-actions mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
               {(site?.features.like !== false || content.liked) && <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />}
               {(site?.features.favorite !== false || content.favorited) && <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />}
-              <ActionButton icon={<MessageCircle className="size-4" />} count={content.comment_count} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
+              <ActionButton icon={<MessageCircle className="size-4" />} count={commentCount} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
               {(site?.features.share !== false) && <ActionButton icon={<Share2 className="size-4" />} count={content.share_count} label="分享" onClick={share} />}
               {!isVideo ? <span className="stat-num ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground"><Eye className="size-3.5" />{formatCount(content.view_count)}</span> : null}
             </div>
@@ -227,7 +229,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
           <div data-reading-hide>
             <MainBlocks page={pageKey} ctx={widgetCtx} className="mt-4" />
             {site?.features.vote !== false && detail.data?.vote ? <VoteBox vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
-            <CommentSection key={content.id} onPosted={() => setContent(prev => prev?.id === content.id ? { ...prev, comment_count: prev.comment_count + 1 } : prev)} contentId={content.id} enabled={Boolean(content.allow_comment)} />
+            <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} />
           </div>
         </div>
         {/* 侧栏小工具只在桌面显示；手机模式（<lg 单栏）隐藏，避免掉到评论区下方占屏；阅读模式一并隐藏 */}
@@ -290,17 +292,15 @@ function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
   );
 }
 
-export function CommentSection({ contentId, enabled, className, onPosted }: { onPosted?: () => void; contentId: number; enabled: boolean; className?: string }) {
+export function CommentSection({ contentId, enabled, modal = false }: { contentId: number; enabled: boolean; modal?: boolean }) {
   const { user } = useAuth();
   const site = useSite();
   const { openLogin } = useLoginDialog();
   const [value, setValue] = React.useState('');
   const [sending, setSending] = React.useState(false);
-  const postedId = React.useRef<number | null>(null);
   const comments = React.useRef<HTMLElement>(null);
   const [replyTo, setReplyTo] = React.useState<Comment | null>(null);
   const [sort, setSort] = React.useState<'hot' | 'new'>('hot');
-  const [refresh, setRefresh] = React.useState(0);
   const [picker, setPicker] = React.useState(false);
   const [pickerPlace, setPickerPlace] = React.useState<'up' | 'down'>('up');
   const [mention, setMention] = React.useState(false);
@@ -346,20 +346,38 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
     setMention(false);
   };
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
-  const q = useQuery({ queryKey: ['comments', contentId, sort, refresh, preview, user?.id], queryFn: () => api<{ items: Comment[]; total: number; allowComment: boolean }>(`/contents/${contentId}/comments?sort=${sort}` + '&preview=' + Number(preview)) });
-  const loaded = !!q.data;
+  const cache = useQueryClient();
+  const [target, setTarget] = React.useState(() => {
+    const hash = typeof window !== 'undefined' && !modal ? location.hash : '';
+    return Number(/^#comment-(\d{1,15})$/.exec(hash)?.[1] || 0);
+  });
+  const pendingFocus = React.useRef<number | null>(target);
+  const url = `/contents/${contentId}/comments?sort=${sort}&preview=${Number(preview)}&limit=20`;
+  const q = useInfiniteQuery({
+    queryKey: ['comments', contentId, user?.id, url, target],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => api<CommentPage>(url + (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : target ? '&target=' + target : '')),
+    getNextPageParam: page => page.nextCursor,
+    staleTime: 0,
+  });
+  const first = q.data?.pages[0];
+  const total = first?.total;
+  const rows = uniqueComments(q.data?.pages);
   React.useEffect(() => {
-    if (loaded && location.hash === '#comments') comments.current?.scrollIntoView({ block: 'start' });
-  }, [contentId, loaded]);
+    if (total !== undefined) cache.setQueryData(['comment-count', contentId, user?.id], total);
+  }, [cache, contentId, user?.id, total]);
   React.useEffect(() => {
-    if (!q.data || !postedId.current) return;
-    const target = document.getElementById('comment-' + postedId.current);
-    if (target) {
-      target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-      target.focus({ preventScroll: true });
-      postedId.current = null;
+    if (!first || pendingFocus.current === null) return;
+    const id = pendingFocus.current;
+    pendingFocus.current = null;
+    const node = id && comments.current?.querySelector<HTMLElement>('#comment-' + id);
+    if (node) {
+      node.focus({ preventScroll: true });
+      node.firstElementChild?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    } else if (id || location.hash === '#comments') {
+      comments.current?.scrollIntoView({ block: 'start' });
     }
-  }, [q.data]);
+  }, [first]);
   const reply = (comment: Comment) => {
     if (!user) return openLogin();
     if (!enabled || sending) return;
@@ -377,20 +395,24 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
     for (const u of pool) text = text.split(`@${u.nickname}`).join(`[at:${u.fur_id}:${u.nickname}]`);
     try {
       setSending(true);
-      const saved = await post<Comment>(`/contents/${contentId}/comments`, { content: text, parentId: replyTo?.id || null });
-      postedId.current = saved.id; onPosted?.();
-      setValue(''); setReplyTo(null); setRefresh((n) => n + 1); toast.success('评论成功');
+      const saved = await post<Comment & { total?: number }>(`/contents/${contentId}/comments`, { content: text, parentId: replyTo?.id || null });
+      pendingFocus.current = saved.id;
+      if (saved.total !== undefined) cache.setQueryData(['comment-count', contentId, user?.id], saved.total);
+      void cache.invalidateQueries({ queryKey: ['comments', contentId], refetchType: 'none' });
+      void cache.invalidateQueries({ queryKey: ['profile'] });
+      setTarget(saved.id);
+      setValue(''); setReplyTo(null); toast.success('评论成功');
     } catch (e) { toast.error((e as Error).message); }
     finally { setSending(false); }
   };
   return (
-    <section ref={comments} id="comments" className={className ?? 'card-surface mt-4 p-4 sm:p-5'}>
+    <section ref={comments} id="comments" className={modal ? 'pt-4' : 'card-surface mt-4 p-4 sm:p-5'}>
       <div className="flex items-center gap-4 pb-3 max-md:min-h-12 max-md:pb-0">
-        <h2 className="text-base font-semibold">评论<span className="stat-num ml-1.5 text-xs font-normal text-muted-foreground">{q.data?.total || 0}</span></h2>
+        <h2 className="text-base font-semibold">评论<span className="stat-num ml-1.5 text-xs font-normal text-muted-foreground">{total ?? cache.getQueryData<number>(['comment-count', contentId, user?.id])}</span></h2>
         {enabled ? (
           <div className="seg-tabs ml-auto">
             {([['hot', '按热度'], ['new', '按时间']] as const).map(([k, label]) => (
-              <button key={k} onClick={() => setSort(k)} data-active={sort === k} aria-pressed={sort === k}>{label}</button>
+              <button key={k} onClick={() => { setTarget(0); setSort(k); }} data-active={sort === k} aria-pressed={sort === k}>{label}</button>
             ))}
           </div>
         ) : <span className="ml-auto text-xs text-muted-foreground">已关闭评论</span>}
@@ -430,10 +452,15 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
       <div className="mt-4">
         {q.isLoading ? (
           <div className="space-y-4">{[1, 2, 3].map((i) => <div key={i} className="flex gap-2.5"><div className="size-8 shrink-0 animate-pulse rounded-full bg-muted" /><div className="flex-1 space-y-2 pt-0.5"><div className="h-3 w-24 animate-pulse rounded-sm bg-muted" /><div className="h-3 w-full animate-pulse rounded-sm bg-muted" /><div className="h-3 w-2/3 animate-pulse rounded-sm bg-muted" /></div></div>)}</div>
-        ) : q.isError ? (
+        ) : q.isError && !first ? (
           <button onClick={() => q.refetch()} className="w-full py-4 text-sm text-primary">评论加载失败，点击重试</button>
-        ) : q.data?.items.length ? (
-          <div className="space-y-3">{q.data.items.map((comment, i) => <CommentItem key={comment.id} comment={comment} floor={i + 1} onReply={enabled ? reply : undefined} />)}</div>
+        ) : rows.length ? (
+          <>
+            <div className="space-y-3">{rows.map((comment, i) => (
+              <CommentItem key={comment.id} url={url} comment={comment} floor={target ? undefined : i + 1} depth={0} onReply={enabled ? reply : undefined} />
+            ))}</div>
+            <ListMore query={q} />
+          </>
         ) : (
           <div className="py-8 text-center"><img src={enabled ? '/brand/sofa.png' : '/brand/empty.png'} alt="" className="mx-auto h-24 w-auto" /><p className="mt-2 text-xs text-muted-foreground">{enabled ? '还没有评论，快来抢沙发' : '作者已关闭评论'}</p></div>
         )}
@@ -442,7 +469,42 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
   );
 }
 
-function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment; onReply?: (c: Comment) => void; floor?: number; depth?: number }) {
+type CommentPage = { items: Comment[]; total?: number; nextCursor?: string | null };
+
+function uniqueComments(pages?: CommentPage[]) {
+  const items = new Map<number, Comment>();
+  for (const page of pages ?? []) for (const item of page.items) items.set(item.id, item);
+  return [...items.values()];
+}
+
+type CommentProps = { comment: Comment; url: string; onReply?: (c: Comment) => void; depth: number };
+
+// 只有回复超出预取范围时才挂载续页控件。
+function MoreReplies({ comment, url, onReply, depth }: CommentProps) {
+  const { user } = useAuth();
+  const query = useInfiniteQuery({
+    queryKey: ['comments', comment.content_id, user?.id, url, 'replies', comment.id, comment.replyCursor],
+    enabled: false,
+    initialPageParam: comment.replyCursor ?? '',
+    queryFn: ({ pageParam }) => api<CommentPage>(url + '&parent=' + comment.id + '&cursor=' + encodeURIComponent(pageParam)),
+    getNextPageParam: page => page.nextCursor,
+  });
+  const seen = new Set(comment.replies?.map(c => c.id));
+  return (
+    <>
+      {uniqueComments(query.data?.pages).filter(c => !seen.has(c.id)).map(c =>
+        <CommentItem key={c.id} url={url} comment={c} onReply={onReply} depth={depth + 1} />)}
+      {(!query.data || query.hasNextPage) && (
+        <button type="button" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}
+          className="min-h-11 px-2 text-sm text-primary-ink">
+          {query.isFetching ? '加载中…' : query.isError ? '加载失败，点击重试' : '查看更多回复'}
+        </button>
+      )}
+    </>
+  );
+}
+
+function CommentItem({ comment, url, onReply, floor, depth }: CommentProps & { floor?: number }) {
   const { user } = useAuth();
   const site = useSite();
   const { openLogin } = useLoginDialog();
@@ -460,8 +522,8 @@ function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment;
     finally { setLiking(false); }
   };
   return (
-    <div id={'comment-' + comment.id} tabIndex={-1} className="scroll-mt-20 rounded-lg outline-none focus:bg-accent/50">
-      <div className="flex gap-2.5">
+    <div id={'comment-' + comment.id} tabIndex={-1} className="scroll-mt-20 rounded-lg outline-none [&:focus>div:first-child]:rounded-md [&:focus>div:first-child]:bg-accent/70">
+      <div className={cn('flex gap-2.5', depth > 0 && 'max-sm:gap-1.5')}>
         <UserAvatar user={comment.user} size={depth > 0 ? 24 : 32} link badges />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
@@ -469,18 +531,23 @@ function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment;
             {comment.is_author ? <span title="作者" aria-label="作者" className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground"><PenLine className="size-3" /></span> : null}
             {floor ? <span className="stat-num ml-auto shrink-0 text-xs text-muted-foreground">#{floor}</span> : null}
           </div>
-          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 inline-block max-w-full truncate align-top text-primary-ink" title={comment.reply_to}>回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
-          <div className="comment-meta flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <span className="stat-num">{timeAgo(comment.created_at)}</span>
-            {comment.ip_location ? <span>IP属地：{comment.ip_location}</span> : null}
-            <span className="ml-auto inline-flex items-center gap-1">
+          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 inline-block max-w-full truncate align-top text-primary-ink max-sm:max-w-[55%]" title={comment.reply_to}>回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
+          <div className="comment-meta flex items-center gap-x-2 text-xs text-muted-foreground max-sm:gap-x-1">
+            <span className="stat-num shrink-0">{timeAgo(comment.created_at)}</span>
+            {comment.ip_location ? <span className="truncate" title={comment.ip_location}><span className="max-sm:hidden">IP属地：</span>{comment.ip_location}</span> : null}
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1">
               {(site?.features.like !== false || liked) && <button aria-pressed={!!liked} disabled={liking} onClick={like} className={cn('stat-num inline-flex items-center justify-center gap-1 rounded-md hover:bg-muted hover:text-primary-ink', liked && 'text-primary')}><Heart className={cn('size-3.5', liked && 'fill-current')} />{count || '赞'}</button>}
               {onReply && <button onClick={() => onReply(comment)} className="inline-flex items-center justify-center gap-1 rounded-md hover:bg-muted hover:text-primary-ink"><MessageCircle className="size-3.5" />回复</button>}
             </span>
           </div>
         </div>
       </div>
-      {comment.replies?.length ? <div className={cn('mt-1 space-y-1 rounded-lg', depth === 0 && 'bg-muted/60 px-3 pb-1 pt-3 sm:ml-[42px]')}>{comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} depth={depth + 1} />)}</div> : null}
+      {comment.replies?.length || comment.replyCursor != null ? (
+        <div className={cn('mt-1 space-y-1 rounded-lg', depth === 0 && 'bg-muted/60 px-2 pb-1 pt-2 sm:ml-[42px] sm:px-3')}>
+          {comment.replies?.map(c => <CommentItem key={c.id} url={url} comment={c} onReply={onReply} depth={depth + 1} />)}
+          {comment.replyCursor != null && <MoreReplies comment={comment} url={url} onReply={onReply} depth={depth} />}
+        </div>
+      ) : null}
     </div>
   );
 }

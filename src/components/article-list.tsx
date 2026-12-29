@@ -1,4 +1,5 @@
 'use client';
+import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, Heart, Image as ImageIcon, MessageCircle } from 'lucide-react';
@@ -46,7 +47,7 @@ export function ArticleList({ items, emptyText = '暂无文章' }: { items: Cont
               <span className={cn('ml-auto flex items-center gap-1', a.liked && 'text-primary')}>
                 <Heart className={cn('size-3.5', a.liked && 'fill-current')} />{formatCount(a.like_count)}
               </span>
-              <span className="flex items-center gap-1"><MessageCircle className="size-3.5" />{formatCount(a.comment_count)}</span>
+              <span className="flex items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={a} /></span>
               <span className="flex items-center gap-1"><Eye className="size-3.5" />{formatCount(a.view_count)}</span>
             </div>
           </div>

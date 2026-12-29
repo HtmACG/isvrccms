@@ -1,4 +1,5 @@
 'use client';
+import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -194,7 +195,7 @@ function NotePanel({ id }: { id: number }) {
             {content.location ? ` · ${content.location}` : ''}
           </p>
           <div className="mt-4 border-t border-border">
-            <CommentSection contentId={content.id} enabled={Boolean(content.allow_comment)} className="pt-4" />
+            <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} modal />
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2.5 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
@@ -205,7 +206,7 @@ function NotePanel({ id }: { id: number }) {
             <Bookmark className={cn('size-[18px]', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}
           </button>}
           <button onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="stat-num inline-flex items-center gap-1 p-1.5 transition-colors hover:text-primary" aria-label="评论">
-            <MessageCircle className="size-[18px]" />{formatCount(content.comment_count)}
+            <MessageCircle className="size-[18px]" /><CommentCount item={content} />
           </button>
           {(site?.features.share !== false) && <button onClick={share} className="ml-auto inline-flex items-center gap-1 transition-colors hover:text-primary" aria-label="分享">
             <Share2 className="size-[18px]" />分享

@@ -149,7 +149,7 @@ export default function ProfilePage() {
             <div className="card-surface"><EmptyState text={tab === 'posts' ? '暂无内容' : '暂无' + labels[tab]} /></div>
           ) : tab === 'replies' ? (
             <div className="space-y-3">{replies.map(item => (
-              <Link key={item.id} href={contentHref({ type: item.content_type, id: item.content_id, slug: item.slug })}
+              <Link key={item.id} href={contentHref({ type: item.content_type, id: item.content_id, slug: item.slug }) + '#comment-' + item.id}
                 className="card-surface block wrap-anywhere p-4 hover:border-primary/30">
                 <p className="text-sm leading-6">{item.content}</p>
                 <p className="mt-1 text-xs text-muted-foreground">回复《{item.content_title}》 · {formatDate(item.created_at)}</p>

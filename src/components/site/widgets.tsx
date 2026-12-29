@@ -1,4 +1,5 @@
 'use client';
+import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -199,7 +200,7 @@ function PostMeta({ item, author = true, comments = true, time = false, views = 
       {time && <span className="shrink-0">{timeAgo(item.published_at || item.created_at)}</span>}
       {views && <span className="stat-num shrink-0">{formatCount(item.view_count)} {item.type === 'video' ? '播放' : '浏览'}</span>}
       {comments && <span className="stat-num ml-auto inline-flex shrink-0 items-center gap-1">
-        <MessageCircle aria-hidden className="size-3" />{formatCount(item.comment_count)}<span className="sr-only"> 条评论</span>
+        <MessageCircle aria-hidden className="size-3" /><CommentCount item={item} /><span className="sr-only"> 条评论</span>
       </span>}
     </span>
   );

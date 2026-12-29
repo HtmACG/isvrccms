@@ -1,5 +1,6 @@
 import type { ResultSetHeader } from 'mysql2';
 import type { NextRequest } from 'next/server';
+import { commentPage } from '@/lib/comment-pages';
 import { query, one, withTransaction } from '@/lib/db';
 import { currentUser, fail, ok, ApiError, clientIp, hasPerm } from '@/lib/http';
 import { mapComment } from '@/lib/serialize';
@@ -24,24 +25,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (content.status !== 'published' && !canSeeUnpublished) throw new ApiError(404, '内容不存在', 'not_found');
     // 私密/仅关注者内容的评论区同样不对外暴露
     if (!preview && !(await canViewContent(content, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
-    const sort = request.nextUrl.searchParams.get('sort');
-    const order = sort === 'hot' ? 'c.like_count DESC, c.created_at ASC' : sort === 'new' ? 'c.created_at DESC' : 'c.created_at ASC';
-    const rows = await query<any>(
-      `SELECT c.*, u.id user_id, u.username, u.nickname, u.avatar, u.role, ru.nickname reply_to,
-        (SELECT COUNT(*) FROM cert_applications ca WHERE ca.user_id=u.id AND ca.status='approved')>0 certified,
-        EXISTS (SELECT 1 FROM comment_likes cl WHERE cl.comment_id=c.id AND cl.user_id=?) liked
-       FROM comments c JOIN users u ON u.id=c.user_id LEFT JOIN users ru ON ru.id=c.reply_to_id
-       WHERE c.content_id=? AND c.status='visible' ORDER BY ${order}`,
-      [viewer?.id || 0, content.id],
-    );
-    const items = rows.map((r) => mapComment({ ...r, user: r }));
-    const map = new Map(items.map((x) => [x.id, x]));
-    const roots: any[] = [];
-    for (const item of items) {
-      if (item.parent_id && map.has(item.parent_id)) map.get(item.parent_id)!.replies!.push(item);
-      else roots.push(item);
-    }
-    return ok({ items: roots, total: items.length, allowComment: Boolean(content.allow_comment) });
+    const page = await commentPage(content.id, viewer?.id || 0, request.nextUrl.searchParams);
+    return ok({ ...page, allowComment: Boolean(content.allow_comment) });
   } catch (error) { return fail(error); }
 }
 
@@ -114,7 +99,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const link = `/${content.type === 'article' ? 'article' : content.type === 'work' ? 'work' : 'detail'}/${content.id}`;
       for (const u of mentioned) await notify({ userId: u.id, actorId: viewer.id, category: 'mention', title: '有人在评论中@你', content: `${viewer.nickname} 在评论中提到了你`, link, targetType: 'content', targetId: content.id });
     }
-    const row = await one<any>("SELECT c.*, u.id user_id, u.username, u.nickname, u.avatar, u.role, (SELECT COUNT(*) FROM cert_applications ca WHERE ca.user_id=u.id AND ca.status='approved')>0 certified FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=?", [result.insertId]);
-    return ok(mapComment({ ...row, user: row }), '评论成功', 201);
+    const row = await one<any>("SELECT c.*, u.username, u.nickname, u.avatar, u.fur_id, (SELECT COUNT(*) FROM comments r WHERE r.content_id=c.content_id AND r.status='visible') total, (SELECT COUNT(*) FROM cert_applications ca WHERE ca.user_id=u.id AND ca.status='approved')>0 certified FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=?", [result.insertId]);
+    return ok({ ...mapComment({ ...row, user: { ...row, id: row.user_id } }), total: row.total }, '评论成功', 201);
   } catch (error) { return fail(error); }
 }
