@@ -9,7 +9,8 @@
   <a href="#三端预览">三端预览</a> ·
   <a href="#社区功能">社区功能</a> ·
   <a href="docs/deployment.md">部署指南</a> ·
-  <a href="#开发入口">开发入口</a>
+  <a href="#开发入口">开发入口</a> ·
+  <a href="#更新记录">更新记录</a>
 </p>
 
 ## 三端预览
@@ -66,15 +67,26 @@
 | 服务端 | Next.js Route Handlers、MySQL | [API](src/app/api/) · [业务逻辑](src/lib/) · [数据库结构](db/schema.sql) |
 | 管理后台 | Vue 3、Vite | [后台源码](geeker-admin/src/) · [构建产物](public/admin/) |
 
-[移动端验收](docs/mobile-ui.md) · [部署与交接](docs/deployment.md#交接与回退) · [项目规划](docs/plan.md)
+历史后台位于 `src/app/_admin_legacy/`。当前后台请修改 `geeker-admin/src/`，并同步构建产物。另有[备用容器配置](deploy/)和[交接与回退说明](docs/deployment.md#交接与回退)。
+
+## 更新记录
+
+| 阶段 | 主要变化 | 代码对比 |
+| --- | --- | --- |
+| [工程恢复与安全](docs/phase1.md) | 恢复前后台构建、空库初始化和文件读取，补齐请求验证、角色权限与审计 | [第一阶段](https://github.com/HtmACG/isvrccms/compare/95ef992...75de9d9) |
+| [投稿与审核](docs/phase2.md) | 统一稿件状态、定时发布和可见范围，提示多人编辑冲突 | [第二阶段](https://github.com/HtmACG/isvrccms/compare/75de9d9...d70559b) |
+| [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
+| [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
 
 <details>
-<summary>工程与验收记录</summary>
+<summary>查看最新界面调整的红框对比图</summary>
 
-- [第一阶段 · 工程恢复与安全](docs/phase1.md)
-- [第二阶段 · 投稿、审核与权限](docs/phase2.md)
-- [第三阶段 · 查询性能与升级回退](docs/phase3.md)
+以下截图取自[前端修订版 #3](https://github.com/HtmACG/isvrccms/pull/3)，左侧为修改前，右侧为修改后。
 
-历史后台位于 `src/app/_admin_legacy/`。当前后台请修改 `geeker-admin/src/`，并同步构建产物。备用容器配置见 [deploy](deploy/)。
+- [小屏登录按钮](docs/images/login-small.png)恢复描边，保留上下触控范围。
+- [帖子详情配图](docs/images/post-desktop.png)按原比例逐张显示，保留完整构图。
+- [评论排序与访客入口](docs/images/comments-comment.png)收紧间距，排序控件从 52 像素降到 30 像素。
 
 </details>
+
+[项目规划与设计取舍](docs/plan.md)
