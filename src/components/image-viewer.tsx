@@ -185,7 +185,7 @@ export function ImageViewer({
               aria-label={`查看第 ${i + 1} 张`}
               className={cn('h-12 w-12 shrink-0 overflow-hidden rounded-sm border-2 transition-opacity', i === safeIndex ? 'border-white' : 'border-transparent opacity-50 hover:opacity-90')}
             >
-              <MediaImage src={item} alt="" compact dark sizes="48px" thumbSquare className="size-full object-cover" />
+              <MediaImage src={item} alt="" compact dark sizes="48px" className="size-full object-contain" />
             </button>
           ))}
         </div>

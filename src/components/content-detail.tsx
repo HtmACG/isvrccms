@@ -187,10 +187,10 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                     <TocCollapse toc={toc} />
                     <RichContent html={content.content || ''} className="rich-text mt-4" onToc={setToc} />
                     {type === 'post' && gallery.length > 0 && !/<img\b/i.test(content.content || '') ? (
-                      <div className={cn('mt-3 grid gap-1.5', gallery.length === 2 ? 'grid-cols-2' : gallery.length > 2 && 'grid-cols-3')}>
+                      <div className="mt-3 space-y-2">
                         {gallery.map((src, i) => (
-                          <button key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="overflow-hidden rounded-xl bg-muted">
-                            <MediaImage src={src} alt="" loading="lazy" thumbSquare={gallery.length > 1} className={gallery.length > 1 ? 'aspect-square w-full object-cover' : 'max-h-[60vh] w-full object-contain'} />
+                          <button type="button" key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="mx-auto block max-w-full cursor-zoom-in">
+                            <MediaImage src={src} alt="" loading="lazy" sizes="(max-width: 900px) 100vw, 804px" className="mx-auto block h-auto max-h-[75vh] max-w-full object-contain" />
                           </button>
                         ))}
                       </div>
@@ -371,12 +371,12 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
   };
   return (
     <section ref={comments} id="comments" className={className ?? 'card-surface mt-4 p-4 sm:p-5'}>
-      <div className="flex items-center gap-4 border-b border-border pb-3">
+      <div className="flex items-center gap-4 border-b border-border pb-3 max-md:min-h-12 max-md:pb-0">
         <h2 className="text-[15px] font-semibold">评论<span className="stat-num ml-1.5 text-xs font-normal text-muted-foreground">{q.data?.total || 0}</span></h2>
         {enabled ? (
           <div className="seg-tabs ml-auto">
             {([['hot', '按热度'], ['new', '按时间']] as const).map(([k, label]) => (
-              <button key={k} onClick={() => setSort(k)} data-active={sort === k}>{label}</button>
+              <button key={k} onClick={() => setSort(k)} data-active={sort === k} aria-pressed={sort === k}>{label}</button>
             ))}
           </div>
         ) : <span className="ml-auto text-[11px] text-muted-foreground">已关闭评论</span>}
@@ -399,10 +399,9 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
             </div>
           </div>
         ) : (
-          /* 未登录：居中引导块（参考图二），登录描边钮 + 注册实心钮 */
-          <div className="mt-4 rounded-lg border border-border bg-muted/40 px-4 py-8 text-center">
-            <p className="text-[13px] font-medium text-foreground/80">请先登录! (｡•́︿•̀｡)</p>
-            <div className="mt-3 flex items-center justify-center gap-3">
+          <div className="comment-guest mt-4 rounded-lg border border-border bg-muted/40 px-4 py-8 text-center">
+            <p className="text-[13px] font-medium text-foreground/80">登录后参与评论</p>
+            <div className="mt-3 flex items-center justify-center gap-3 max-md:mt-0 max-md:gap-2">
               <Button variant="outline" size="sm" className="h-9 w-28" onClick={() => openLogin()}>登录</Button>
               <Button size="sm" className="h-9 w-28" onClick={() => openLogin(undefined, 'register')}>快速注册</Button>
             </div>

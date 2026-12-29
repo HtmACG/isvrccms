@@ -56,7 +56,7 @@ export function Footer() {
             <p className="mt-1 text-xs text-muted-foreground">{site?.site.description || '记录与分享每一份热爱'}</p>
           </div>
           <nav className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-            {[...links, ...extra].map(([label, href]) => isExternal(href)
+            {[...links, ...extra].map(([label, href]) => isExternal(href) || href.endsWith('.xml')
               ? <a key={label} href={href} target={href.startsWith('mailto:') ? undefined : '_blank'} rel="noreferrer" className="transition-colors hover:text-foreground">{label}</a>
               : <Link key={label} href={href} className="transition-colors hover:text-foreground">{label}</Link>)}
           </nav>

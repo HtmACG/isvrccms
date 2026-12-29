@@ -43,7 +43,18 @@ try {
     await p.setViewportSize({width,height:width===844 ? 390 : 844});
     await p.waitForFunction(mobile => !!document.querySelector('.mobile-nav') === mobile, width < 768);
     await noOverflow();
-    if (width < 768) await checkStrip();
+    if (width < 768) {
+      await checkStrip();
+      const login = p.locator('header').getByRole('button', { name: '登录', exact: true });
+      assert.ok(await login.evaluate(button => {
+        const style = getComputedStyle(button);
+        const { x, y, width, height, right } = button.getBoundingClientRect();
+        const touchable = [-21.5, 21.5].every(offset =>
+          button.contains(document.elementFromPoint(x + width / 2, y + height / 2 + offset)));
+        return parseFloat(style.borderWidth) > 0 && style.borderColor !== style.backgroundColor &&
+          width >= 44 && right <= innerWidth && touchable;
+      }), `登录按钮缺少描边或触控范围不足（${width}px）`);
+    }
     const title = await $('.board-info h2').boundingBox();
     assert.ok(title.width >= 59 && title.height < 30);
     assert.ok((await $('.board-exit').boundingBox()).width >= 44);
@@ -106,6 +117,19 @@ try {
   assert.equal(await p.locator('.feed-list article').count(),12);
   const post = await $('.post-card h2').evaluate(h => h.closest('a').pathname);
   await p.goto(post);
+  await $('button[aria-label="预览配图 3"] img').waitFor();
+  const photos = p.locator('button[aria-label^="预览配图"] img');
+  assert.equal(await photos.count(), 3);
+  for (const photo of await photos.all()) {
+    await photo.scrollIntoViewIfNeeded();
+    assert.ok(await photo.evaluate(async img => {
+      await img.decode();
+      const rect = img.getBoundingClientRect();
+      return rect.width > 0 && rect.width <= innerWidth &&
+        Math.abs(rect.height - rect.width * img.naturalHeight / img.naturalWidth) < 1 &&
+        !img.srcset.includes('fit=cover');
+    }), '帖子详情配图应完整显示原始比例');
+  }
   await $('button[aria-label="预览配图 1"]').tap();
   await $('[aria-label="图片预览"]').waitFor();
   await drag('[aria-label="图片预览"] > div:nth-child(2)', -106, 3);
@@ -117,6 +141,15 @@ try {
     const box=document.querySelector('#comments')?.getBoundingClientRect();
     return box && box.top >= 0 && box.top < innerHeight - 100;
   });
+  const sorting = $('#comments .seg-tabs');
+  await sorting.scrollIntoViewIfNeeded();
+  assert.ok((await sorting.boundingBox()).height <= 32);
+  for (const label of ['按时间', '按热度']) {
+    const tab = sorting.getByRole('button', { name: label });
+    const rect = await tab.boundingBox();
+    await p.touchscreen.tap(rect.x + rect.width/2, rect.y + rect.height/2 + 20);
+    await sorting.getByRole('button', { name: label, pressed: true }).waitFor();
+  }
   await p.route('**/api/boards',async route => {
     const response = await route.fetch();
     const json = await response.json();

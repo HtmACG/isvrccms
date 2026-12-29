@@ -344,7 +344,14 @@ export function Header() {
             </HoverPanel>
           ) : null)}
           {!user && !authLoading ? (
-            <Button variant="outline" size="sm" className="h-9 px-3.5 max-md:h-11 max-md:border-0 max-md:bg-transparent max-md:px-2 max-md:text-sm max-md:text-primary-ink" onClick={() => openLogin(pathname)}>登录</Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 px-3.5 max-md:relative max-md:px-3 max-md:text-sm max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.5"
+              onClick={() => openLogin(pathname)}
+            >
+              登录
+            </Button>
           ) : null}
         </div>
       </div>
