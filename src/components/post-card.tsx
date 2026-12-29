@@ -10,7 +10,7 @@ import { SheetHandle } from './site/sheet-handle';
 import { ReportDialog } from '@/components/content-detail';
 import { useShareSheet } from '@/components/site/share-sheet';
 import { useSite } from '@/components/site-provider';
-import { post } from '@/lib/client';
+import { useReactions } from './use-reactions';
 import type { Content } from '@/lib/types';
 import { cn, formatCount, timeAgo } from '@/lib/utils';
 import { VideoPlayer } from '@/components/video-player';
@@ -28,7 +28,7 @@ export function contentHref(content: Content) {
 export function PostCard({ content: initial }: { content: Content }) {
   const { user } = useAuth();
   const [content, setContent] = React.useState(initial);
-  const [busy, setBusy] = React.useState(false);
+  const react = useReactions(content, fields => setContent(prev => ({ ...prev, ...fields })));
   const [viewOpen, setViewOpen] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [reportOpen, setReportOpen] = React.useState(false);
@@ -42,13 +42,7 @@ export function PostCard({ content: initial }: { content: Content }) {
   const images = content.images?.length ? content.images : content.cover ? [content.cover] : [];
   const act = async (action: 'like' | 'favorite') => {
     if (!user) { toast.error('请先登录'); return; }
-    if (busy) return;
-    setBusy(true);
-    try {
-      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id, active: action === 'like' ? !content.liked : !content.favorited });
-      setContent((c) => action === 'like' ? { ...c, liked: data.liked, like_count: data.count } : { ...c, favorited: data.favorited, favorite_count: data.count });
-    } catch (error) { toast.error((error as Error).message); }
-    finally { setBusy(false); }
+    await react(action);
   };
   const share = () => openShare({ url: `${location.origin}${contentHref(content)}`, title: content.title });
   return (

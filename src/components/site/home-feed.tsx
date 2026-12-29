@@ -4,7 +4,8 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useFollow } from '../use-reactions';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, Check, Flame, LayoutGrid, PenLine, Plus, SquarePen, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
@@ -63,11 +64,12 @@ function HomeFeedInner() {
   const [shift, setShift] = React.useState(0);
   const [quick, setQuick] = React.useState('');
   const [posting, setPosting] = React.useState(false);
-  const [subBusy, setSubBusy] = React.useState(false);
+  const toggleFollow = useFollow();
+  const cache = useQueryClient();
   const composerRef = React.useRef<HTMLInputElement>(null);
 
   const home = useQuery({ queryKey: ['home'], queryFn: () => api<HomeData>('/home?view=widgets') });
-  const boards = useQuery({ queryKey: ['forum-boards'], queryFn: () => api<Board[]>('/boards') });
+  const boards = useQuery({ queryKey: ['forum-boards', user?.id], queryFn: () => api<Board[]>('/boards') });
   const boardList = boards.data || [];
   const strip = React.useRef<HTMLDivElement>(null);
   const activeBoard = boardList.find((b) => b.slug === boardSlug) || null;
@@ -92,14 +94,12 @@ function HomeFeedInner() {
   const toggleSubscribe = async () => {
     if (!activeBoard) return;
     if (!user) { openLogin('/'); return; }
-    if (subBusy) return;
-    setSubBusy(true);
-    try {
-      const r = await post<{ followed: boolean }>('/interactions', { action: 'follow', targetType: 'board', targetId: activeBoard.id });
-      toast.success(r.followed ? `已订阅「${activeBoard.name}」` : `已退订「${activeBoard.name}」`);
-      boards.refetch();
-    } catch (e) { toast.error((e as Error).message); }
-    finally { setSubBusy(false); }
+    await toggleFollow('board', activeBoard.id, !activeBoard.subscribed, (subscribed, count) => {
+      cache.setQueryData<Board[]>(['forum-boards', user.id], current => current?.map(board =>
+        board.id === activeBoard.id ? { ...board, subscribed, sub_count: count ?? Math.max(0,
+          activeBoard.sub_count + Number(subscribed) - Number(activeBoard.subscribed)) } : board));
+      if (count !== undefined) void cache.invalidateQueries({ queryKey: ['home-feed', 'subscribed'] });
+    });
   };
 
   const feed = useInfiniteQuery({
@@ -245,7 +245,7 @@ function HomeFeedInner() {
               </div>
               {activeBoard.description ? <p className="board-about text-[13px] text-secondary-foreground">{activeBoard.description}</p> : null}
               <span className="board-count stat-num text-xs text-muted-foreground">{formatCount(activeBoard.post_count)} 篇帖子 · {formatCount(activeBoard.sub_count)} 人订阅</span>
-              <button className="board-subscribe grid min-h-11 place-items-center px-1 disabled:opacity-60" aria-pressed={activeBoard.subscribed} onClick={toggleSubscribe} disabled={subBusy}>
+              <button className="board-subscribe grid min-h-11 place-items-center px-1 disabled:opacity-60" aria-pressed={activeBoard.subscribed} onClick={toggleSubscribe}>
                 <span className={cn('inline-flex h-8 items-center gap-1 rounded-xl px-3 text-[13px] font-medium', activeBoard.subscribed ? 'bg-muted text-secondary-foreground' : 'bg-accent text-primary-ink')}>
                   {activeBoard.subscribed ? <><Check className="size-3.5" />已订阅</> : <><Plus className="size-3.5" />订阅</>}
                 </span>
