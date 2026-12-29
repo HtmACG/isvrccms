@@ -430,6 +430,12 @@ main { animation: fade-in .2s ease-out backwards; }
    移动端（≤768px）统一变成贴底抽屉，自底向上滑入 / 下滑退出，同时保持不透明。
    面板不再自己 position:fixed + translate(-50%,-50%)，居中由父级 flex 完成——
    这样动画里的 translate 不会再覆盖居中位移（此前移动端弹窗打开时会先偏到右下角再瞬移回中间）。 */
+.keyboard-open .auth-heading > img,
+.keyboard-open .auth-heading > p { display: none; }
+.modal-layer.keyboard-open .dialog-anim {
+  max-height: calc(var(--dialog-height) - env(safe-area-inset-top) - 10px);
+  overscroll-behavior: contain;
+}
 .modal-layer { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
 .dialog-anim[data-state='open'] { animation: none; }
 .dialog-anim[data-state='closed'] { animation: none; }

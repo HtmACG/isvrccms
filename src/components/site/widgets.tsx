@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Activity, ChartNoAxesColumn, Compass, Flame, MessageCircle, RefreshCw, Search } from 'lucide-react';
+import type { useListSearch } from '@/components/use-list-navigation';
 import { useSite } from '@/components/site-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ export interface WidgetCtx {
   toc?: TocItem[];
   authorProfile?: { user?: User; articles?: Content[]; contents?: Content[] } | null;
   onReport?: () => void;
-  onSearch?: (q: string) => void;
+  search?: ReturnType<typeof useListSearch>;
   tag?: string;
   onTag?: (slug: string) => void;
   home?: { hot: Content[]; works: Content[] } | null;
@@ -129,7 +130,7 @@ function SearchWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
   const router = useRouter();
   const site = useSite();
   const [q, setQ] = React.useState('');
-  const placeholder = blockOption(block, 'placeholder', '') || (ctx?.onSearch ? '搜索本页内容' : '搜索文章 / 内容');
+  const placeholder = blockOption(block, 'placeholder', '') || (ctx?.search ? '搜索本页内容' : '搜索文章 / 内容');
   const showButton = blockOption(block, 'showButton', true);
   /* 站点配置未就绪时先占位，避免刷新骨架期混入真实输入框 / 按钮 */
   if (!site) {
@@ -146,17 +147,16 @@ function SearchWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
     <Shell className="p-3.5">
       <form
         onSubmit={(e) => {
+          if (ctx?.search) return ctx.search.submit(e);
           e.preventDefault();
           const keyword = q.trim();
-          if (!keyword) return;
-          if (ctx?.onSearch) ctx.onSearch(keyword);
-          else router.push(`/search?q=${encodeURIComponent(keyword)}`);
+          if (keyword) router.push(`/search?q=${encodeURIComponent(keyword)}`);
         }}
         className="flex gap-2"
       >
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="h-9 w-full rounded-md border border-border bg-muted/50 pl-8 pr-3 text-xs outline-none focus:border-primary/40 focus:bg-card" />
+          <input {...(ctx?.search?.input ?? { value: q, onChange: e => setQ(e.target.value) })} placeholder={placeholder} className="h-9 w-full rounded-md border border-border bg-muted/50 pl-8 pr-3 text-xs outline-none focus:border-primary/40 focus:bg-card" />
         </div>
         {showButton ? <Button type="submit" size="sm" className="h-9 shrink-0 px-3">搜索</Button> : null}
       </form>

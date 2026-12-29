@@ -1,4 +1,5 @@
 'use client';
+import { replaceFilters, useListScroll, useListNavigation, useListSearch } from '@/components/use-list-navigation';
 import * as React from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -55,37 +56,40 @@ export function ContentListPage({
       setFollowed(data.followed);
     } catch (e) { toast.error((e as Error).message); }
   };
-  const [sort, setSort] = React.useState('latest');
-  const [category, setCategory] = React.useState(fixedCategory || '');
-  const [page, setPage] = React.useState(1);
+  const { params, page } = useListNavigation();
   const listRef = React.useRef<HTMLDivElement>(null);
   const changePage = (next: number) => {
-    setPage(next);
+    replaceFilters({ page: next });
     listRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
-  const [q, setQ] = React.useState('');
+  const order = params.get('sort');
+  const sort = order === 'hot' || order === 'liked' ? order : 'latest';
+  const category = fixedCategory || params.get('category') || '';
+  const q = (params.get('q') || '').trim();
+  const search = useListSearch(q);
   const categories = (site?.categories || []).filter((c) => c.kind === (type === 'article' ? 'article' : type === 'work' ? 'work' : 'post'));
   const query = useQuery({
     queryKey: ['contents', type, sort, category, fixedTag, page, q],
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       const params = new URLSearchParams({ type, page: String(page), limit: mode === 'list' ? '10' : '12', sort });
       if (category) params.set('category', category);
       if (fixedTag) params.set('tag', fixedTag);
       if (q.trim()) params.set('q', q.trim());
-      return api<{ items: Content[]; pagination: { total: number; page: number; totalPages: number; hasMore: boolean } }>(`/contents?${params.toString()}`);
+      return api<{ items: Content[]; pagination: { total: number; page: number; totalPages: number; hasMore: boolean } }>(`/contents?${params.toString()}`, { signal });
     },
   });
+  useListScroll(!!query.data);
   const items = query.data?.items || [];
   const pagination = query.data?.pagination;
   const sideBlocks = useSideBlocks(blockPage);
   /* 首屏纯骨架：标题 / 搜索 / 页签全部占位，刷新不混排真实文字 */
   const booted = React.useRef(false);
   if (query.data) booted.current = true;
-  const widgetCtx = { onSearch: (keyword: string) => { setQ(keyword); setPage(1); } };
+  const widgetCtx = { search };
   const searchBox = (
-    <form onSubmit={(e) => { e.preventDefault(); setPage(1); query.refetch(); }} className="relative">
+    <form onSubmit={search.submit} className="relative">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-      <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="搜索内容" className="h-9 w-full rounded-md border border-transparent bg-muted pl-8 pr-3 text-sm max-md:text-base outline-none focus:border-primary/40 focus:bg-card" />
+      <input {...search.input} placeholder="搜索内容" className="h-9 w-full rounded-md border border-transparent bg-muted pl-8 pr-3 text-sm max-md:text-base outline-none focus:border-primary/40 focus:bg-card" />
     </form>
   );
   if (query.isLoading && !booted.current) {
@@ -131,13 +135,13 @@ export function ContentListPage({
         <div className="min-w-0">
           <div className="card-surface mb-4 flex items-center px-3">
             <div className="tab-row flex-1 border-b-0">
-              <button onClick={() => { setCategory(''); setPage(1); }} className={cn('tab-item text-sm', !category && 'tab-item-active')}>全部</button>
-              {showTabs && categories.map((cat) => <button key={cat.id} onClick={() => { setCategory(cat.slug); setPage(1); }} className={cn('tab-item text-sm', category === cat.slug && 'tab-item-active')}>{cat.name}</button>)}
+              <button onClick={() => { replaceFilters({ category: '', page: null }); }} className={cn('tab-item text-sm', !category && 'tab-item-active')}>全部</button>
+              {showTabs && categories.map((cat) => <button key={cat.id} onClick={() => { replaceFilters({ category: cat.slug, page: null }); }} className={cn('tab-item text-sm', category === cat.slug && 'tab-item-active')}>{cat.name}</button>)}
             </div>
             <div className="ml-2 flex shrink-0 items-center gap-1 pl-2 text-xs text-muted-foreground">
-              <button onClick={() => { setSort('latest'); setPage(1); }} className={cn('min-h-11 rounded-sm px-2 py-1', sort === 'latest' && 'font-medium text-primary')}>最新</button>
-              <button onClick={() => { setSort('hot'); setPage(1); }} className={cn('min-h-11 rounded-sm px-2 py-1', sort === 'hot' && 'font-medium text-primary')}>最热</button>
-              <button onClick={() => { setSort('liked'); setPage(1); }} className={cn('hidden min-h-11 rounded-sm px-2 py-1 sm:block', sort === 'liked' && 'font-medium text-primary')}>最多喜欢</button>
+              <button onClick={() => { replaceFilters({ sort: null, page: null }); }} className={cn('min-h-11 rounded-sm px-2 py-1', sort === 'latest' && 'font-medium text-primary')}>最新</button>
+              <button onClick={() => { replaceFilters({ sort: 'hot', page: null }); }} className={cn('min-h-11 rounded-sm px-2 py-1', sort === 'hot' && 'font-medium text-primary')}>最热</button>
+              <button onClick={() => { replaceFilters({ sort: 'liked', page: null }); }} className={cn('hidden min-h-11 rounded-sm px-2 py-1 sm:block', sort === 'liked' && 'font-medium text-primary')}>最多喜欢</button>
             </div>
           </div>
           <MainBlocks page={blockPage} ctx={widgetCtx} className="mb-4" />

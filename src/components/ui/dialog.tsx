@@ -12,8 +12,38 @@ export const DialogClose = DialogPrimitive.Close;
    调用方无需再传；保留空导出避免旧引用报错。 */
 export const SHEET_CLASS = '';
 
+// 部分移动浏览器在键盘弹出时只缩小可视视口，固定定位的抽屉仍贴着布局视口底部。
+function ModalLayer({ children }: React.PropsWithChildren) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const layer = ref.current;
+    if (!viewport || !layer) return;
+    const sync = () => {
+      const inset = viewport.scale === 1 && innerHeight - viewport.height > 80;
+      layer.classList.toggle('keyboard-open', inset);
+      layer.style.top = inset ? viewport.offsetTop + 'px' : '';
+      layer.style.bottom = inset ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + 'px' : '';
+      if (inset) layer.style.setProperty('--dialog-height', viewport.height + 'px');
+      else layer.style.removeProperty('--dialog-height');
+      const focused = document.activeElement;
+      if (inset && focused && layer.contains(focused) && focused.matches('input,textarea,[contenteditable]')) {
+        focused.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      }
+    };
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+    };
+  }, []);
+  return <div ref={ref} className="modal-layer">{children}</div>;
+}
+
 /* 所有模态弹窗统一走 `.modal-layer`（fixed inset-0, z-index 200, pointer-events:none）：
-   1. 遮罩 absolute inset-0 与面板 z-10 同处一层，面板永远盖在遮罩之上（不再同 z-index 比 DOM 顺序）；
+   1. 遮罩 fixed inset-0 与面板 z-10 同处一层，面板永远盖在遮罩之上（不再同 z-index 比 DOM 顺序）；
    2. 后打开的弹窗整层 DOM 在后，嵌套弹窗（如设置弹窗 → 头像选择）的新遮罩能正确压暗前一层弹窗；
    3. 面板自身不再 position:fixed + translate(-50%,-50%) 居中，而是由父级 flex 居中——
       动画里的 translate（移动端上滑）不会覆盖居中位移，杜绝“先偏到右下角再瞬移回中间”的错位；
@@ -24,8 +54,8 @@ export const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <div className="modal-layer">
-      <DialogPrimitive.Overlay className="overlay-anim pointer-events-auto absolute inset-0 bg-black/40" />
+    <ModalLayer>
+      <DialogPrimitive.Overlay className="overlay-anim pointer-events-auto fixed inset-0 bg-black/40" />
       <div className="absolute inset-0 flex items-center justify-center p-4 max-md:items-end max-md:p-0">
         <DialogPrimitive.Content
           ref={ref}
@@ -43,7 +73,7 @@ export const DialogContent = React.forwardRef<
           </DialogPrimitive.Close>
         </DialogPrimitive.Content>
       </div>
-    </div>
+    </ModalLayer>
   </DialogPrimitive.Portal>
 ));
 DialogContent.displayName = 'DialogContent';

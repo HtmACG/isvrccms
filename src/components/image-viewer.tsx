@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Maximize, X, ZoomIn, ZoomOut } from 'lucide-
 import { cn } from '@/lib/utils';
 import { MediaImage } from '@/components/media-image';
 
-/** 是否为桌面视口（手机模式下不启用图片弹窗） */
+/** 是否为桌面视口 */
 export function useDesktopViewport(query = '(min-width: 769px)') {
   const [match, setMatch] = React.useState(false);
   React.useEffect(() => {
@@ -21,7 +21,7 @@ export function useDesktopViewport(query = '(min-width: 769px)') {
 /**
  * 图片灯箱：桌面端点击图片后以弹窗形式查看（与旧版一致）。
  * 支持左右切换、键盘 ← → / Esc、点击遮罩关闭；
- * 缩放：滚轮 / +- 按钮 / 双击切换，放大后拖拽平移，0 键或「适应屏幕」复位。
+ * 缩放：双指捏合 / 滚轮 / +- 按钮 / 双击切换，放大后拖拽平移，0 键或「适应屏幕」复位。
  */
 export function ImageViewer({
   images,
@@ -56,27 +56,50 @@ export function ImageViewer({
   const offsetRef = React.useRef(offset); offsetRef.current = offset;
   const dragRef = React.useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const stageRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { setScale(1); setOffset({ x: 0, y: 0 }); }, [safeIndex]);
-  const zoomTo = React.useCallback((s: number) => {
-    const c = Math.max(0.5, Math.min(8, s));
-    setScale(c);
-    if (c === 1) setOffset({ x: 0, y: 0 });
+  const pinch = React.useRef<{ distance: number; scale: number; x: number; y: number } | null>(null);
+  const touchEnd = React.useRef(0);
+  const lastTap = React.useRef<{ time: number; x: number; y: number } | null>(null);
+  const moveTo = React.useCallback((x: number, y: number, zoom: number) => {
+    const stage = stageRef.current;
+    const image = stage?.querySelector('img');
+    if (!stage || !image) return;
+    const dx = Math.max(0, (image.clientWidth * zoom - stage.clientWidth) / 2);
+    const dy = Math.max(0, (image.clientHeight * zoom - stage.clientHeight) / 2);
+    setOffset({ x: Math.max(-dx, Math.min(dx, x)), y: Math.max(-dy, Math.min(dy, y)) });
   }, []);
-  // wheel / touchmove 需要非 passive 才能 preventDefault，React 合成事件做不到
+  const zoomTo = React.useCallback((s: number) => {
+    const zoom = Math.max(0.5, Math.min(8, s));
+    setScale(zoom);
+    moveTo(offsetRef.current.x, offsetRef.current.y, zoom);
+  }, [moveTo]);
+  React.useEffect(() => {
+    lastTap.current = null;
+    setScale(1);
+    setOffset({ x: 0, y: 0 });
+  }, [safeIndex]);
   React.useEffect(() => {
     const el = stageRef.current; if (!el) return;
     const onWheel = (e: WheelEvent) => { e.preventDefault(); zoomTo(scaleRef.current * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); };
     const onTouchMove = (e: TouchEvent) => {
+      const a = e.touches[0], b = e.touches[1];
+      const start = pinch.current;
+      if (start && b) {
+        const ratio = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / start.distance;
+        const zoom = Math.max(1, Math.min(8, start.scale * ratio));
+        const rect = el.getBoundingClientRect();
+        // 将双指中点对应的画面位置保持在指下。
+        setScale(zoom);
+        moveTo((a.clientX + b.clientX - rect.width) / 2 - rect.left - start.x * zoom,
+          (a.clientY + b.clientY - rect.height) / 2 - rect.top - start.y * zoom, zoom);
+        return;
+      }
       const d = dragRef.current;
-      if (scaleRef.current <= 1 || e.touches.length !== 1 || !d) return;
-      e.preventDefault();
-      const t = e.touches[0];
-      setOffset({ x: d.ox + t.clientX - d.x, y: d.oy + t.clientY - d.y });
+      if (!b && d) moveTo(d.ox + a.clientX - d.x, d.oy + a.clientY - d.y, scaleRef.current);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => { el.removeEventListener('wheel', onWheel); el.removeEventListener('touchmove', onTouchMove); };
-  }, [zoomTo, mounted]);
+  }, [zoomTo, mounted, moveTo]);
   const startPan = (x: number, y: number) => {
     if (scaleRef.current <= 1) return;
     dragRef.current = { x, y, ox: offsetRef.current.x, oy: offsetRef.current.y };
@@ -84,11 +107,11 @@ export function ImageViewer({
   };
   React.useEffect(() => {
     if (!dragging) return;
-    const move = (e: MouseEvent) => { const d = dragRef.current; if (!d) return; setOffset({ x: d.ox + e.clientX - d.x, y: d.oy + e.clientY - d.y }); };
+    const move = (e: MouseEvent) => { const d = dragRef.current; if (!d) return; moveTo(d.ox + e.clientX - d.x, d.oy + e.clientY - d.y, scaleRef.current); };
     const up = () => { dragRef.current = null; setDragging(false); };
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
     return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
-  }, [dragging]);
+  }, [dragging, moveTo]);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -132,26 +155,47 @@ export function ImageViewer({
       <div
         ref={stageRef}
         className={cn('relative min-h-0 flex-1 overflow-hidden', scale > 1 && (dragging ? 'cursor-grabbing' : 'cursor-grab'))}
-        style={{ touchAction: scale > 1 ? 'none' : 'pan-y pinch-zoom' }}
+        style={{ touchAction: 'none' }}
         onMouseDown={(e) => { if (scale > 1) { e.preventDefault(); startPan(e.clientX, e.clientY); } }}
         onTouchStart={(e) => {
-          const { clientX: x, clientY: y } = e.touches[0];
-          swipe.current = e.touches.length === 1 && scale <= 1 && x > 20 && x < innerWidth - 20 ? { x, y } : null;
-          if (scale > 1 && e.touches.length === 1) startPan(x, y);
+          const a = e.touches[0], b = e.touches[1];
+          const { clientX: x, clientY: y } = a;
+          if (b) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            pinch.current = {
+              distance: Math.max(1, Math.hypot(x - b.clientX, y - b.clientY)), scale,
+              x: ((x + b.clientX - rect.width) / 2 - rect.left - offset.x) / scale,
+              y: ((y + b.clientY - rect.height) / 2 - rect.top - offset.y) / scale,
+            };
+            lastTap.current = swipe.current = dragRef.current = null;
+            setDragging(true);
+            return;
+          }
+          swipe.current = { x, y };
+          if (scale > 1) startPan(x, y);
         }}
-        onTouchCancel={() => { swipe.current = null; dragRef.current = null; setDragging(false); }}
+        onTouchCancel={() => { lastTap.current = pinch.current = swipe.current = dragRef.current = null; setDragging(false); }}
         onTouchEnd={(e) => {
+          touchEnd.current = Date.now();
           const origin = swipe.current;
-          swipe.current = null;
-          if (scale > 1) { dragRef.current = null; setDragging(false); return; }
-          if (!origin || images.length < 2) return;
+          pinch.current = swipe.current = dragRef.current = null;
+          setDragging(false);
+          if (!origin) return;
           const dx = e.changedTouches[0].clientX - origin.x;
           const dy = e.changedTouches[0].clientY - origin.y;
+          const tap = lastTap.current;
+          lastTap.current = null;
+          if (Math.hypot(dx, dy) < 10 && e.target instanceof HTMLImageElement) {
+            if (tap && Date.now() - tap.time < 300 && Math.hypot(tap.x - origin.x, tap.y - origin.y) < 24) {
+              zoomTo(scale > 1 ? 1 : 2.5);
+            } else lastTap.current = { ...origin, time: Date.now() };
+          }
+          if (scale > 1 || images.length < 2 || origin.x < 20 || origin.x > innerWidth - 20) return;
           if (Math.abs(dx) > Math.max(40, Math.abs(dy) * 1.5)) (dx < 0 ? next : prev)();
         }}
       >
         <div
-          className="absolute inset-0 flex items-center justify-center p-4 pb-2"
+          className="absolute inset-0 flex items-center justify-center p-4"
           style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`, transition: dragging ? 'none' : 'transform 0.15s ease-out' }}
         >
           <MediaImage
@@ -160,7 +204,7 @@ export function ImageViewer({
             dark
             noThumb
             onClick={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => { e.stopPropagation(); zoomTo(scaleRef.current > 1 ? 1 : 2.5); }}
+            onDoubleClick={(e) => { e.stopPropagation(); if (Date.now() - touchEnd.current > 500) zoomTo(scaleRef.current > 1 ? 1 : 2.5); }}
             className={cn('max-h-full max-w-full select-none rounded-md object-contain shadow-2xl', scale === 1 && 'cursor-zoom-in')}
             draggable={false}
           />
