@@ -241,7 +241,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === 'announcements') return ok(await query('SELECT * FROM announcements ORDER BY id DESC'));
     if (resource === 'profile') {
       const profile = publicUser(await one('SELECT * FROM users WHERE id=?', [admin.id]), true);
-      return ok({ ...profile, permissions: await menuPermissions(admin, [...Object.values(PERM), 'cache']), twoFactor: await admin2FAProfileState(request, admin) });
+      return ok({ ...profile, ...await menuPermissions(admin, [...Object.values(PERM), 'cache']), twoFactor: await admin2FAProfileState(request, admin) });
     }
     throw new ApiError(404, '接口不存在', 'not_found');
   } catch (error) { return fail(error); }

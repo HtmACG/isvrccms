@@ -104,7 +104,7 @@ export default function CreatorPage() {
   const detailHref = (item: Content) => item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? `/video/${item.id}` : `/detail/${item.id}`;
   const commentHref = (c: any) => c.c_type === 'article' ? `/article/${c.c_slug}` : c.c_type === 'work' ? `/work/${c.content_id}` : c.c_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
   const tabs: [string, string, number | undefined][] = [
-    ['all', '全部稿件', stats.total], ['published', '已通过', stats.published], ['pending', '审核中', stats.pending], ['rejected', '未通过', stats.rejected], ['draft', '草稿箱', stats.draft], ['scheduled','定时',stats.scheduled], ['offline','下架',stats.offline],
+    ['all', '全部稿件', stats.total], ['published', '已发布', stats.published], ['pending', '审核中', stats.pending], ['rejected', '未通过', stats.rejected], ['draft', '草稿箱', stats.draft], ['scheduled','已定时',stats.scheduled], ['offline','下架',stats.offline],
   ];
   const publishEntries: [string, string, typeof FileText][] = [
     ['发帖子', '/publish/post', FileText],
@@ -186,7 +186,8 @@ export default function CreatorPage() {
                   const st = statusMeta[item.status] || { label: item.status, chip: 'text-muted-foreground' };
                   const { label, Icon } = manuscriptTypes[item.type] ?? manuscriptTypes.post;
                   const draft = item.status === 'draft';
-                  const href = draft ? editHref(item) : detailHref(item);
+                  const rejected = item.status === 'rejected';
+                  const href = draft || rejected ? editHref(item) : detailHref(item);
                   const metrics = item.status === 'published' || (!draft && Boolean(item.view_count || item.like_count || item.comment_count));
                   return (
                     <div key={item.id} className="creator-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-4 md:py-3">
@@ -194,12 +195,12 @@ export default function CreatorPage() {
                         <ManuscriptCover item={item} />
                         <div className="min-w-0 flex-1">
                           <div className="line-clamp-2 wrap-anywhere text-sm font-medium leading-5 group-hover:text-primary-ink">{item.title?.trim() || (draft ? '未命名草稿' : '未命名')}</div>
-                          {item.review_reason && <p className="mt-1 wrap-anywhere text-xs leading-5 text-secondary-foreground">{item.review_reason}</p>}
+                          {rejected && item.review_reason && <p className="mt-1 wrap-anywhere text-xs leading-5 text-secondary-foreground">{item.review_reason}</p>}
                           <div className={cn('mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground',
-                            !metrics && 'max-md:mt-0 max-md:min-h-11 max-md:content-center', !metrics && (item.status === 'offline' ? 'max-md:pr-12' : 'max-md:pr-[92px]'))}>
+                            !metrics && !rejected && 'max-md:mt-0 max-md:min-h-11 max-md:content-center', !metrics && !rejected && (item.status === 'offline' ? 'max-md:pr-12' : 'max-md:pr-[92px]'))}>
                             <span className="inline-flex items-center gap-1"><Icon className="size-3.5" />{label}</span>
                             <span className={st.chip}>{st.label}</span>
-                            <span className="stat-num">{item.scheduled_at ? formatDateTime(item.scheduled_at) : timeAgo(draft ? item.updated_at : item.created_at)}</span>
+                            <span className="stat-num">{item.scheduled_at ? (item.status === 'pending' ? '计划 ' : '') + formatDateTime(item.scheduled_at) : timeAgo(item.status === 'published' ? item.published_at || item.created_at : item.updated_at)}</span>
                           </div>
                         </div>
                       </Link>
@@ -210,10 +211,10 @@ export default function CreatorPage() {
                           <span className="inline-flex items-center gap-1 md:w-14"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>
                         </div>
                       )}
-                      <div className={cn('relative col-start-2 flex items-center justify-end md:col-start-3', !metrics && 'max-md:row-start-1 max-md:self-end')}>
+                      <div className={cn('relative col-start-2 flex items-center justify-end md:col-start-3', !metrics && !rejected && 'max-md:row-start-1 max-md:self-end')}>
                         {item.status !== 'offline' && (
                           <Button asChild variant="ghost" size="sm" className="min-w-11 px-2 text-primary-ink max-lg:h-11">
-                            <Link href={editHref(item)} aria-label="编辑"><PenLine className="md:hidden" /><span className="max-md:hidden">编辑</span></Link>
+                            <Link href={editHref(item)} aria-label={rejected ? '修改重提' : '编辑'}>{rejected ? '修改重提' : <><PenLine className="md:hidden" /><span className="max-md:hidden">编辑</span></>}</Link>
                           </Button>
                         )}
                         <Button variant="ghost" size="sm" className="w-11 px-0 text-muted-foreground hover:text-rose-600 max-lg:h-11"

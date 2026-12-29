@@ -198,18 +198,20 @@ export async function manageContent(actor: number, id: number, body: any) {
   else status = reviewStatus(row.status,body.status,!!row.future);
   if (!status) throw conflict();
   if (['published','scheduled'].includes(status) && !flags && !await eligible(row)) throw new ApiError(409,'发布资格已变化');
-  const reason = status === 'rejected' ? plain(body.reason || '').slice(0,200) : null;
+  const reason = status === 'rejected' ? plain(body.reason || '').trim() : null;
+  if (reason && reason.length > 200) throw new ApiError(400, '驳回原因不能超过 200 字');
   await withTransaction(async conn => {
     const [r] = await conn.execute<ResultSetHeader>(
       "UPDATE contents SET status=?,revision=revision+1,review_reason=?,review_required=?,is_pinned=?,is_featured=?,scheduled_at=IF(?='scheduled',scheduled_at,NULL),published_at=IF(?='published',COALESCE(published_at,NOW()),published_at) WHERE id=? AND revision=? AND status=? AND deleted_at IS NULL",
       [status,reason,Number(['offline','rejected'].includes(status)),flags ? body.is_pinned ?? row.is_pinned : 0,flags ? body.is_featured ?? row.is_featured : 0,status,status,id,row.revision,row.status]);
     if (!r.affectedRows) throw conflict();
     await logChange(conn,actor, flags ? 'content.flags' : 'content.' + status,id);
+    if (row.status === 'pending') {
+      const title = status === 'rejected' ? '内容未通过审核' : status === 'scheduled' ? '审核通过，已定时' : '审核通过，已发布';
+      await notify({ userId: row.user_id, category: 'system', title,
+        content: '《' + row.title + '》' + (reason ? ' · ' + reason : ''), targetType: 'content', targetId: id, link: '/content' }, conn);
+    }
   });
-  if (row.status === 'pending') {
-    await notify({userId: row.user_id, category:'system', title: status === 'rejected' ? '内容未通过审核' : '内容已通过审核',
-      content:'《' + row.title + '》' + (reason || ''), targetType:'content', targetId:id, link:'/content'}).catch(()=>{});
-  }
   return saved(id);
 }
 

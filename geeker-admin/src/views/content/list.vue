@@ -22,14 +22,14 @@
       </template>
       <!-- 操作 -->
       <template #operation="scope">
-        <el-button v-if="scope.row.status === 'pending'" type="primary" link @click="$router.push('/audit/content')">去审核</el-button>
-        <el-button v-if="scope.row.status === 'published'" type="info" link @click="review(scope.row, 'offline')">下架</el-button>
-        <el-button v-if="scope.row.status === 'offline'" type="success" link @click="review(scope.row, 'relist')">
+        <el-button v-if="canManage('review') && scope.row.status === 'pending'" type="primary" link @click="$router.push('/audit/content')">去审核</el-button>
+        <el-button v-if="canManage('edit') && scope.row.status === 'published'" type="info" link @click="review(scope.row, 'offline')">下架</el-button>
+        <el-button v-if="canManage('edit') && scope.row.status === 'offline'" type="success" link @click="review(scope.row, 'relist')">
           上架
         </el-button>
-        <el-button v-if="scope.row.status === 'published' && scope.row.visibility === 'public'" type="primary" link @click="togglePin(scope.row)">{{ scope.row.is_pinned ? "取消置顶" : "置顶" }}</el-button>
-        <el-button v-if="scope.row.status === 'published' && scope.row.visibility === 'public'" type="primary" link @click="toggleFeatured(scope.row)">{{ scope.row.is_featured ? "取消精选" : "精选" }}</el-button>
-        <el-button type="danger" link :icon="Delete" @click="remove(scope.row)">删除</el-button>
+        <el-button v-if="canManage('edit') && scope.row.status === 'published' && scope.row.visibility === 'public'" type="primary" link @click="togglePin(scope.row)">{{ scope.row.is_pinned ? "取消置顶" : "置顶" }}</el-button>
+        <el-button v-if="canManage('edit') && scope.row.status === 'published' && scope.row.visibility === 'public'" type="primary" link @click="toggleFeatured(scope.row)">{{ scope.row.is_featured ? "取消精选" : "精选" }}</el-button>
+        <el-button v-if="canManage('delete')" type="danger" link :icon="Delete" @click="remove(scope.row)">删除</el-button>
       </template>
     </ProTable>
   </div>
@@ -45,6 +45,7 @@ import { cmsDelete, cmsPage, cmsUpdate } from "@/api/modules/cms";
 import ProTable from "@/components/ProTable/index.vue";
 import { ColumnProps, ProTableInstance } from "@/components/ProTable/interface";
 import { useHandleData } from "@/hooks/useHandleData";
+import { canManage, contentUrl, statusEnum } from "@/utils/manuscript";
 import { exportContentsMd } from "@/utils/exportMd";
 
 const props = defineProps<{ fixedType?: string }>();
@@ -54,9 +55,6 @@ const proTable = ref<ProTableInstance>();
 const initParam = reactive<Record<string, any>>(props.fixedType ? { type: props.fixedType } : {});
 
 const getTableList = (params: any) => cmsPage("contents", params);
-
-const contentUrl = (row: any) =>
-  (row.type === "article" ? `/article/${row.slug}` : row.type === "work" ? `/work/${row.id}` : `/detail/${row.id}`) + "?preview=1";
 
 /** 字数：正文 HTML 去标签后的字符数 */
 const wordCount = (html?: string) => {
@@ -86,15 +84,6 @@ const typeEnum = [
   { label: "文章", value: "article" },
   { label: "视频", value: "video" }
 ];
-const statusEnum = [
-  { label: "已定时", value: "scheduled" },
-  { label: "待审核", value: "pending", tagType: "warning" },
-  { label: "已发布", value: "published", tagType: "success" },
-  { label: "未通过", value: "rejected", tagType: "danger" },
-  { label: "草稿", value: "draft", tagType: "info" },
-  { label: "已下架", value: "offline", tagType: "info" }
-];
-
 const columns = reactive<ColumnProps[]>([
   { type: "selection", width: 45 },
   { type: "index", label: "#", width: 60 },
@@ -148,7 +137,7 @@ const columns = reactive<ColumnProps[]>([
   { prop: "status", label: "状态", width: 100, enum: statusEnum, search: { el: "select", props: { placeholder: "全部状态" } } },
   { prop: "is_pinned", label: "置顶", width: 70, render: scope => (scope.row.is_pinned ? <el-tag size="small" type="danger">顶</el-tag> : <span>-</span>) },
   { prop: "is_featured", label: "精选", width: 70, render: scope => (scope.row.is_featured ? <el-tag size="small" type="warning">精</el-tag> : <span>-</span>) },
-  { prop: "created_at", label: "发布时间", width: 160, render: scope => <span>{scope.row.created_at ? dayjs(scope.row.created_at).format("YYYY-MM-DD HH:mm") : "-"}</span> },
+  { prop: "created_at", label: "创建时间", width: 160, render: scope => <span>{scope.row.created_at ? dayjs(scope.row.created_at).format("YYYY-MM-DD HH:mm") : "-"}</span> },
   { prop: "operation", label: "操作", fixed: "right", width: 300 }
 ]);
 

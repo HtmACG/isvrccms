@@ -2,8 +2,8 @@
   <div class="table-box">
     <ProTable ref="proTable" title="回收站" :columns="columns" :request-api="getTableList">
       <template #operation="scope">
-        <el-button type="success" link :icon="RefreshLeft" @click="restore(scope.row)">恢复</el-button>
-        <el-button type="danger" link :icon="Delete" @click="destroy(scope.row)">彻底删除</el-button>
+        <el-button v-if="canManage('edit')" type="primary" link :icon="RefreshLeft" @click="restore(scope.row)">恢复</el-button>
+        <el-button v-if="canManage('delete')" type="danger" link :icon="Delete" @click="destroy(scope.row)">彻底删除</el-button>
       </template>
     </ProTable>
   </div>
@@ -17,6 +17,7 @@ import { reactive, ref } from "vue";
 import { cmsCreate, cmsDelete, cmsPage } from "@/api/modules/cms";
 import ProTable from "@/components/ProTable/index.vue";
 import { ColumnProps, ProTableInstance } from "@/components/ProTable/interface";
+import { canManage } from "@/utils/manuscript";
 import { useHandleData } from "@/hooks/useHandleData";
 
 const proTable = ref<ProTableInstance>();
