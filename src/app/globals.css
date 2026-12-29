@@ -146,6 +146,16 @@ html body[data-scroll-locked] {
     @apply rounded-xl bg-card;
     /* 主板块卡片不做入场动画：容器半透明/位移会让表单与内容看起来溢出、错位，保持静态最稳 */
   }
+  .sidebar-story {
+    @apply -mx-2 flex min-h-11 gap-2 rounded-lg px-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary;
+  }
+  .sidebar-title {
+    @apply line-clamp-2 text-sm font-medium leading-5 text-foreground;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .sidebar-story:is(:hover, :focus-visible) .sidebar-title { color: var(--primary-ink); }
+
   .page-wrap {
     @apply mx-auto w-full max-w-[1200px] px-3 sm:px-5;
   }
@@ -895,6 +905,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
   .dialog-anim { border-radius: 16px; }
 }
 @media (min-width: 1024px) {
+  /* 页面居中后，已有的右侧留白可抵扣浮动工具栏占用的宽度。 */
+  .community.page-wrap { padding-right: clamp(1.25rem, 600px + 3.5rem - 50%, 3.5rem); }
   .banner-grid { grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 12px; }
   .banner-grid > :first-child { height: clamp(264px,22vw,316px); }
   .banner-grid > :nth-child(2) { gap: 12px; }

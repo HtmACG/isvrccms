@@ -60,7 +60,6 @@ function HomeFeedInner() {
   const sort = (params.get('sort') as SortMode) || 'latest';
   const featuredOnly = params.get('featured') === '1';
 
-  const [shift, setShift] = React.useState(0);
   const [quick, setQuick] = React.useState('');
   const [posting, setPosting] = React.useState(false);
   const toggleFollow = useFollow();
@@ -121,7 +120,7 @@ function HomeFeedInner() {
 
   const creatorsView = useNearView<HTMLDivElement>();
   const creators = useQuery({ queryKey: ['forum-active-creators'], queryFn: () => api<{ window: string; items: { id: number; fur_id: string; nickname: string; avatar: string | null; role: string; post_count: number }[] }>('/creators/active'), enabled: creatorsView.near });
-  const sideBlocksCtx = { home: home.data, shuffle: shift, onShuffle: () => setShift((s) => s + 1) };
+  const sideBlocksCtx = { home: home.data };
   const homeSideBlocks = useSideBlocks('home');
   const homeMainBlocks = useMainBlocks('home');
   /* 首屏（首页聚合 + 板块 + 首屏 feed）全部落地前整页纯骨架，刷新不混排真实 chips / 页签 / 发布框 */

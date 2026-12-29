@@ -2,8 +2,8 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
-import { Activity, ChartNoAxesColumn, Flame, MessageCircle, RefreshCw, Search } from 'lucide-react';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { Activity, ChartNoAxesColumn, Compass, Flame, MessageCircle, RefreshCw, Search } from 'lucide-react';
 import { useSite } from '@/components/site-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
@@ -27,9 +27,7 @@ export interface WidgetCtx {
   onSearch?: (q: string) => void;
   tag?: string;
   onTag?: (slug: string) => void;
-  home?: { hot?: Content[]; announcement?: string } | null;
-  onShuffle?: () => void;
-  shuffle?: number;
+  home?: { hot: Content[]; works: Content[] } | null;
 }
 
 /** 读取某页面的积木布局；未配置时回落到默认布局 */
@@ -53,7 +51,7 @@ export function WidgetList({ page, region, ctx }: { page: string; region: BlockR
   const layout = usePageLayout(page);
   const blocks = regionBlocks(layout, region);
   if (!blocks.length) return null;
-  return <>{blocks.map((block) => <Widget key={block.id} block={block} ctx={ctx} />)}</>;
+  return <>{blocks.map((block) => <Widget key={block.id} block={block} siblings={blocks} ctx={ctx} />)}</>;
 }
 
 /** 主栏内联积木：有内容时自动带上间距，避免空占位 */
@@ -67,11 +65,11 @@ export function MainBlocks({ page, ctx, className }: { page: string; ctx?: Widge
   );
 }
 
-function Widget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
+function Widget({ block, siblings, ctx }: { block: BlockItem; siblings: BlockItem[]; ctx?: WidgetCtx }) {
   switch (block.type) {
     case 'search': return <SearchWidget block={block} ctx={ctx} />;
     case 'hot-articles': return <Deferred><HotArticlesWidget block={block} /></Deferred>;
-    case 'hot-posts': return <Deferred><HotPostsWidget block={block} /></Deferred>;
+    case 'hot-posts': return <Deferred><HotPostsWidget block={block} siblings={siblings} /></Deferred>;
     case 'videos': return <Deferred><VideosWidget block={block} /></Deferred>;
     case 'recent-comments': return <Deferred><RecentCommentsWidget block={block} /></Deferred>;
     case 'tags': return <Deferred><TagsWidget block={block} ctx={ctx} /></Deferred>;
@@ -80,7 +78,7 @@ function Widget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
     case 'related': return <RelatedWidget block={block} ctx={ctx} />;
     case 'report': return <ReportWidget block={block} ctx={ctx} />;
     case 'live': return <Deferred><LiveWidget block={block} /></Deferred>;
-    case 'random': return <Deferred><RandomWidget block={block} ctx={ctx} /></Deferred>;
+    case 'random': return <Deferred><RandomWidget block={block} siblings={siblings} home={ctx?.home} /></Deferred>;
     case 'announcement': return <AnnouncementWidget />;
     case 'stats': return <StatsWidget block={block} />;
     case 'links': return <Deferred><LinksWidget block={block} /></Deferred>;
@@ -100,7 +98,7 @@ function Deferred({ children }: { children: React.ReactNode }) {
 
 /* ---------------------------------- 通用外壳 ---------------------------------- */
 
-function Shell({ title, extra, children, className, bodyClassName, loading = false }: { title?: string; extra?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string; loading?: boolean }) {
+function Shell({ title, icon, extra, children, className, bodyClassName, loading = false }: { title?: string; icon?: React.ReactNode; extra?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string; loading?: boolean }) {
   return (
     <div className={cn('card-surface p-3.5', className)}>
       {loading ? (
@@ -111,8 +109,9 @@ function Shell({ title, extra, children, className, bodyClassName, loading = fal
         </div>
       ) : title ? (
         <div className="mb-2.5 flex items-center gap-1.5 pb-1">
-          <h3 className="text-base font-semibold">{title}</h3>
-          {extra ? <div className="ml-auto flex items-center gap-1 text-xs">{extra}</div> : null}
+          {icon}
+          <h3 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h3>
+          {extra ? <div className="ml-auto flex shrink-0 items-center gap-1 text-xs">{extra}</div> : null}
         </div>
       ) : null}
       <div className={bodyClassName}>{children}</div>
@@ -206,40 +205,62 @@ function HotArticlesWidget({ block }: { block: BlockItem }) {
   );
 }
 
-function HotPostsWidget({ block }: { block: BlockItem }) {
+// 两张卡片共用同一页查询。榜单只取前 N 条，其余条目留给推荐，换批无需再次请求。
+function postListQuery(ranking: BlockItem | undefined, siblings: BlockItem[]) {
+  const reserve = Math.max(0, ...siblings.filter(b => b.type === 'random').map(b =>
+    (b.limit || 5) * (blockOption(b, 'showShuffle', true) ? 3 : 1)));
+  const limit = (ranking ? ranking.limit || 5 : 0) + reserve;
+  const sort = ranking?.sort || 'hot';
+  const type = ranking ? 'post' : 'all';
+  return {
+    queryKey: ['widget-posts', type, sort, limit],
+    queryFn: () => api<{ items: Content[] }>(`/contents?type=${type}&sort=${sort}&page=1&limit=${limit}`),
+    staleTime: 60_000,
+  };
+}
+
+function PostMeta({ item, author = true, comments = true, time = false }: {
+  item: Content; author?: boolean; comments?: boolean; time?: boolean;
+}) {
+  if (!author && !comments && !time) return null;
+  return (
+    <span className="mt-1 flex min-w-0 items-center gap-2 text-xs leading-4 text-muted-foreground">
+      {author && <span className="truncate">{item.author?.nickname || '匿名'}</span>}
+      {time && <span className="shrink-0">{timeAgo(item.published_at || item.created_at)}</span>}
+      {comments && <span className="stat-num ml-auto inline-flex shrink-0 items-center gap-1">
+        <MessageCircle aria-hidden className="size-3" />{formatCount(item.comment_count)}<span className="sr-only"> 条评论</span>
+      </span>}
+    </span>
+  );
+}
+
+function HotPostsWidget({ block, siblings }: { block: BlockItem; siblings: BlockItem[] }) {
   const limit = block.limit || 5;
-  const sort = block.sort || 'hot';
   const showRank = blockOption(block, 'showRank', true);
   const showAuthor = blockOption(block, 'showAuthor', true);
   const showComments = blockOption(block, 'showComments', true);
   const showTime = blockOption(block, 'showTime', true);
-  const q = useQuery({
-    queryKey: ['widget-hot-posts', sort, limit],
-    queryFn: () => api<{ items: Content[] }>(`/contents?type=post&sort=${sort}&page=1&limit=${limit}`),
-    staleTime: 60_000,
-  });
-  const rows = q.data?.items || [];
+  const q = useQuery(postListQuery(block, siblings));
+  const rows = q.data?.items.slice(0, limit) || [];
   return (
-    <Shell title={listTitle(block, '帖子')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-xs font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
+    <Shell title={listTitle(block, '帖子')} loading={q.isLoading}
+      icon={(!block.sort || block.sort === 'hot') && <Flame aria-hidden className="size-4 shrink-0 text-orange-500" />}>
       {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
         <ol className="space-y-2.5">
           {rows.map((item, i) => (
-            <li key={item.id} className="flex items-start gap-2.5 text-xs">
-              {showRank ? <RankMark n={i + 1} /> : null}
-              <div className="min-w-0 flex-1">
-                <Link href={`/detail/${item.id}`} className="line-clamp-1 hover:text-primary">{item.title || '无标题'}</Link>
-                {showAuthor || showComments ? (
-                  <p className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                    {showAuthor ? <span className="truncate">{item.author?.nickname || '匿名'}</span> : null}
-                    {showComments ? <span className="inline-flex shrink-0 items-center gap-0.5"><MessageCircle className="size-2.5" />{formatCount(item.comment_count || 0)}</span> : null}
-                  </p>
-                ) : null}
-              </div>
-              {showTime ? <span className="shrink-0 text-xs text-muted-foreground/70">{timeAgo(item.published_at || item.created_at)}</span> : null}
+            <li key={item.id}>
+              <Link href={contentHref(item)} className="sidebar-story group">
+                {showRank && <span className={cn('stat-num w-4 shrink-0 text-center text-sm font-semibold leading-5',
+                  i < 3 ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground')}>{i + 1}</span>}
+                <span className="min-w-0 flex-1">
+                  <span className="sidebar-title">{item.title || item.summary || '无标题'}</span>
+                  <PostMeta item={item} author={showAuthor} comments={showComments} time={showTime} />
+                </span>
+              </Link>
             </li>
           ))}
         </ol>
-      ) : <div className="py-2.5 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无内容</p></div>}
+      ) : <p className="text-sm text-muted-foreground">{q.isError ? '帖子暂时无法加载' : '暂无帖子'}</p>}
     </Shell>
   );
 }
@@ -460,41 +481,65 @@ function LiveWidget({ block }: { block: BlockItem }) {
   );
 }
 
-function RandomWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
+function RandomWidget({ block, siblings, home }: { block: BlockItem; siblings: BlockItem[]; home: WidgetCtx['home'] }) {
   const limit = block.limit || 5;
   const showSummary = blockOption(block, 'showSummary', true);
   const showMeta = blockOption(block, 'showMeta', true);
   const showShuffle = blockOption(block, 'showShuffle', true);
-  const [shift, setShift] = React.useState(ctx?.shuffle || 0);
-  const fallback = useQuery({
-    queryKey: ['widget-random-fallback', limit],
-    queryFn: () => api<{ items: Content[] }>(`/contents?sort=hot&page=1&limit=20`),
-    enabled: !(ctx?.home?.hot?.length),
-    staleTime: 60_000,
+  const [offset, setOffset] = React.useState(0);
+  const rankings = siblings.filter(b => b.type === 'hot-posts');
+  const queries = useQueries({
+    queries: rankings.length ? rankings.map(b => postListQuery(b, siblings)) : [postListQuery(undefined, siblings)],
   });
-  const pool = ctx?.home?.hot?.length ? ctx.home.hot : fallback.data?.items || [];
-  const rows = pool.length ? Array.from({ length: Math.min(limit, pool.length) }, (_, i) => pool[(shift + i) % pool.length]) : [];
-  const shuffle = () => { if (ctx?.onShuffle) ctx.onShuffle(); else setShift((s) => s + 1); };
+  const loading = queries.some(q => q.isLoading);
+  const items = queries[0].data?.items;
+  const candidates = React.useMemo(() => {
+    const unique = new Map<number, Content>();
+    for (const item of [...(home?.hot || []), ...(home?.works || []), ...(items || [])]) unique.set(item.id, item);
+    const shuffled = [...unique.values()];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }, [home, items]);
+
+  const ranked = new Set(rankings.flatMap((b, i) => queries[i].data?.items.slice(0, b.limit || 5).map(item => item.id) || []));
+  const pool = candidates.filter(item => !ranked.has(item.id));
+  const rows = Array.from({ length: Math.min(limit, pool.length) }, (_, i) => pool[(offset + i) % pool.length]);
+  if (!loading && !rows.length && ranked.size) return null;
   return (
-    <Shell
-      title={block.title || '随便看看'}
-      loading={fallback.isLoading && !pool.length}
-      extra={showShuffle ? <button onClick={shuffle} className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground transition-colors hover:text-primary"><RefreshCw className="size-3" />换一批</button> : undefined}
-    >
-      {fallback.isLoading && !pool.length ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
-        <div className="space-y-3">
-          {rows.map((item, i) => (
-            <Link key={`${item.id}-${i}`} href={contentHref(item)} className="flex gap-2.5">
-              <RankMark n={i + 1} />
-              <div className="min-w-0">
-                <p className="line-clamp-1 text-xs font-medium hover:text-primary">{item.title}</p>
-                {showSummary && item.summary ? <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.summary}</p> : null}
-                {showMeta ? <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><MessageCircle className="size-3" />{formatCount(item.comment_count || 0)} 评论 · {item.author?.nickname}</p> : null}
-              </div>
-            </Link>
-          ))}
-        </div>
-      ) : <div className="py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground">暂无内容</p></div>}
+    <Shell title={block.title || '随便看看'} loading={loading}
+      icon={<Compass aria-hidden className="size-4 shrink-0 text-primary" />}
+      extra={showShuffle && pool.length > limit && (
+        <button type="button" onClick={() => setOffset(n => (n + limit) % pool.length)}
+          className="-my-2 inline-flex min-h-10 items-center gap-1 text-xs text-muted-foreground hover:text-primary-ink">
+          <RefreshCw aria-hidden className="size-3.5" />换一批
+        </button>
+      )}>
+      {loading ? <WidgetRowsSkeleton rows={limit} variant="random" /> : rows.length ? (
+        <ul className="space-y-3" aria-live="polite">
+          {rows.map(item => {
+            const cover = item.cover || item.images?.[0];
+            return (
+              <li key={item.id}>
+                <Link href={contentHref(item)} className="sidebar-story group items-center">
+                  <span className="min-w-0 flex-1">
+                    {/* 给标题与摘要共用两行，长标题优先，换批时下方榜单不跳动。 */}
+                    <span className={cn('block', showSummary && 'h-10 overflow-hidden')}>
+                      <span className="sidebar-title">{item.title || item.summary || '无标题'}</span>
+                      {showSummary && item.title && item.summary && item.summary !== item.title &&
+                        <span className="mt-1 block truncate text-xs leading-4 text-secondary-foreground">{item.summary}</span>}
+                    </span>
+                    {showMeta && <PostMeta item={item} />}
+                  </span>
+                  {cover && <MediaImage src={cover} alt="" compact thumbSquare sizes="56px" className="size-14 shrink-0 rounded-lg bg-muted object-cover" />}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="text-sm text-muted-foreground">{queries[0].isError ? '推荐暂时无法加载' : '暂无推荐内容'}</p>}
     </Shell>
   );
 }
