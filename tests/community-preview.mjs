@@ -85,7 +85,8 @@ try {
   await p.locator('button:disabled').filter({ hasText: '保存草稿' }).waitFor();
   assert.ok(await button('发布').isDisabled());
   upload.resolve();
-  await p.getByText('上传成功', { exact: true }).waitFor();
+  await p.locator('.publish-editor img[src="/brand/avatar-lin.png"]').waitFor();
+  assert.equal(await p.getByText('上传成功', { exact: true }).count(), 0);
   await button('保存草稿').click();
   await p.getByText('存稿失败', { exact: true }).waitFor();
   assert.equal(await title.inputValue(), content.title);

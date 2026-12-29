@@ -6,7 +6,7 @@
 <p align="center"><strong>为兴趣社区和创作者搭建的论坛与内容管理系统</strong></p>
 <p align="center">在板块里发起讨论，用图文展示作品，把经验整理成文章或视频。</p>
 <p align="center">
-  <a href="docs/v2.1.11.md">2.1.11 更新与实测</a> ·
+  <a href="docs/v2.2.0.md">2.2.0 更新与实测</a> ·
   <a href="#三端预览">三端预览</a> ·
   <a href="docs/ui-comparisons.md">红框对比</a> ·
   <a href="#社区功能">社区功能</a> ·
@@ -17,7 +17,7 @@
 
 ## 三端预览
 
-**实测版本 2.1.11** · [电脑原图](docs/images/desktop.png) · [平板原图](docs/images/tablet.png) · [手机原图](docs/images/phone.png)
+**实测版本 2.2.0** · [电脑原图](docs/images/desktop.png) · [平板原图](docs/images/tablet.png) · [手机原图](docs/images/phone.png)
 
 ### 电脑端 · 1366 × 900
 
@@ -43,7 +43,7 @@
 
 以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
-[2.1.11 草稿与创作中心 · 18 组红框对比](docs/v2.1.11.md) · [历次对比](docs/ui-comparisons.md)
+[2.2.0 投稿与保存 · 20 组红框对比](docs/v2.2.0.md) · [历次对比](docs/ui-comparisons.md)
 
 ## 社区功能
 
@@ -79,6 +79,7 @@
 | [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
 | [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
 | [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/compare/refresh-settings.png) · [下拉菜单](docs/images/select-open.png) |
+| [2.2.0 投稿与保存](docs/v2.2.0.md) | 修复视频地址输入、标签截断和重复保存，合并上传提示 | [20 组实测对比](docs/v2.2.0.md) |
 | [2.1.11 草稿与创作中心](docs/v2.1.11.md) | 点击草稿继续编辑，修复加载误报与末页删除，调整手机稿件排版 | [18 组实测对比](docs/v2.1.11.md) |
 | [2.1.10 评论与回复](docs/v2.1.10.md) | 分批阅读评论，从个人主页直达回复，同步弹窗与列表计数 | [11 组实测对比](docs/v2.1.10.md) |
 | [2.1.9 个人主页与收藏](docs/v2.1.9.md) | 按可见内容统计和分页，同步喜欢、收藏状态，支持加载失败重试 | [17 组实测对比](docs/v2.1.9.md) |
