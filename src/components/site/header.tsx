@@ -24,7 +24,7 @@ import { usePresence } from '@/components/use-presence';
 import { MobileMenu } from '@/components/site/mobile-drawer';
 import { Button } from '@/components/ui/button';
 import { HeaderLogoSkeleton, HeaderNavSkeleton, HeaderUserSkeleton } from '@/components/skeletons';
-import { useMessageUnread } from '@/components/use-message-unread';
+import { updateNoticeCache, useMessageUnread } from '@/components/use-message-unread';
 import { cn, timeAgo, copyText } from '@/lib/utils';
 import { useIsMobile } from '@/lib/viewport';
 
@@ -102,23 +102,41 @@ export function NotifyPanel({ close, showHeader = true, tall = false, hideFooter
   const qc = useQueryClient();
   const pages = usePages();
   const [tab, setTab] = React.useState('all');
-  const q = useQuery({ queryKey: ['notifications', 'panel'], queryFn: () => api<{ items: any[]; unread: number }>('/notifications'), staleTime: 10_000 });
-  const items = q.data?.items || [];
-  const filtered = tab === 'all' ? items : items.filter((n) => (TAB_CATS[tab] || [tab]).includes(n.category));
+  const { user } = useAuth();
+  const cats = TAB_CATS[tab] || [];
+  const q = useQuery({
+    queryKey: ['notifications', 'panel', user?.id, tab],
+    queryFn: ({ signal }) => api<{ items: any[]; unread: number; byCategory: Record<string, number> }>(
+      '/notifications' + (cats.length ? '?categories=' + cats.join(',') : ''), { signal }),
+    enabled: !!user,
+    staleTime: 10_000,
+  });
+  const filtered = q.data?.items || [];
+  const unread = cats.length ? cats.some(cat => q.data?.byCategory?.[cat]) : q.data?.unread;
   const markAll = async () => {
     // 旧版 readAll(catQuery) 口径：按当前分组标已读，「全部」才全量
-    const cats = TAB_CATS[tab] || [];
-    try { await post('/notifications/read', cats.length ? { categories: cats } : {}); await qc.invalidateQueries({ queryKey: ['notifications'] }); } catch (e) { toast.error((e as Error).message); }
+    if (!user) return;
+    try {
+      await post('/notifications/read', cats.length ? { categories: cats } : {});
+      updateNoticeCache(qc, user.id, { cats });
+    } catch (e) { toast.error((e as Error).message); }
   };
   const openNotice = async (n: any) => {
-    if (!n.is_read) post('/notifications/read', { id: n.id }).then(() => qc.invalidateQueries({ queryKey: ['notifications'] })).catch(() => undefined);
+    if (user && !n.is_read) post('/notifications/read', { id: n.id })
+      .then(() => updateNoticeCache(qc, user.id, { id: n.id }))
+      .catch(() => toast.error('标记已读失败'));
     close();
     // 消息严禁新开页面：就地对话框内显示该分组通知（登录详情在对话框内就地展开）
     const g = NOTICE_GROUPS.find((x) => x.cats.includes(n.category));
     openMessageDialog({ tab: 'notice', cat: g?.key || 'all' });
   };
   const deleteNotice = async (n: any) => {
-    try { await del(`/notifications/${n.id}`); await qc.invalidateQueries({ queryKey: ['notifications'] }); toast.success('已删除'); }
+    if (!user) return;
+    try {
+      await del(`/notifications/${n.id}`);
+      updateNoticeCache(qc, user.id, { remove: n.id });
+      toast.success('已删除');
+    }
     catch (e) { toast.error((e as Error).message); }
   };
   return (
@@ -126,7 +144,7 @@ export function NotifyPanel({ close, showHeader = true, tall = false, hideFooter
       {showHeader ? (
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <span className="text-sm font-semibold">通知中心</span>
-          <button onClick={markAll} disabled={!q.data?.unread} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40">
+          <button onClick={markAll} disabled={!unread} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40">
             <CheckCheck className="size-3.5" />全部已读
           </button>
         </div>
@@ -142,7 +160,9 @@ export function NotifyPanel({ close, showHeader = true, tall = false, hideFooter
         ))}
       </div>
       <div className={cn('scroll-thin overflow-y-auto', fill ? 'min-h-0 flex-1' : tall ? 'max-h-[62vh]' : 'max-h-[380px]')}>
-        {filtered.length ? filtered.map((n) => (
+        {q.isPending ? <div aria-busy="true" className="h-20" /> : q.isError ? (
+          <button className="w-full py-4 text-xs text-primary" onClick={() => void q.refetch()}>加载失败，点击重试</button>
+        ) : filtered.length ? filtered.map((n) => (
           <NoticeRow key={n.id} n={n} dense onOpen={openNotice} onDelete={deleteNotice} />
         )) : (
           <div className="flex flex-col items-center gap-3 py-12 text-muted-foreground"><BellOff className="size-14 text-muted-foreground/35" strokeWidth={1} /><span className="text-xs">暂无新通知</span></div>

@@ -5,11 +5,14 @@
  */
 import * as React from 'react';
 import Link from 'next/link';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { NoticePage } from '@/components/use-message-unread';
+import { api } from '@/lib/client';
 import { ArrowLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { UserAvatar } from '@/components/user-avatar';
 import { useSite } from '@/components/site-provider';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown';
-import { ACTION_TEXT, INTERACTION_CATS, NOTICE_GROUPS, loginGeoRows, loginPayload } from '@/components/site/notice-groups';
+import { ACTION_TEXT, INTERACTION_CATS, NOTICE_GROUPS, loginDetailRows, loginPayload } from '@/components/site/notice-groups';
 import { AVATAR_WIDTHS, MEDIA_WIDTHS, thumbSrcSet } from '@/lib/thumb';
 import { formatNoticeTime, noticeActorName, noticePreview, type Notice } from './shared';
 
@@ -21,30 +24,57 @@ export function noticeTargetOf(n: Notice): string | null {
 }
 
 export function ChatNoticeView(props: {
-  notices: Notice[];
-  catLabel: string;
+  userId: number;
+  group: typeof NOTICE_GROUPS[number];
+  hidden: boolean;
+  readDisabled: boolean;
   onBack: () => void;
   onReadAll: () => void;
   onOpen: (n: Notice) => void;
   onDelete: (n: Notice) => void;
 }) {
+  const { group, userId } = props;
+  const list = React.useRef<HTMLDivElement>(null);
+  const end = React.useRef<HTMLDivElement>(null);
+  const feed = useInfiniteQuery({
+    queryKey: ['notice-feed', userId, group.key],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ limit: '50' });
+      if (group.cats.length) params.set('categories', group.cats.join(','));
+      if (pageParam) params.set('before', pageParam);
+      return api<NoticePage>('/notifications?' + params, { signal });
+    },
+    getNextPageParam: page => page.next,
+    gcTime: 0,
+  });
+  const notices = feed.data?.pages.flatMap(page => page.items) ?? [];
+  const { hasNextPage, isFetching, isError, fetchNextPage } = feed;
+  React.useEffect(() => {
+    if (props.hidden || !hasNextPage || isFetching || isError || !end.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+    }, { root: list.current, rootMargin: '0px 0px 160px' });
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [props.hidden, hasNextPage, isFetching, isError, fetchNextPage]);
   /* 后台「公告广播 → 通知头像」：系统通知/公告行左侧头像，未配置回落分类图标（与头部面板同口径） */
   const noticeAvatar = useSite()?.site.noticeAvatar || '';
   const noticeAvatarSrcSet = thumbSrcSet(noticeAvatar || undefined, AVATAR_WIDTHS);
   return (
-    <>
+    <div className="notice-view" hidden={props.hidden}>
       <header className="chat-header notice-header">
         <button type="button" className="action-btn mobile-back" title="返回" onClick={props.onBack}>
           <ArrowLeft />
         </button>
-        <span className="notice-title">{props.catLabel}</span>
-        <button type="button" className="read-all-btn" onClick={props.onReadAll}>全部已读</button>
+        <span className="notice-title">{group.label}</span>
+        <button type="button" className="read-all-btn" disabled={props.readDisabled} onClick={props.onReadAll}>全部已读</button>
       </header>
-      <div className="messages-area notice-list">
-        {props.notices.map((n) => {
+      <div className="messages-area notice-list" ref={list} aria-busy={isFetching}>
+        {notices.map((n) => {
           const login = loginPayload(n);
           const interaction = INTERACTION_CATS.has(n.category);
-          const target = noticeTargetOf(n);
+          const target = noticeTargetOf(n) || !n.is_read;
           const g = groupOf(n.category);
           const thumb = interaction ? n.n_cover || null : null;
           const preview = noticePreview(n);
@@ -63,15 +93,15 @@ export function ChatNoticeView(props: {
               role={target ? 'button' : undefined}
               tabIndex={target ? 0 : undefined}
               onClick={() => props.onOpen(n)}
-              onKeyDown={(e) => { if (target && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); props.onOpen(n); } }}
+              onKeyDown={(e) => { if (e.target === e.currentTarget && target && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); props.onOpen(n); } }}
             >
-              {interaction && n.actor_avatar ? (
+              {interaction && n.actor?.avatar ? (
                 <span className="msg-avatar">
-                  <UserAvatar user={{ avatar: n.actor_avatar, nickname: noticeActorName(n) }} size={48} />
+                  <UserAvatar user={{ avatar: n.actor.avatar, nickname: noticeActorName(n) }} size={36} />
                 </span>
               ) : noticeAvatar && !login ? (
                 <span className="msg-avatar">
-                  <img src={noticeAvatar} srcSet={noticeAvatarSrcSet} sizes={noticeAvatarSrcSet ? '48px' : undefined} alt="" className="size-12 rounded-md object-cover" />
+                  <img src={noticeAvatar} srcSet={noticeAvatarSrcSet} sizes={noticeAvatarSrcSet ? '36px' : undefined} alt="" className="size-9 rounded-md object-cover" />
                 </span>
               ) : (
                 <div className="n-icon">
@@ -80,17 +110,9 @@ export function ChatNoticeView(props: {
               )}
               <div className="n-body">
                 {login ? (
-                  <div className="login-card" onClick={(e) => { e.stopPropagation(); props.onOpen(n); }}>
+                  <div className="login-card">
                     <h4 className="lc-title">登录操作通知<span className="n-time lc-time">{formatNoticeTime(n.created_at)}</span></h4>
-                    <p className="lc-intro">你的账号在新设备或平台登录成功，如非本人操作，请及时修改密码（密码修改成功，全平台清空登录态）</p>
-                    <dl className="lc-rows">
-                      <div className="lc-row"><dt>设备/平台</dt><dd>{login.device || '未知设备'}</dd></div>
-                      <div className="lc-row"><dt>登录方式</dt><dd>{login.method || '密码登录'}</dd></div>
-                      {loginGeoRows(login).map((row) => (
-                        <div key={row.label} className="lc-row"><dt>{row.label}</dt><dd>{row.value}</dd></div>
-                      ))}
-                      <div className="lc-row"><dt>登录时间</dt><dd>{login.time || formatNoticeTime(n.created_at)}</dd></div>
-                    </dl>
+                    <p className="lc-intro">{[login.device, login.method, login.time].filter(Boolean).join(' · ')}</p>
                     <div className="lc-more">
                       <span>查看详情</span>
                       <ChevronRight />
@@ -134,14 +156,21 @@ export function ChatNoticeView(props: {
             </div>
           );
         })}
-        {!props.notices.length ? (
+        {isError ? (
+          <button type="button" className="notice-retry" onClick={() => {
+            if (feed.isFetchNextPageError) void fetchNextPage();
+            else void feed.refetch();
+          }}>加载失败，点击重试</button>
+        ) : isFetching ? (
+          <div className="notice-loading" role="status" aria-label="正在加载通知" />
+        ) : hasNextPage ? <div ref={end} className="shrink-0 h-px" /> : !notices.length ? (
           <div className="empty-state py-7">
             <img src="/brand/empty.png" alt="" />
             <p>暂无通知</p>
           </div>
         ) : null}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -161,16 +190,11 @@ export function ChatLoginDetail({ n, onBack }: { n: Notice; onBack: () => void }
         <div className="notice-item is-login-card">
           <div className="n-body">
             <div className="login-card">
-              <h4 className="lc-title">{n.title || '登录操作通知'}</h4>
-              <p className="lc-intro">你的账号在新设备或平台登录成功，如非本人操作，请及时修改密码（密码修改成功，全平台清空登录态）</p>
               <dl className="lc-rows">
-                <div className="lc-row"><dt>设备/平台</dt><dd>{login.device || '未知设备'}</dd></div>
-                <div className="lc-row"><dt>登录方式</dt><dd>{login.method || '密码登录'}</dd></div>
-                {loginGeoRows(login).map((row) => (
+                {loginDetailRows(login, n.created_at).map(row => (
                   <div key={row.label} className="lc-row"><dt>{row.label}</dt><dd>{row.value}</dd></div>
                 ))}
-                <div className="lc-row"><dt>登录时间</dt><dd>{login.time || formatNoticeTime(n.created_at)}</dd></div>
-                {login.text ? <div className="lc-row"><dt>附言</dt><dd>{login.text}</dd></div> : null}
+                {login.text && !login.text.startsWith('如非本人操作') && <div className="lc-row"><dt>附言</dt><dd>{login.text}</dd></div>}
               </dl>
               <Link className="lc-more" href="/settings">
                 <span>如非本人操作，去修改密码</span>

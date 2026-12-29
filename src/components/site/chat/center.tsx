@@ -8,6 +8,7 @@
 import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { updateNoticeCache, useNotificationCounts } from '@/components/use-message-unread';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MessageCircle, MoreHorizontal, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,7 +25,7 @@ import { ChatComposer, type ComposerHandle } from './composer';
 import { ChatNoticeView, ChatLoginDetail, noticeTargetOf } from './notice';
 import { useChatConfirm } from './confirm';
 import {
-  getConvId, groupUnread, isOnline, mutedMap, normalizeMsg, peerAvatar, peerId, peerName, pinnedMap,
+  getConvId, isOnline, mutedMap, normalizeMsg, peerAvatar, peerId, peerName, pinnedMap,
   type Conv, type Msg, type Notice,
 } from './shared';
 import './chat.css';
@@ -82,8 +83,10 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const [loading, setLoading] = React.useState(false);
   const [currentConv, setCurrentConv] = React.useState<Conv | null>(null);
   const [messages, setMessages] = React.useState<Msg[]>([]);
-  const [notices, setNotices] = React.useState<Notice[]>([]);
-  const [unreadByCat, setUnreadByCat] = React.useState<Record<string, number>>({});
+  const counts = useNotificationCounts();
+  const unreadByCat = counts.data?.byCategory || {};
+  const [markingAll, setMarkingAll] = React.useState(false);
+  const reading = React.useRef(new Set<number>());
   const [quoteDraft, setQuoteDraft] = React.useState<Msg | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const [mobileShowChat, setMobileShowChat] = React.useState(embedded && initialTab === 'notice');
@@ -109,26 +112,6 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const bumpFlags = () => setFlagsVer((v) => v + 1);
 
   // ===== 加载 =====
-  const mapNotice = (row: any): Notice => ({
-    ...row,
-    actor_name: row.actor?.nickname || row.actor?.username || row.actor_name || '系统',
-    actor_avatar: row.actor?.avatar || row.actor_avatar || null,
-  });
-  const loadUnreadBadges = React.useCallback(async () => {
-    if (!user) return;
-    try {
-      const res = await api<{ items: any[] }>('/notifications?limit=100');
-      setUnreadByCat(groupUnread((res.items || []).map(mapNotice)));
-    } catch { /* 角标失败不打断主流程 */ }
-  }, [user]);
-  const loadNotices = React.useCallback(async (key: string) => {
-    if (!user) return;
-    try {
-      const cats = groupOfKey(key).cats;
-      const res = await api<{ items: any[] }>(`/notifications?limit=50${cats.length ? `&categories=${cats.join(',')}` : ''}`);
-      setNotices((res.items || []).map(mapNotice));
-    } catch (e: any) { toast.error('加载通知失败：' + (e?.message || '未知错误')); }
-  }, [user]);
   const selected = React.useRef(0);
   const generation = React.useRef(0);
   const [hasEarlier, setHasEarlier] = React.useState(false);
@@ -209,10 +192,9 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   }, [user, isMobile, searchParams, selectConv, currentConv]);
 
   React.useEffect(() => {
+    setLoginDetail(null);
     if (!user) { setConvs([]); setMessages([]); setCurrentConv(null); return; }
     void loadConvs();
-    void loadUnreadBadges();
-    if (tab === 'notice') void loadNotices(noticeCat);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
@@ -226,13 +208,13 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     handledTab.current = key;
     if (t === 'notice' || t === 'notification') {
       setTab('notice');
+      setLoginDetail(null);
       // 移动端深链直达通知视图（旧版 selectNoticeCat 同口径：置单栏会话侧）
       setMobileShowChat(true);
       const k = cat && NOTICE_GROUPS.some((g) => g.key === cat) ? cat : 'all';
       setNoticeCat(k);
-      void loadNotices(k);
     }
-  }, [searchParams, loadNotices]);
+  }, [searchParams, embedded]);
   // 路由 ?conv / ?user：会话列表就绪后定位/创建；内嵌模式改用 initialConvId / initialUserId
   React.useEffect(() => {
     if (embedded || !user || !convs.length) return;
@@ -396,12 +378,13 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   };
 
   // ===== 通知动作 =====
-  const openNotice = async (n: Notice) => {
-    if (!n.is_read) {
-      void post('/notifications/read', { id: n.id }).catch(() => {});
-      setNotices((list) => list.map((x) => (x.id === n.id ? { ...x, is_read: 1 } : x)));
-      setUnreadByCat((m) => ({ ...m, [n.category]: Math.max(0, (m[n.category] || 0) - 1) }));
-      refreshBadges();
+  const openNotice = (n: Notice) => {
+    if (!n.is_read && !reading.current.has(n.id)) {
+      reading.current.add(n.id);
+      void post('/notifications/read', { id: n.id })
+        .then(() => updateNoticeCache(qc, meId, { id: n.id }))
+        .catch(() => toast.error('标记已读失败'))
+        .finally(() => reading.current.delete(n.id));
     }
     // 登录提醒：就地展开详情（严禁新开页面）；其余通知内嵌模式就地显示，页面模式沿用旧版跳转原文
     if (loginPayload(n)) { setLoginDetail(n); setMobileShowChat(true); return; }
@@ -411,21 +394,19 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const deleteNotice = async (n: Notice) => {
     try {
       await del(`/notifications/${n.id}`);
-      setNotices((list) => list.filter((x) => x.id !== n.id));
+      updateNoticeCache(qc, meId, { remove: n.id });
       toast.success('已删除');
-      void loadUnreadBadges();
-      refreshBadges();
     } catch (e: any) { toast.error(e?.message || '删除失败'); }
   };
   const readAll = async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
     try {
       const cats = groupOfKey(noticeCat).cats;
       await post('/notifications/read', cats.length ? { categories: cats } : {});
-      setNotices((list) => list.map((x) => ({ ...x, is_read: 1 })));
-      void loadUnreadBadges();
-      refreshBadges();
-      toast.success('已全部标记为已读');
+      updateNoticeCache(qc, meId, { cats });
     } catch (e: any) { toast.error(e?.message || '操作失败'); }
+    finally { setMarkingAll(false); }
   };
 
   // ===== 视图切换 =====
@@ -433,14 +414,12 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     setTab(t);
     setLoginDetail(null);
     setMobileShowChat(false);
-    if (t === 'notice') void loadNotices(noticeCat);
   };
   const selectNoticeCat = (key: string) => {
     setNoticeCat(key);
     setTab('notice');
     setLoginDetail(null);
     setMobileShowChat(true);
-    void loadNotices(key);
   };
   const mobileBack = () => {
     if (loginDetail) { setLoginDetail(null); return; }
@@ -565,18 +544,22 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
                 <p>{user ? '从左侧选择一个联系人开始对话' : '登录后即可收发私信、查看通知'}</p>
               </div>
             </div>
-          ) : loginDetail ? (
-            <ChatLoginDetail n={loginDetail} onBack={mobileBack} />
-          ) : (
-            <ChatNoticeView
-              notices={notices}
-              catLabel={groupOfKey(noticeCat).label}
-              onBack={mobileBack}
-              onReadAll={() => void readAll()}
-              onOpen={(n) => void openNotice(n)}
-              onDelete={(n) => void deleteNotice(n)}
-            />
-          )}
+          ) : user ? (
+            <>
+              {loginDetail && <ChatLoginDetail n={loginDetail} onBack={mobileBack} />}
+              <ChatNoticeView
+                key={meId + ':' + noticeCat}
+                userId={meId}
+                group={groupOfKey(noticeCat)}
+                hidden={!!loginDetail}
+                readDisabled={markingAll || (!!counts.data && !catUnread(noticeCat))}
+                onBack={mobileBack}
+                onReadAll={readAll}
+                onOpen={openNotice}
+                onDelete={deleteNotice}
+              />
+            </>
+          ) : null}
         </main>
       </div>
       {report ? (
