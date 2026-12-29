@@ -1,3 +1,4 @@
+import { contentHref } from '@/lib/content-path';
 import { visibilityWhere } from '@/lib/content';
 import type { MetadataRoute } from 'next';
 import { query } from '@/lib/db';
@@ -33,9 +34,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const rows = await query<{ id: number; type: string; slug: string; updated_at: string }>(
       `SELECT id,type,slug,updated_at FROM contents c WHERE c.status='published' AND c.deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY updated_at DESC LIMIT 500`,
     );
-    const path = (r: { id: number; type: string; slug: string }) =>
-      r.type === 'work' ? `/work/${r.id}` : r.type === 'video' ? `/video/${r.id}` : r.type === 'article' ? `/article/${r.slug || r.id}` : `/detail/${r.id}`;
-    return [...statics, ...rows.map((r) => ({ url: `${BASE}${path(r)}`, lastModified: new Date(r.updated_at), changeFrequency: 'weekly' as const, priority: 0.6 }))];
+    return [...statics, ...rows.map((r) => ({ url: `${BASE}${contentHref(r)}`, lastModified: new Date(r.updated_at), changeFrequency: 'weekly' as const, priority: 0.6 }))];
   } catch {
     return statics;
   }

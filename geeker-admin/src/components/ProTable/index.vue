@@ -37,6 +37,7 @@
       :id="uuid"
       ref="tableRef"
       :data="processTableData"
+      :aria-busy="pending"
       :border="border"
       :row-key="rowKey"
       @selection-change="selectionChange"
@@ -80,7 +81,12 @@
       </template>
       <!-- 无数据 -->
       <template #empty>
-        <div class="table-empty">
+        <div v-if="pending" role="status">加载中…</div>
+        <div v-else-if="failure" role="status">
+          {{ failure === 'denied' ? '暂无查看权限' : '列表暂时无法加载' }}
+          <el-button v-if="failure !== 'denied'" link type="primary" @click="getTableList">重新加载</el-button>
+        </div>
+        <div v-else class="table-empty">
           <slot name="empty">
             <img src="@/assets/images/notData.png" alt="notData" />
             <div>暂无数据</div>
@@ -171,7 +177,7 @@ const radio = ref("");
 const { selectionChange, selectedList, selectedListIds, isSelected } = useSelection(props.rowKey);
 
 // 表格操作 Hooks
-const { tableData, pageable, searchParam, searchInitParam, getTableList, search, reset, handleSizeChange, handleCurrentChange } =
+const { tableData, pending, failure, pageable, searchParam, searchInitParam, getTableList, search, reset, handleSizeChange, handleCurrentChange } =
   useTable(props.requestApi, props.initParam, props.pagination, props.dataCallback, props.requestError);
 
 // 清空选中数据列表
@@ -200,7 +206,7 @@ const processTableData = computed(() => {
 });
 
 // 监听页面 initParam 改化，重新获取表格数据
-watch(() => props.initParam, getTableList, { deep: true });
+watch(() => props.initParam, search, { deep: true });
 
 // 接收 columns 并设置为响应式（显式标注类型，避免 reactive 深层解包导致 TS 实例化过深）
 const tableColumns: ColumnProps[] = reactive(props.columns) as ColumnProps[];

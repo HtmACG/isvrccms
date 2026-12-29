@@ -1,4 +1,5 @@
 'use client';
+import { contentHref } from '@/lib/content-path';
 import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
@@ -19,12 +20,7 @@ import { WorkModal } from '@/components/work-modal';
 import { useDesktopViewport } from '@/components/image-viewer';
 import { MediaImage } from '@/components/media-image';
 
-export function contentHref(content: Pick<Content, 'type' | 'slug' | 'id'>) {
-  if (content.type === 'article') return `/article/${content.slug}`;
-  if (content.type === 'work') return `/work/${content.id}`;
-  if (content.type === 'video') return `/video/${content.id}`;
-  return `/detail/${content.id}`;
-}
+export { contentHref };
 
 export function PostCard({ content: initial }: { content: Content }) {
   const { user } = useAuth();

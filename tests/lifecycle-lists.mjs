@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { withSite } from './lifecycle-fixture.mjs';
+
+await withSite(async ({seed, editor, admin, writer}) => {
+  const items = [];
+  for (let i=0;i<11;i++) items.push(await seed('post','pending','写生日记 '+i));
+  await seed('video','scheduled','等候发布的短片',{ scheduled_at:new Date(Date.now()+86400000) });
+  await seed('article','draft','文章草稿');
+  for (let i=0;i<11;i++) await seed('post','offline','回收稿 '+i,{deleted_at:new Date(Date.now()-i*90000)});
+  const p = await editor.page();
+  const errors = [];
+  const queries = [];
+  p.on('pageerror', e => errors.push(e.message));
+  p.on('request', r => {
+    if (r.url().includes('/api/admin/contents?')) queries.push(new URL(r.url()).searchParams);
+    assert.ok(!r.url().includes('/api/admin/settings'), '审核员不读取站点设置');
+  });
+  await p.goto('/admin/#/audit/content');
+  const row = title => p.locator('.el-table__row').filter({hasText:title}).first();
+  await row(items[0].title).waitFor();
+  const next = p.locator('.el-pagination .btn-next');
+  const button = name => p.getByRole('button',{name,exact:true}).first();
+  const search = p.getByPlaceholder('标题 / 作者昵称');
+  await search.fill('写生');
+  await button('搜索').click();
+  await p.waitForLoadState('networkidle');
+  await p.route('**/api/admin/contents?*',route=>route.fulfill({status:503,json:{code:503,message:'请求失败'}}),{times:1});
+  await next.click();
+  await button('重新加载').click();
+  await row('写生日记 10').waitFor();
+  for (const q of queries.slice(-2)) {
+    assert.equal(q.get('page'),'2');
+    assert.equal(q.get('q'),'写生');
+    assert.equal(q.get('status'),'pending');
+  }
+  await row('写生日记 10').getByRole('button',{name:'通过'}).click();
+  const dialog = p.locator('.el-message-box:visible');
+  await dialog.getByRole('button',{name:'通过',exact:true}).click();
+  await row(items[0].title).waitFor();
+  assert.equal(queries.at(-1).get('page'),'1');
+  assert.equal(queries.at(-1).get('q'),'写生');
+  await button('重置').click();
+  await p.waitForLoadState('networkidle');
+  await row('写生日记 0').getByRole('button',{name:'通过'}).click();
+  assert.equal((await admin.call('/api/admin/contents/'+items[0].id,'PATCH',{status:'rejected',revision:1})).status,200);
+  await dialog.getByRole('button',{name:'通过',exact:true}).click();
+  await row('写生日记 0').waitFor({state:'hidden'});
+  await p.locator('.table-search .el-select').first().click();
+  await p.getByRole('option',{name:'已定时',exact:true}).click();
+  await button('搜索').click();
+  await row('等候发布的短片').waitFor();
+  assert.equal(queries.at(-1).get('status'),'scheduled');
+  await p.route('**/api/admin/contents?*',r=>r.fulfill({status:403,json:{code:403}}),{times:1});
+  await button('搜索').click();
+  await p.getByText('暂无查看权限',{exact:true}).waitFor();
+  assert.equal(await row('等候发布的短片').count(),0);
+  assert.equal(await button('重新加载').count(),0);
+  await p.close();
+
+  const recycle = await admin.page();
+  await recycle.goto('/admin/#/content/recycle');
+  await recycle.locator('.el-pagination .btn-next').click();
+  const rows = recycle.locator('.el-table__row');
+  await rows.filter({hasText:'回收稿 10'}).waitFor();
+  await rows.first().getByRole('button',{name:'恢复'}).click();
+  await recycle.locator('.el-message-box:visible').getByRole('button',{name:'确定'}).click();
+  await rows.filter({hasText:'回收稿 0'}).waitFor();
+  assert.equal(await rows.count(),10);
+  assert.ok((await writer.call('/api/creator?status=draft')).data.contents.some(item=>item.title==='回收稿 10'));
+  await recycle.close();
+  assert.deepEqual(errors,[]);
+  console.log('审核与回收站末页回退、取消旧状态、409 刷新、503 同页重试、403 清除旧记录、状态筛选通过');
+});

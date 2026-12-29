@@ -1,3 +1,4 @@
+import { noticeContent } from '@/lib/notice-content';
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
@@ -43,10 +44,12 @@ export async function GET(request: NextRequest) {
        ORDER BY c.created_at DESC LIMIT 6`,
       [viewer.id],
     );
+    const source = noticeContent(viewer.id);
     const notices = await query<any>(
-      `SELECT id, category, title, is_read, created_at FROM notifications
-       WHERE user_id=? AND category IN ('announcement','system') ORDER BY created_at DESC LIMIT 3`,
-      [viewer.id],
+      `SELECT n.id, n.category, IF(n.target_type='content' AND c.id IS NULL,'内容不可用',n.title) title, n.is_read, n.created_at
+       FROM notifications n ${source.join}
+       WHERE n.user_id=? AND n.category IN ('announcement','system') ORDER BY n.created_at DESC,n.id DESC LIMIT 3`,
+      [...source.params,viewer.id],
     );
     const recentFans = await query<any>(
       `SELECT u.nickname, u.avatar FROM follows f JOIN users u ON u.id=f.follower_id

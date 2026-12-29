@@ -1,3 +1,4 @@
+import { noticeContent, noticeForReader } from '@/lib/notice-content';
 import type { NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
@@ -25,18 +26,20 @@ export async function GET(request: NextRequest) {
     const cursor = params.get('before');
     const match = cursor?.match(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\|([1-9]\d{0,19})$/);
     if (cursor && !match) throw new ApiError(400, '分页参数无效', 'bad_request');
+    const source = noticeContent(viewer.id);
     const rows = await query<any>(
-      `SELECT n.*, u.id a_id, u.username a_username, u.nickname a_nickname, u.avatar a_avatar, c.cover n_cover
+      `SELECT n.*, u.id a_id, u.username a_username, u.nickname a_nickname, u.avatar a_avatar, c.cover n_cover,
+          c.id source_id, c.type source_type, c.slug source_slug
        FROM notifications n LEFT JOIN users u ON u.id=n.actor_id
-       LEFT JOIN contents c ON n.target_type='content' AND n.target_id=c.id
+       ${source.join}
        WHERE n.user_id=? ${catSql} ${params.get('unread') === '1' ? 'AND n.is_read=0' : ''}
        ${match ? 'AND (n.created_at < ? OR (n.created_at = ? AND n.id < ?))' : ''}
        ORDER BY n.created_at DESC, n.id DESC LIMIT ?`,
-      [viewer.id, ...cats, ...(match ? [match[1], match[1], match[2]] : []), limit + 1],
+      [...source.params, viewer.id, ...cats, ...(match ? [match[1], match[1], match[2]] : []), limit + 1],
     );
     const next = rows.length > limit ? rows[limit - 1].created_at + '|' + rows[limit - 1].id : null;
     const items = rows.slice(0, limit).map(row => ({
-      ...row,
+      ...noticeForReader(row),
       actor: row.a_id ? publicUser({ id: row.a_id, username: row.a_username, nickname: row.a_nickname, avatar: row.a_avatar }) : null,
     }));
     return ok({ items, next, unread, byCategory });

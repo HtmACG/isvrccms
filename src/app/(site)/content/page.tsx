@@ -7,6 +7,7 @@
  * 不铺软色 chip/彩色瓷贴/进度条等模板装饰；身份徽章全页仅横幅一枚（UserBadges 全站只出最高优先级一枚）；
  * 稿件为间距卡片、评论为气泡、数据为发丝线网格，靠字阶与留白建立层级。
  */
+import { contentHref } from '@/lib/content-path';
 import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
@@ -101,7 +102,6 @@ export default function CreatorPage() {
     } finally { setDeleting(false); }
   };
   if (q.isError) return <div className="page-wrap py-4"><ListRetry retry={() => void q.refetch()} /></div>;
-  const detailHref = (item: Content) => item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? `/video/${item.id}` : `/detail/${item.id}`;
   const commentHref = (c: any) => c.c_type === 'article' ? `/article/${c.c_slug}` : c.c_type === 'work' ? `/work/${c.content_id}` : c.c_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
   const tabs: [string, string, number | undefined][] = [
     ['all', '全部稿件', stats.total], ['published', '已发布', stats.published], ['pending', '审核中', stats.pending], ['rejected', '未通过', stats.rejected], ['draft', '草稿箱', stats.draft], ['scheduled','已定时',stats.scheduled], ['offline','下架',stats.offline],
@@ -187,7 +187,7 @@ export default function CreatorPage() {
                   const { label, Icon } = manuscriptTypes[item.type] ?? manuscriptTypes.post;
                   const draft = item.status === 'draft';
                   const rejected = item.status === 'rejected';
-                  const href = draft || rejected ? editHref(item) : detailHref(item);
+                  const href = draft || rejected ? editHref(item) : contentHref(item);
                   const metrics = item.status === 'published' || (!draft && Boolean(item.view_count || item.like_count || item.comment_count));
                   return (
                     <div key={item.id} className="creator-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-4 md:py-3">

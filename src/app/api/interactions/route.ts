@@ -1,3 +1,4 @@
+import { contentHref } from '@/lib/content-path';
 import { changeReaction } from '@/lib/interactions';
 import type { NextRequest } from 'next/server';
 import { withTransaction, one } from '@/lib/db';
@@ -14,12 +15,12 @@ export async function POST(request: NextRequest) {
     const targetId = Number(body.targetId || 0);
     if (!targetId) throw new ApiError(400, '参数错误', 'bad_request');
     if (action === 'like' || action === 'favorite') {
-      const row = await one<any>("SELECT user_id,visibility FROM contents WHERE id=? AND status='published' AND deleted_at IS NULL",[targetId]);
+      const row = await one<any>("SELECT id,type,slug,user_id,visibility FROM contents WHERE id=? AND status='published' AND deleted_at IS NULL",[targetId]);
       if (!row || !(await canViewContent(row,viewer))) throw new ApiError(404,'内容不存在');
       const {active,count,changed} = await changeReaction(action,viewer.id,targetId,body.active,body.folderId);
       if (changed && active) await notify({
         userId:row.user_id,actorId:viewer.id,category:action,title:action === 'like' ? '收到新喜欢' : '收到新收藏',
-        content:viewer.nickname + (action === 'like' ? ' 喜欢了你的内容' : ' 收藏了你的内容'),link:'/detail/'+targetId,targetType:'content',targetId
+        content:viewer.nickname + (action === 'like' ? ' 喜欢了你的内容' : ' 收藏了你的内容'),link:contentHref(row),targetType:'content',targetId
       }).catch(()=>{});
       return ok(action === 'like' ? {liked:active,count} : {favorited:active,count});
     }

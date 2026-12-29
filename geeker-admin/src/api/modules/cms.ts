@@ -14,7 +14,7 @@ export const cmsPage = async <T = any>(resource: string, params: any = {}): Prom
     page: pageNum,
     limit: pageSize,
     ...rest
-  });
+  }, { inlineError: resource === "contents" || resource === "recycle" });
   return {
     data: {
       list: res.data.items,
