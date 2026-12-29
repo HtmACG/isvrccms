@@ -7,6 +7,7 @@
  * 不铺软色 chip/彩色瓷贴/进度条等模板装饰；身份徽章全页仅横幅一枚（UserBadges 全站只出最高优先级一枚）；
  * 稿件为间距卡片、评论为气泡、数据为发丝线网格，靠字阶与留白建立层级。
  */
+import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -194,7 +195,7 @@ export default function CreatorPage() {
                             <span className="stat-num inline-flex items-center gap-2 md:hidden">
                               <span className="inline-flex items-center gap-0.5"><Eye className="size-3" />{formatCount(item.view_count)}</span>
                               <span className="inline-flex items-center gap-0.5"><Heart className="size-3" />{formatCount(item.like_count)}</span>
-                              <span className="inline-flex items-center gap-0.5"><MessageCircle className="size-3" />{formatCount(item.comment_count)}</span>
+                              <span className="inline-flex items-center gap-0.5"><MessageCircle className="size-3" /><CommentCount item={item} /></span>
                             </span>
                           ) : null}
                         </div>
@@ -205,7 +206,7 @@ export default function CreatorPage() {
                         <div className="stat-num hidden shrink-0 items-center gap-3 text-xs text-muted-foreground md:flex">
                           <span className="inline-flex w-16 items-center gap-1"><Eye className="size-3.5" />{formatCount(item.view_count)}</span>
                           <span className="inline-flex w-16 items-center gap-1"><Heart className="size-3.5" />{formatCount(item.like_count)}</span>
-                          <span className="inline-flex w-16 items-center gap-1"><MessageCircle className="size-3.5" />{formatCount(item.comment_count)}</span>
+                          <span className="inline-flex w-16 items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>
                         </div>
                       ) : null}
                       <div className="flex shrink-0 items-center gap-0.5">

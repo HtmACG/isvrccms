@@ -126,6 +126,7 @@ export interface Comment {
   user?: User;
   liked?: boolean;
   replies?: Comment[];
+  replyCursor?: string;
   reply_to?: string | null;
 }
 
