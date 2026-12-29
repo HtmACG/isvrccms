@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ImageViewer, useDesktopViewport } from '@/components/image-viewer';
+import { ImageViewer } from '@/components/image-viewer';
 import { lazyify } from '@/lib/lazy-media';
 import { highlightCodes } from '@/lib/highlight';
 import { resolveLang } from '@/lib/highlight-langs';
@@ -129,10 +129,9 @@ export function RichContent({ html, className, onToc }: { html: string; classNam
         } catch { /* 剪贴板不可用时静默 */ }
         return;
       }
-      // 正文图片：桌面端点击弹窗查看，手机端保持原样
+      // 正文图片共用预览，带链接的图片保留原跳转
       const img = target.closest?.('img') as HTMLImageElement | null;
       if (!img || img.closest('a')) return;
-      if (!window.matchMedia('(min-width: 769px)').matches) return;
       const images = Array.from(root.querySelectorAll('img')).filter((im) => !im.closest('a')).map((im) => im.getAttribute('src') || '').filter(Boolean);
       if (!images.length) return;
       const i = images.indexOf(img.getAttribute('src') || '');

@@ -1,4 +1,5 @@
 'use client';
+import { replaceFilters, useListScroll, useListNavigation } from '@/components/use-list-navigation';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -35,13 +36,13 @@ export function ArticlesPage() {
   const { user } = useAuth();
   const { openLogin } = useLoginDialog();
   const router = useRouter();
-  const [feed, setFeed] = React.useState('');
-  const [tag, setTag] = React.useState('');
-  const [page, setPage] = React.useState(1);
+  const { params, page } = useListNavigation();
+  const feed = FEEDS.find(f => f.key === params.get('sort'))?.key || '';
+  const tag = params.get('tag') || '';
   const listRef = React.useRef<HTMLDivElement>(null);
   const changePage = (next: number) => {
     if (next === page) return;
-    setPage(next);
+    replaceFilters({ page: next });
     listRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
   const [sheetId, setSheetId] = React.useState<number | null>(null);
@@ -50,12 +51,13 @@ export function ArticlesPage() {
   const sort = FEEDS.find((f) => f.key === feed)?.sort || 'hot';
   const query = useQuery({
     queryKey: ['articles-list', sort, tag, page],
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       const params = new URLSearchParams({ type: 'article', sort, page: String(page), limit: '10' });
       if (tag) params.set('tag', tag);
-      return api<{ items: Content[]; pagination: { total: number; totalPages: number } }>(`/contents?${params.toString()}`);
+      return api<{ items: Content[]; pagination: { total: number; totalPages: number } }>(`/contents?${params.toString()}`, { signal });
     },
   });
+  useListScroll(!!query.data);
   const items = query.data?.items || [];
   const pagination = query.data?.pagination;
   /* 首屏数据落地前整页纯骨架（与路由 loading 同构），不混排真实页签 / 搜索框 / 小工具标题 */
@@ -67,7 +69,7 @@ export function ArticlesPage() {
   const sheetRow = liveSheetRow || lastSheetRow.current;
   const sideBlocks = useSideBlocks('articles');
   const mainBlocks = useMainBlocks('articles');
-  const widgetCtx = { tag, onTag: (slug: string) => { setTag(slug); setPage(1); } };
+  const widgetCtx = { tag, onTag: (slug: string) => { replaceFilters({ tag: slug, page: null }); } };
   const [sq, setSq] = React.useState('');
   const searchCard = (
     <form onSubmit={(e) => { e.preventDefault(); if (sq.trim()) router.push(`/search?q=${encodeURIComponent(sq.trim())}`); }} className="flex gap-2">
@@ -101,13 +103,13 @@ export function ArticlesPage() {
             <div className="flex items-center gap-1.5 px-5 py-3.5 max-md:overflow-x-auto max-md:px-3.5 max-md:py-2.5">
               <div className="seg-tabs">
                 {FEEDS.map((f) => (
-                  <button key={f.key} onClick={() => { setFeed(f.key); setPage(1); }} data-active={feed === f.key}>{f.label}</button>
+                  <button key={f.key} onClick={() => { replaceFilters({ sort: f.key, page: null }); }} data-active={feed === f.key}>{f.label}</button>
                 ))}
               </div>
               {tag ? (
                 <span className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent px-2.5 py-1 text-xs text-primary">
-                  # {tagName || tag}
-                  <button aria-label="清除标签筛选" onClick={() => { setTag(''); setPage(1); }}><X className="size-3" /></button>
+                  <span className="max-w-36 truncate"># {tagName || tag}</span>
+                  <button aria-label="清除标签筛选" onClick={() => { replaceFilters({ tag: null, page: null }); }}><X className="size-3" /></button>
                 </span>
               ) : null}
             </div>

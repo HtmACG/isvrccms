@@ -1,4 +1,5 @@
 'use client';
+import { replaceFilters, useListScroll } from '@/components/use-list-navigation';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -83,27 +84,30 @@ function SearchInner() {
   const params = useSearchParams();
   const q = (params.get('q') || '').trim();
   const [input, setInput] = React.useState(q);
-  const [tab, setTab] = React.useState<'contents' | 'users' | 'tags'>('contents');
-  const [kind, setKind] = React.useState('all');
-  const [sort, setSort] = React.useState<(typeof SORTS)[number][0]>('default');
+  const selectedTab = params.get('tab');
+  const tab = selectedTab === 'users' || selectedTab === 'tags' ? selectedTab : 'contents';
+  const kind = Object.keys(KIND_LABEL).find(key => key === params.get('kind')) || 'all';
+  const sort = SORTS.find(([key]) => key === params.get('sort'))?.[0] || 'default';
+  const composing = React.useRef(false);
   const [history, setHistory] = React.useState<string[]>([]);
   React.useEffect(() => { setHistory(readHistory()); }, [q]);
   React.useEffect(() => { setInput(q); }, [q]);
 
   const search = useQuery({
     queryKey: ['search', q],
-    queryFn: () => api<{ contents: Content[]; users: User[]; tags: Tag[] }>(`/search?q=${encodeURIComponent(q)}`),
+    queryFn: ({ signal }) => api<{ contents: Content[]; users: User[]; tags: Tag[] }>(`/search?q=${encodeURIComponent(q)}`, { signal }),
     enabled: Boolean(q),
   });
+  useListScroll(!!search.data);
   const hotTags = useQuery({ queryKey: ['search-hot-tags'], queryFn: () => api<Tag[]>('/tags'), enabled: !q, staleTime: 120_000 });
 
   const go = (term: string) => {
     const t = term.trim();
-    if (!t) return;
+    if (!t || t === q) return;
     pushHistory(t);
     router.push(`/search?q=${encodeURIComponent(t)}`);
   };
-  const submit = (e: React.FormEvent) => { e.preventDefault(); go(input); };
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (!composing.current) go(input); };
 
   const contents = search.data?.contents || [];
   const users = search.data?.users || [];
@@ -121,13 +125,13 @@ function SearchInner() {
       <div className="card-surface">
         <form onSubmit={submit} className="relative p-4 max-md:p-3">
           <SearchIcon className="pointer-events-none absolute left-7 top-1/2 size-4 -translate-y-1/2 text-muted-foreground max-md:left-6" />
-          <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="搜索内容、用户、词条" autoFocus={!q} className="h-11 w-full rounded-md border border-border bg-card pl-10 pr-24 text-sm outline-none transition-colors max-md:text-base focus:border-primary" />
+          <input onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} value={input} onChange={(e) => setInput(e.target.value)} placeholder="搜索内容、用户、词条" autoFocus={!q} className="h-11 w-full rounded-md border border-border bg-card pl-10 pr-24 text-sm outline-none transition-colors max-md:text-base focus:border-primary" />
           <button type="submit" className="absolute right-6 top-1/2 h-8 -translate-y-1/2 rounded-md bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-deep max-md:right-3 max-md:h-11 max-md:px-4 max-md:text-sm">搜索</button>
         </form>
         {q ? (
           <div className="tab-row border-b-0 px-4 max-md:px-3">
             {([['contents', '内容', contents.length], ['users', '用户', users.length], ['tags', '词条', tags.length]] as const).map(([key, label, count]) => (
-              <button key={key} onClick={() => setTab(key)} className={cn('tab-item inline-flex items-center gap-1 text-sm', tab === key && 'tab-item-active')}>
+              <button key={key} onClick={() => replaceFilters({ tab: key === 'contents' ? null : key })} className={cn('tab-item inline-flex items-center gap-1 text-sm', tab === key && 'tab-item-active')}>
                 {label}
                 {search.data ? <span className="stat-num text-xs text-muted-foreground">{count}</span> : null}
               </button>
@@ -174,13 +178,13 @@ function SearchInner() {
                 {/* 类型筛选（带计数）+ 排序 */}
                 <div className="flex flex-wrap items-center gap-1 px-3 py-2">
                   {['all', 'work', 'video', 'article'].map((k) => (
-                    <button key={k} onClick={() => setKind(k)} className={cn('stat-num rounded-md px-2.5 py-1.5 text-sm max-md:min-h-11 max-md:px-2', kind === k ? 'bg-accent font-medium text-accent-foreground' : 'text-secondary-foreground/80 hover:text-foreground')}>
+                    <button key={k} onClick={() => replaceFilters({ kind: k === 'all' ? null : k })} className={cn('stat-num rounded-md px-2.5 py-1.5 text-sm max-md:min-h-11 max-md:px-2', kind === k ? 'bg-accent font-medium text-accent-foreground' : 'text-secondary-foreground/80 hover:text-foreground')}>
                       {KIND_LABEL[k]}{search.data ? <span className="ml-1 text-xs opacity-70">{kindCount(k)}</span> : null}
                     </button>
                   ))}
                   <div className="ml-auto flex items-center gap-1 max-md:ml-0 max-md:w-full max-md:border-t max-md:border-border/60 max-md:pt-1.5">
                     {SORTS.map(([key, label]) => (
-                      <button key={key} onClick={() => setSort(key)} className={cn('rounded-md px-2 py-1 text-xs max-md:min-h-11 max-md:px-2', sort === key ? 'font-medium text-primary' : 'text-secondary-foreground/75 hover:text-foreground')}>{label}</button>
+                      <button key={key} onClick={() => replaceFilters({ sort: key === 'default' ? null : key })} className={cn('rounded-md px-2 py-1 text-xs max-md:min-h-11 max-md:px-2', sort === key ? 'font-medium text-primary' : 'text-secondary-foreground/75 hover:text-foreground')}>{label}</button>
                     ))}
                   </div>
                 </div>
