@@ -812,7 +812,28 @@ html.reading-mode [data-reading-hide] {
   .detail-actions > button { min-height: 44px; min-width: 44px; flex: 1; padding: 0; justify-content: center; border: 0; }
   .detail-actions > button span { display: none; }
   .detail-actions > span { padding-inline: 4px; }
-  #comments .seg-tabs > button { min-height: 44px; padding-inline: 10px; }
+  #comments.card-surface { margin-top: 10px; padding-top: 0; }
+  #comments .seg-tabs { padding: 2px; gap: 2px; border-radius: 7px; }
+  #comments .seg-tabs > button {
+    position: relative;
+    min-height: 26px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  /* 排序按钮视觉高度 26px，上下各扩展 9px 供触摸。 */
+  #comments .seg-tabs > button::after { content: ''; position: absolute; inset: -9px 0; }
+  .comment-guest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 8px 10px;
+  }
+  .comment-guest button { position: relative; height: 32px; width: auto; padding-inline: 10px; }
+  .comment-guest button::after { content: ''; position: absolute; inset: -7px 0; }
   .auth-sheet form input:not([type=checkbox]), .auth-sheet form button, .auth-sheet form label, .auth-sheet [role=tab] { min-height: 44px; }
   .auth-sheet [role=tablist] { height: auto; }
   .auth-sheet form button.absolute { right: 0; display: grid; place-items: center; width: 44px; }

@@ -141,6 +141,15 @@ try {
     const box=document.querySelector('#comments')?.getBoundingClientRect();
     return box && box.top >= 0 && box.top < innerHeight - 100;
   });
+  const sorting = $('#comments .seg-tabs');
+  await sorting.scrollIntoViewIfNeeded();
+  assert.ok((await sorting.boundingBox()).height <= 32);
+  for (const label of ['按时间', '按热度']) {
+    const tab = sorting.getByRole('button', { name: label });
+    const rect = await tab.boundingBox();
+    await p.touchscreen.tap(rect.x + rect.width/2, rect.y + rect.height/2 + 20);
+    await sorting.getByRole('button', { name: label, pressed: true }).waitFor();
+  }
   await p.route('**/api/boards',async route => {
     const response = await route.fetch();
     const json = await response.json();
