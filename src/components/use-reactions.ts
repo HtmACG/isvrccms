@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { toast } from 'sonner';
 import { post } from '@/lib/client';
@@ -7,6 +8,7 @@ import type { Content } from '@/lib/types';
 
 // 每次操作只回滚自己负责的字段，点赞和收藏可以同时进行。
 export function useReactions(content: Content | null, update: (patch: Partial<Content>) => void) {
+  const cache = useQueryClient();
   const pending = useRef(new Set<string>());
   return async (action: 'like' | 'favorite') => {
     if (!content) return;
@@ -24,6 +26,8 @@ export function useReactions(content: Content | null, update: (patch: Partial<Co
       const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>(
         '/interactions', { action, targetId: content.id, active: !was });
       apply(Boolean(like ? data.liked : data.favorited), data.count);
+      void cache.invalidateQueries({ queryKey: ['me-list', like ? 'likes' : 'favorites'] });
+      void cache.invalidateQueries({ queryKey: ['profile'] });
     } catch (error) {
       apply(was, count);
       toast.error((error as Error).message);

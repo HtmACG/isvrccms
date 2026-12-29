@@ -17,7 +17,7 @@ import { MainBlocks, WidgetList, useMainBlocks, useSideBlocks } from '@/componen
 import { StickySide } from '@/components/site/sticky-side';
 import { BannerGridSkeleton, BlocksSkeleton, PostListSkeleton } from '@/components/skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState, ListEnd } from '@/components/empty-state';
+import { EmptyState, ListEnd, ListMore } from '@/components/empty-state';
 import { BoardIcon } from '@/lib/board-icon';
 import { useNearView } from '@/components/use-near-view';
 import { Button } from '@/components/ui/button';
@@ -307,9 +307,7 @@ function HomeFeedInner() {
               </div>
             )}
           </div>
-          {feed.hasNextPage ? (
-            <button disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()} className="card-surface mt-4 min-h-11 w-full py-2.5 text-sm text-secondary-foreground hover:text-primary">{feed.isFetchingNextPage ? '加载中…' : feed.isFetchNextPageError ? '加载失败，点击重试' : '加载更多'}</button>
-          ) : items.length ? <div className="pt-3"><ListEnd /></div> : null}
+          {feed.hasNextPage ? <ListMore query={feed} /> : items.length ? <div className="pt-3"><ListEnd /></div> : null}
 
         </div>
         <StickySide className="hidden space-y-3 lg:sticky lg:block lg:self-start">
