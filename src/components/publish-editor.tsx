@@ -20,6 +20,7 @@ import { isCreatorAccount } from '@/lib/roles';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, patch, post } from '@/lib/client';
 import type { Content } from '@/lib/types';
+import { manuscriptTags } from '@/lib/publication';
 import { cn } from '@/lib/utils';
 import { MEDIA_WIDTHS, thumbSrcSet } from '@/lib/thumb';
 
@@ -74,6 +75,16 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
   const [visibility, setVisibility] = React.useState('public');
   const [declaration, setDeclaration] = React.useState('');
   const [scheduledAt, setScheduledAt] = React.useState('');
+  const videoInput = React.useRef<HTMLInputElement>(null);
+  const tagsInput = React.useRef<HTMLInputElement>(null);
+  const [fieldError, setFieldError] = React.useState<{ field: 'tags' | 'video'; message: string } | null>(null);
+  function invalid(field: 'tags' | 'video', message: string) {
+    setFieldError({ field, message });
+    const input = field === 'video' ? videoInput.current : tagsInput.current;
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: 'center' });
+    return false;
+  }
   const [saving, setSaving] = React.useState(false);
   const [uploadProgress, setUploadProgress] = React.useState('');
   const uploading = !!uploadProgress;
@@ -514,18 +525,28 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
   const submit = async (status: 'published' | 'draft', redirectTo?: string): Promise<boolean> => {
     if (!user || saving || uploadLock.current || bypassRef.current) return false;
     if (sourceId && !original) return false;
+    const parsed = manuscriptTags(tags.split(/[,，]/));
+    const video = type === 'video' || original?.video_url ? videoUrl.trim() : '';
     if (status !== 'draft') {
       if (!title.trim()) { toast.error('请填写标题'); return false; }
-      if (kind !== 'work' && !(editorRef.current?.innerText || content).trim()) { toast.error('请填写正文'); return false; }
-      if (kind === 'work' && !images.length) { toast.error('请至少上传一张图片'); return false; }
-      if (original?.status === 'published' && !window.confirm('提交修改后，如需复审，原稿将在审核期间暂时不可见。继续提交？')) return false;
+      if (type === 'video' && !video) return invalid('video', '请上传视频或填写视频地址');
+      if ((type === 'post' || type === 'article') && !(editorRef.current?.innerText ?? content).trim()) { toast.error('请填写正文'); return false; }
+      if (type === 'work' && !images.length) { toast.error('请至少上传一张图片'); return false; }
     } else if (!canDraft) return false;
+    if (video) {
+      try {
+        if (!/^(https?:\/\/|\/(?!\/))/i.test(video)) return invalid('video', '请填写有效的视频地址');
+        new URL(video, window.location.origin);
+      } catch { return invalid('video', '请填写有效的视频地址'); }
+    }
+    if (parsed.error) return invalid('tags', parsed.error);
+    if (original?.status === 'published' && !window.confirm('提交修改后，如需复审，原稿将在审核期间暂时不可见。继续提交？')) return false;
     setSaving(true);
     try {
       const payload = {
-        type: kind === 'video' ? 'video' : type, format: kind === 'video' ? 'video' : kind === 'article' ? 'article' : kind === 'work' ? 'image' : 'words',
-        title, content: serializeContent(), summary, images, cover, videoUrl, categoryId: categoryId ? Number(categoryId) : null, boardId: boardId ? Number(boardId) : null,
-        tags: tags.split(/[,，]/).map((x) => x.trim()).filter(Boolean).slice(0, 8), location, allowComment, visibility, status, declaration, scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+        type, format: type === 'work' ? 'image' : type === 'post' ? 'words' : type,
+        title, content: serializeContent(), summary, images, cover, videoUrl: video, categoryId: categoryId ? Number(categoryId) : null, boardId: boardId ? Number(boardId) : null,
+        tags: parsed.tags, location, allowComment, visibility, status, declaration, scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
       };
       const item = editId ? await patch<Content>(`/contents/${editId}`, { ...payload, revision: original?.revision }) : await post<Content>('/contents', payload);
       void client.invalidateQueries();
@@ -571,7 +592,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
       <div inert={saving || (!!sourceId && !editLoaded)} aria-busy={!!sourceId && !editLoaded} className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_248px] lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-3">
           <div className="card-surface p-4">
-            <div className="flex gap-1">{typeTabs.map((t) => <button key={t.key} onClick={() => setType(t.key)} className={cn('rounded-md px-3 py-1.5 text-xs max-md:py-2', type === t.key ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground')}>{t.label}</button>)}</div>
+            <div className="flex gap-1">{typeTabs.filter(t => !original || original.type === t.key).map((t) => <button key={t.key} disabled={uploading} onClick={() => { setType(t.key); setFieldError(null); }} className={cn('rounded-md px-3 py-1.5 text-xs max-md:py-2', type === t.key ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground')}>{t.label}</button>)}</div>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="请输入标题（必填）" maxLength={255} className="mt-3 h-11 border-0 bg-muted/60 text-base font-medium focus:ring-0" />
             {kind !== 'work' ? (
               <>
@@ -647,7 +668,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
 
                 </div>
                 <div className="relative" ref={wrapRef}>
-                  <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={onEditorInput} onKeyDown={onEditorKeyDown} onClick={onEditorClick} data-placeholder="写点什么吧..." role="textbox" aria-label="正文" aria-multiline="true" className="rich-text min-h-[420px] py-3 outline-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]" />
+                  <div ref={editorRef} contentEditable suppressContentEditableWarning onInput={onEditorInput} onKeyDown={onEditorKeyDown} onClick={onEditorClick} data-placeholder={type === 'video' ? '视频介绍（选填）' : '写点什么吧...'} role="textbox" aria-label="正文" aria-multiline="true" className="rich-text min-h-[420px] py-3 outline-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]" />
                   {selImg && imgBox ? (
                     <>
                       <span className="pointer-events-none absolute z-10 rounded border border-primary/60" style={{ left: imgBox.left - imgBox.w, top: imgBox.top - imgBox.h, width: imgBox.w, height: imgBox.h }} />
@@ -658,8 +679,13 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
                 </div>
               </>
             ) : null}
-            {kind === 'video' || type === 'video' ? (
-              <div className="mt-3 space-y-2"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground"><VideoIcon className="size-4" />上传视频文件<input type="file" disabled={uploading || saving} accept="video/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'video')} /></label>{videoUrl ? <p className="truncate text-xs text-emerald-600">已上传：{videoUrl}</p> : <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="或填写视频外链地址" />}</div>
+            {type === 'video' ? (
+              <div className="mt-3 space-y-2"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground"><VideoIcon className="size-4" />上传视频文件<input type="file" disabled={uploading || saving} accept="video/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'video')} /></label>
+                <Input ref={videoInput} value={videoUrl} aria-label="视频地址" disabled={uploading}
+                  aria-invalid={fieldError?.field === 'video'} aria-describedby={fieldError?.field === 'video' ? 'video-error' : undefined}
+                  onChange={e => { setVideoUrl(e.target.value); setFieldError(null); }} placeholder="或填写视频外链地址" />
+                {fieldError?.field === 'video' && <p id="video-error" role="alert" className="text-xs text-destructive">{fieldError.message}</p>}
+              </div>
             ) : null}
             {kind === 'post' && !creator ? (
               <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
@@ -682,8 +708,13 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
               <label className="mt-3 block text-xs text-muted-foreground">社区板块</label>
               <SelectField label="社区板块" value={boardId} onChange={setBoardId} options={[{ value: '', label: '不归属板块' }, ...boards.map(b => ({ value: String(b.id), label: b.name }))]} className="mt-1" />
             </>) : null}
-            <label className="mt-3 block text-xs text-muted-foreground">标签（逗号分隔）</label>
-            <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="插画, 日常" className="mt-1 text-sm" />
+            <div className="mt-3">
+              <label htmlFor="post-tags" className="block text-xs text-muted-foreground">标签（逗号分隔）</label>
+              <Input id="post-tags" ref={tagsInput} value={tags} onChange={e => { setTags(e.target.value); setFieldError(null); }}
+                aria-invalid={fieldError?.field === 'tags'} aria-describedby={fieldError?.field === 'tags' ? 'tags-error' : undefined}
+                placeholder="插画, 日常" className="mt-1 text-sm" />
+              {fieldError?.field === 'tags' && <p id="tags-error" role="alert" className="mt-1 text-xs text-destructive">{fieldError.message}</p>}
+            </div>
             <label className="mt-3 block text-xs text-muted-foreground">位置</label>
             <div className="relative mt-1"><MapPin className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="所在位置（选填）" className="pl-8 text-sm" /></div>
             <label className="mt-3 block text-xs text-muted-foreground">可见范围</label>
