@@ -21,7 +21,8 @@ import { StickySide } from '@/components/site/sticky-side';
 import { UserBadges } from '@/components/user-badges';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { api, del } from '@/lib/client';
+import { replaceFilters, useListNavigation, useListScroll } from '@/components/use-list-navigation';
+import { api, ApiError } from '@/lib/client';
 import type { Content } from '@/lib/types';
 import { cn, formatCount, formatDateTime, timeAgo } from '@/lib/utils';
 import { EmptyState, ListRetry } from '@/components/empty-state';
@@ -52,19 +53,26 @@ function CardTitle({ children }: { children: React.ReactNode }) {
 }
 
 export default function CreatorPage() {
+  return <React.Suspense fallback={<div className="page-wrap py-4" aria-busy="true" />}><CreatorContent /></React.Suspense>;
+}
+
+function CreatorContent() {
   const cache = useQueryClient();
   const manager = React.useRef<HTMLDivElement>(null);
   const [deleting, setDeleting] = React.useState(false);
   const { user, loading } = useAuth();
   const { openLogin } = useLoginDialog();
   const { open: openMessage } = useMessageDialog();
-  const [page, setPage] = React.useState(1);
-  const [tab, setTab] = React.useState('all');
+  const { params, page } = useListNavigation();
+  const status = params.get('status');
+  const tab = status && Object.hasOwn(statusMeta, status) ? status : 'all';
   const q = useQuery({
     queryKey: ['creator', user?.id, tab, page],
     queryFn: ({ signal }) => api<{ total: number; stats: any; contents: Content[]; profile: any; recentComments: any[]; notices: any[]; recentFans: any[] }>('/creator?status=' + tab + '&page=' + page, { signal }),
     enabled: Boolean(user),
+    staleTime: 0,
   });
+  useListScroll(!!q.data);
   // 需登录页面：未登录直接唤起登录弹窗（每次进入只弹一次，关闭后不立即重弹）
   const askedLogin = React.useRef(false);
   React.useEffect(() => {
@@ -80,24 +88,25 @@ export default function CreatorPage() {
   const list = q.data?.contents ?? [];
   const pages = Math.max(1, Math.ceil((q.data?.total ?? 0) / pageSize));
   const changePage = React.useCallback((next: number) => {
-    setPage(next);
+    replaceFilters({ page: next });
     manager.current?.scrollIntoView({ block: 'start' });
   }, []);
   // 根据服务端当前分类的实际总数回退，兼顾末页删除和其他窗口的修改。
   React.useEffect(() => {
     if (q.isSuccess && !q.isFetching && page > pages) changePage(pages);
   }, [q.isSuccess, q.isFetching, page, pages, changePage]);
-  const remove = async (id: number) => {
+  const remove = async (item: Content) => {
     if (deleting || !confirm('确定删除这篇内容吗？')) return;
     setDeleting(true);
     try {
-      await del(`/contents/${id}`);
+      await api(`/contents/${item.id}`, { method: 'DELETE', headers: { 'X-Content-Revision': String(item.revision) } });
       await Promise.all([
         cache.invalidateQueries({ queryKey: ['creator', user?.id] }),
         cache.invalidateQueries({ queryKey: ['me-list', 'drafts', user?.id] }),
       ]);
       toast.success('已删除');
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) await q.refetch();
       toast.error((e as Error).message);
     } finally { setDeleting(false); }
   };
@@ -173,7 +182,7 @@ export default function CreatorPage() {
             </div>
             <div className="flex flex-wrap items-center gap-x-5 px-4 max-md:gap-x-3 max-md:px-3" role="tablist">
               {tabs.map(([key, label, count]) => (
-                <button key={key} role="tab" aria-selected={tab === key} onClick={() => { setPage(1); setTab(key); }} className={cn('tab-item inline-flex min-h-11 items-center text-sm max-md:py-1 max-md:text-[13px] [&::after]:bottom-0', tab === key && 'tab-item-active')}>
+                <button key={key} role="tab" aria-selected={tab === key} onClick={() => { replaceFilters({ page: 1, status: key === 'all' ? null : key }); }} className={cn('tab-item inline-flex min-h-11 items-center text-sm max-md:py-1 max-md:text-[13px] [&::after]:bottom-0', tab === key && 'tab-item-active')}>
                   {label}{count != null ? <span className="stat-num ml-1 text-xs font-normal text-muted-foreground">{formatCount(Number(count))}</span> : null}
                 </button>
               ))}
@@ -218,7 +227,7 @@ export default function CreatorPage() {
                           </Button>
                         )}
                         <Button variant="ghost" size="sm" className="w-11 px-0 text-muted-foreground hover:text-rose-600 max-lg:h-11"
-                          disabled={deleting} onClick={() => remove(item.id)} aria-label="删除"><Trash2 /></Button>
+                          disabled={deleting} onClick={() => remove(item)} aria-label="删除"><Trash2 /></Button>
                       </div>
                     </div>
                   );

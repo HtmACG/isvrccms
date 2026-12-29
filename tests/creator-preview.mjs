@@ -106,6 +106,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log('首次请求失败、重试和八档布局通过');
     await page.setViewportSize({ width: 320, height: 640 });
     await tab.click();
+    // “全部稿件”中也有同名草稿，先等筛选真正切换再核对首行。
+    await page.getByRole('tab', { name: /草稿箱/, selected: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('status'), 'draft');
     await rows.filter({ hasText: drafts[0].title }).waitFor();
     const first = rows.first();
     assert.equal(await first.locator('a').first().getAttribute('href'), await first.locator('[aria-label="编辑"]').getAttribute('href'));

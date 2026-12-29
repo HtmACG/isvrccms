@@ -80,6 +80,8 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
     return <DetailError error={detail.error} retry={() => void detail.refetch()} login={() => openLogin()} />;
   }
   const author = content.author;
+  const published = content.status === 'published';
+  const displayTime = published && content.published_at ? formatDate(content.published_at) : '创建于 ' + formatDate(content.created_at);
   const act = (action: 'like' | 'favorite') => {
     if (!user) return openLogin();
     void react(action);
@@ -103,7 +105,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   };
   return (
     <div className={cn('page-wrap content-view py-4', reading && 'reading-wrap')} data-reading-active={reading ? 'true' : undefined}>
-      <FloatingActions
+      {published && <FloatingActions
         content={{ ...content, comment_count: commentCount }}
         onLike={() => act('like')}
         onFavorite={() => act('favorite')}
@@ -111,7 +113,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
         onReport={() => setReportOpen(true)}
         reading={canRead ? reading : undefined}
         onToggleReading={canRead ? () => setReading((v) => !v) : undefined}
-      />
+      />}
       <div className={cn('grid gap-4', !reading && sideBlocks.length && 'lg:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0">
           <div className={cn('card-surface p-4 sm:p-5', reading && 'reading-card')}>
@@ -133,10 +135,10 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
             {isVideo ? (
               <>
                 <VideoPlayer src={content.video_url!} poster={content.cover || undefined} className="aspect-video w-full" />
-                <h1 className="mt-4 text-[18px] font-bold leading-7 sm:text-[20px]">{content.title}</h1>
+                <h1 className="mt-4 text-[18px] font-semibold leading-7 [overflow-wrap:anywhere] sm:text-[20px]">{content.title}</h1>
                 <p className="stat-num mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1"><Eye className="size-3.5" />{formatCount(content.view_count)} 播放</span>
-                  <span>·</span><span>{formatDate(content.published_at)}</span>
+                  <span>·</span><span>{displayTime}</span>
                   {content.ip_location ? <><span>·</span><span>IP属地：{content.ip_location}</span></> : null}
                   {content.location ? <><span>·</span><span>{content.location}</span></> : null}
                 </p>
@@ -148,7 +150,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 <div className="flex items-center gap-1.5">
                   <Link href={`/furid/${author?.fur_id}`} className="truncate text-sm font-medium hover:text-primary">{author?.nickname}</Link>
                 </div>
-                <p className="text-xs text-muted-foreground">{isVideo ? (author?.bio || '创作者') : `${formatDate(content.published_at)}${content.ip_location ? ` · IP属地：${content.ip_location}` : ''}${content.location ? ` · ${content.location}` : ''}`}</p>
+                <p className="text-xs text-muted-foreground">{isVideo ? (author?.bio || '创作者') : `${displayTime}${content.ip_location ? ` · IP属地：${content.ip_location}` : ''}${content.location ? ` · ${content.location}` : ''}`}</p>
               </div>
               {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-xs max-md:relative max-md:h-7 max-md:shrink-0 max-md:rounded-md max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 max-md:bg-accent max-md:text-xs max-md:text-primary-ink" aria-pressed={!!author.followed} onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
               <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:grid max-md:size-11 max-md:shrink-0 max-md:place-items-center max-md:p-0 max-md:active:bg-muted" onClick={() => setReportOpen(true)} aria-label="更多操作"><MoreHorizontal className="size-4" /></button>
@@ -201,13 +203,13 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 {content.tags?.map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="chip px-2 py-1 hover:text-primary max-md:px-2.5 max-md:py-1.5">#{tag.name}</Link>)}
               </div>
             ) : null}
-            <div className="detail-actions mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
+            {published && <div className="detail-actions mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
               {(site?.features.like !== false || content.liked) && <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />}
               {(site?.features.favorite !== false || content.favorited) && <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />}
               <ActionButton icon={<MessageCircle className="size-4" />} count={commentCount} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
               {(site?.features.share !== false) && <ActionButton icon={<Share2 className="size-4" />} count={content.share_count} label="分享" onClick={share} />}
               {!isVideo ? <span className="stat-num ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground"><Eye className="size-3.5" />{formatCount(content.view_count)}</span> : null}
-            </div>
+            </div>}
           </div>
           {/* 文章页脚：上一篇 / 下一篇（评论区上方），按发布时间相邻的公开文章 */}
           {type === 'article' && (detail.data?.prev || detail.data?.next) ? (
@@ -228,8 +230,8 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
           ) : null}
           <div data-reading-hide>
             <MainBlocks page={pageKey} ctx={widgetCtx} className="mt-4" />
-            {site?.features.vote !== false && detail.data?.vote ? <VoteBox vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
-            <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} />
+            {site?.features.vote !== false && detail.data?.vote ? <VoteBox readOnly={!published} vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
+            {published && <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} />}
           </div>
         </div>
         {/* 侧栏小工具只在桌面显示；手机模式（<lg 单栏）隐藏，避免掉到评论区下方占屏；阅读模式一并隐藏 */}
@@ -245,10 +247,6 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   );
 }
 
-function contentHref(content: Content) {
-  return content.type === 'article' ? `/article/${content.slug}` : content.type === 'work' ? `/work/${content.id}` : content.type === 'video' ? `/video/${content.id}` : `/detail/${content.id}`;
-}
-
 function ActionButton({ icon, count, label, active, onClick }: { icon: React.ReactNode; count: number; label: string; active?: boolean; onClick: () => void }) {
   return (
     <button aria-label={label} aria-pressed={active} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 min-h-9 rounded-md px-2.5 text-sm text-secondary-foreground transition-colors hover:bg-muted hover:text-primary-ink max-md:min-h-9 max-md:px-3.5 max-md:text-sm max-md:active:bg-muted/50', active && 'bg-accent text-primary-ink')}>
@@ -257,7 +255,7 @@ function ActionButton({ icon, count, label, active, onClick }: { icon: React.Rea
   );
 }
 
-function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
+function VoteBox({ vote, onVoted, readOnly }: { vote: any; readOnly: boolean; onVoted?: () => void }) {
   const { user } = useAuth();
   const site = useSite();
   const [selected, setSelected] = React.useState<number[]>(vote.voted || []);
@@ -280,14 +278,14 @@ function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
         {vote.options.map((option: any) => {
           const percent = total ? Math.round((option.vote_count / total) * 100) : 0;
           return (
-            <button key={option.id} onClick={() => !voted && setSelected(vote.vote_type === 'single' ? [option.id] : (s) => s.includes(option.id) ? s.filter((x) => x !== option.id) : [...s, option.id])} className={cn('relative w-full overflow-hidden rounded-md border px-3 py-2.5 text-left text-xs', selected.includes(option.id) ? 'border-primary text-primary' : 'border-border')}>
+            <button key={option.id} disabled={readOnly} onClick={() => !voted && setSelected(vote.vote_type === 'single' ? [option.id] : (s) => s.includes(option.id) ? s.filter((x) => x !== option.id) : [...s, option.id])} className={cn('relative w-full overflow-hidden rounded-md border px-3 py-2.5 text-left text-xs', selected.includes(option.id) ? 'border-primary text-primary' : 'border-border')}>
               <span className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${percent}%` }} />
               <span className="stat-num relative flex justify-between"><span>{option.text}</span><span className="text-muted-foreground">{percent}%</span></span>
             </button>
           );
         })}
       </div>
-      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground"><span>{total} 人参与{vote.deadline ? ` · ${formatDate(vote.deadline)} 截止` : ''}</span>{!voted ? <Button size="sm" onClick={submit}>投票</Button> : <span>已投票</span>}</div>
+      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground"><span>{total} 人参与{vote.deadline ? ` · ${formatDate(vote.deadline)} 截止` : ''}</span>{!readOnly && (!voted ? <Button size="sm" onClick={submit}>投票</Button> : <span>已投票</span>)}</div>
     </div>
   );
 }

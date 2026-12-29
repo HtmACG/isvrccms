@@ -155,6 +155,14 @@ export async function editContent(request: NextRequest, viewer: SessionUser, id:
   return (await publishContent(request,viewer,data,'web',row)).item;
 }
 
+// 旧客户端不发送版本号，仍按原有规则处理。新客户端的确认只对所见版本有效。
+export function deletionRevision(request: NextRequest) {
+  const value = request.headers.get('x-content-revision');
+  if (value === null) return null;
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw new ApiError(400, '无效稿件版本');
+  return Number(value);
+}
+
 /** 删除内容（软删除）：内容作者或管理员可删除；id 同时兼容 slug */
 export async function deleteContent(request: NextRequest, viewer: SessionUser, idOrSlug: string, source: PublishSource = 'web') {
   const byId = /^\d+$/.test(idOrSlug);
@@ -164,6 +172,8 @@ export async function deleteContent(request: NextRequest, viewer: SessionUser, i
   if (!row || row.deleted_at) throw new ApiError(404, '内容不存在或已删除', 'not_found');
   const privileged = source === 'web' && await hasPerm(viewer, 'content:delete');
   if (row.user_id !== viewer.id && !privileged) throw new ApiError(403, '没有权限删除该内容', 'forbidden');
+  const expected = deletionRevision(request);
+  if (expected !== null && expected !== row.revision) throw conflict();
   if (!privileged && !truthy((await getSettings()).post_delete_enable, true)) throw new ApiError(403, '平台已关闭作者自行删除内容', 'forbidden');
   await withTransaction(async conn => {
     const [changed] = await conn.execute<ResultSetHeader>("UPDATE contents SET review_required=IF(status='offline',1,review_required),deleted_at=NOW(), scheduled_at=NULL,revision=revision+1,status='offline' WHERE id=? AND revision=? AND deleted_at IS NULL", [row.id,row.revision]);

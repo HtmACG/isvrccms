@@ -51,6 +51,8 @@ await withSite(async ({ sql, writer, other, editor, guest, admin, prefix, seed }
         const row = p.locator('.el-table__row').filter({hasText:title});
         const [popup] = await Promise.all([p.waitForEvent('popup'), row.getByRole('button',{name:'查看'}).click()]);
         await popup.waitForURL('**/video/'+id+'?preview=1');
+        assert.equal(await popup.locator('.detail-actions,#comments').count(),0);
+        assert.match(await popup.locator('.content-view').innerText(),/创建于/);
         await popup.locator('video').evaluate(async el => { el.muted=true; await el.play(); });
         await popup.waitForFunction(() => document.querySelector('video')?.currentTime > 0.2);
         await popup.close();
@@ -88,6 +90,10 @@ await withSite(async ({ sql, writer, other, editor, guest, admin, prefix, seed }
       await route.continue();
     });
     await reject.click();
+    await dialog.locator('textarea').fill('请'.repeat(201));
+    await dialog.getByRole('button',{name:'驳回',exact:true}).click();
+    await dialog.getByText('驳回原因不能超过 200 字').waitFor();
+    assert.equal(calls,0);
     await dialog.locator('textarea').fill('补充署名');
     const confirm = dialog.getByRole('button',{name:'驳回',exact:true});
     await confirm.click();

@@ -10,11 +10,12 @@ import { ResPage } from "@/api/interface";
 /** 分页列表适配：Geeker pageNum/pageSize → 后端 page/limit；items/pagination → list/total（供 ProTable/useTable 使用） */
 export const cmsPage = async <T = any>(resource: string, params: any = {}): Promise<{ data: ResPage<T> }> => {
   const { pageNum, pageSize, ...rest } = params;
+  const manuscript = resource === "contents" || resource === "recycle";
   const res = await http.get<{ items: T[]; pagination: { page: number; limit: number; total: number } }>(`/admin/${resource}`, {
     page: pageNum,
     limit: pageSize,
     ...rest
-  }, { inlineError: resource === "contents" || resource === "recycle" });
+  }, manuscript ? { inlineError: true, loading: false, cancel: false } : {});
   return {
     data: {
       list: res.data.items,
@@ -35,7 +36,8 @@ export const cmsCreate = <T = any>(resource: string, body: any) => http.post<T>(
 export const cmsUpdate = <T = any>(resource: string, id: number | string, body: any) => http.patch<T>(`/admin/${resource}/${id}`, body);
 
 /** 删除 */
-export const cmsDelete = <T = any>(resource: string, id: number | string) => http.delete<T>(`/admin/${resource}/${id}`);
+export const cmsDelete = <T = any>(resource: string, id: number | string, revision?: number) =>
+  http.delete<T>(`/admin/${resource}/${id}`, undefined, revision === undefined ? {} : { headers: { "X-Content-Revision": String(revision) } });
 
 /** 仪表盘总览 */
 export const getOverviewApi = () => http.get<any>(`/admin/overview`);

@@ -20,7 +20,7 @@ await withSite(async ({seed, editor, admin, writer}) => {
   await row(items[0].title).waitFor();
   const next = p.locator('.el-pagination .btn-next');
   const button = name => p.getByRole('button',{name,exact:true}).first();
-  const search = p.getByPlaceholder('标题 / 作者昵称');
+  const search = p.getByPlaceholder('标题或作者');
   await search.fill('写生');
   await button('搜索').click();
   await p.waitForLoadState('networkidle');
@@ -70,4 +70,63 @@ await withSite(async ({seed, editor, admin, writer}) => {
   await recycle.close();
   assert.deepEqual(errors,[]);
   console.log('审核与回收站末页回退、取消旧状态、409 刷新、503 同页重试、403 清除旧记录、状态筛选通过');
+});
+
+// 旧响应、旧页面和并发审核不能覆盖较新的筛选或稿件。
+await withSite(async ({seed, writer, admin, editor, sql}) => {
+  for (let i=0; i<11; i++) await seed('post','pending','普通稿 '+i);
+  const film = await seed('video','pending','海边短片');
+  const work = await seed('work','pending','水彩画集');
+  const p = await editor.page(390,844);
+  await p.goto('/admin/#/audit/content');
+  await p.locator('.el-table__row').first().waitFor();
+  await p.locator('.btn-next').click();
+  await p.getByText(film.title,{exact:true}).waitFor();
+  let release, started;
+  const hold = new Promise(resolve => {release=resolve;});
+  const slow = new Promise(resolve => {started=resolve;});
+  await p.route('**/api/admin/contents?*',async r=>{
+    const args = new URL(r.request().url()).searchParams;
+    assert.equal(args.get('page'),'1');
+    if (args.get('type')==='video') {
+      const res = await r.fetch();
+      started();
+      await hold;
+      await r.fulfill({response:res});
+    } else await r.continue();
+  });
+  await p.locator('.el-radio-button').filter({hasText:'视频'}).click();
+  await Promise.race([slow, p.waitForTimeout(4500).then(()=>{throw Error('未发起视频查询');})]);
+  await p.locator('.el-radio-button').filter({hasText:'图文'}).click();
+  await p.getByText(work.title,{exact:true}).waitFor();
+  release();
+  await p.waitForLoadState('networkidle');
+  assert.equal(await p.getByText(film.title,{exact:true}).count(),0);
+  await p.getByText(work.title,{exact:true}).waitFor();
+  await p.getByPlaceholder('标题或作者').fill('空列表测试');
+  await p.getByPlaceholder('标题或作者').press('Enter');
+  await p.getByText('暂无数据',{exact:true}).waitFor();
+  await p.close();
+
+  const draft = await seed('post','draft','另一页正在编辑的草稿');
+  const author = await writer.page(390,844);
+  await author.goto('/content?status=draft');
+  await author.locator('.creator-row').filter({hasText:draft.title}).waitFor();
+  const api = '/api/contents/'+draft.id;
+  const title = '另一页已保存的新内容';
+  assert.equal((await writer.call(api,'PATCH',{title,revision:1})).status,200);
+  author.once('dialog',d=>d.accept());
+  const [response] = await Promise.all([
+    author.waitForResponse(r=>r.request().method()==='DELETE'),
+    author.locator('.creator-row').filter({hasText:draft.title}).getByRole('button',{name:'删除'}).click(),
+  ]);
+  assert.equal(response.status(),409);
+  await author.locator('.creator-row').filter({hasText:title}).waitFor();
+  await author.close();
+  assert.equal((await admin.call('/api/admin/contents/'+draft.id,'DELETE')).status,200);
+  const stale = await admin.call('/api/admin/recycle','POST',{id:draft.id,revision:1,action:'restore'});
+  assert.equal(stale.status,409);
+  const [saved] = await sql('SELECT title,revision,deleted_at FROM contents WHERE id=?',[draft.id]);
+  assert.ok(saved.deleted_at && saved.revision===3 && saved.title===title);
+  console.log('第 2 页切换类型、乱序响应、搜索空态、两页编辑与过期恢复通过');
 });
