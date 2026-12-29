@@ -121,12 +121,12 @@ export function VideoGridSkeleton({ count = 6 }: { count?: number }) {
 
 /** 侧栏小工具内部的行骨架 */
 /** 侧栏组件行骨架：形状与各 widget 真实行一一对应
- *  rank=榜单标记+单行标题+右侧时间（热门文章/视频）；post=榜单标记+两行+时间（热门帖子/随便看看）；
+ *  rank=榜单标记+单行标题+右侧时间（热门文章/视频）；post=排名和帖子，random=推荐和缩略图；
  *  comment=圆头像+昵称时间行+两行正文+来源（最近评论）；avatar=圆头像+两行（实时动态） */
-export function WidgetRowsSkeleton({ rows = 4, variant = 'plain', avatar = false }: { rows?: number; variant?: 'plain' | 'rank' | 'post' | 'comment' | 'avatar'; avatar?: boolean }) {
+export function WidgetRowsSkeleton({ rows = 4, variant = 'plain', avatar = false }: { rows?: number; variant?: 'plain' | 'rank' | 'post' | 'random' | 'comment' | 'avatar'; avatar?: boolean }) {
   const v = avatar ? 'avatar' : variant;
   return (
-    <div className={v === 'post' ? 'space-y-2.5' : v === 'avatar' ? 'space-y-3' : ''}>
+    <div className={v === 'post' || v === 'random' ? 'space-y-3' : v === 'avatar' ? 'space-y-3' : ''}>
       {Array.from({ length: rows }, (_, i) =>
         v === 'rank' ? (
           <div key={i} className="flex items-center gap-2 border-b border-border/60 py-1.5 last:border-0">
@@ -134,14 +134,15 @@ export function WidgetRowsSkeleton({ rows = 4, variant = 'plain', avatar = false
             <Skeleton className="h-3.5 min-w-0 flex-1" style={{ maxWidth: `${78 - (i % 3) * 14}%` }} />
             <Skeleton className="h-3 w-9 shrink-0" />
           </div>
-        ) : v === 'post' ? (
-          <div key={i} className="flex items-start gap-2.5">
-            <Skeleton className="size-5 shrink-0 rounded-[5px]" />
+        ) : v === 'post' || v === 'random' ? (
+          <div key={i} className="flex min-h-11 gap-2">
+            {v === 'post' && <Skeleton className="mt-1 size-4 shrink-0" />}
             <div className="min-w-0 flex-1">
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="mt-1 h-2.5 w-2/3" />
+              <Skeleton className="h-4 w-full" />
+              {v === 'random' && <Skeleton className="mt-2 h-3 w-4/5" />}
+              <Skeleton className="mt-2 h-3 w-1/2" />
             </div>
-            <Skeleton className="h-2.5 w-8 shrink-0" />
+            {v === 'random' && <Skeleton className="size-14 shrink-0 rounded-lg" />}
           </div>
         ) : v === 'comment' ? (
           <div key={i} className="flex gap-2.5 border-b border-border/60 py-2.5 last:border-0">
@@ -176,7 +177,7 @@ export function WidgetRowsSkeleton({ rows = 4, variant = 'plain', avatar = false
 }
 
 /** 单个侧栏工具卡骨架：卡片 p-3.5 + 标题行（mb-2.5 border-b pb-2）+ 按 widget 类型的行骨架 */
-export function SideWidgetSkeleton({ rows = 4, variant = 'plain', avatar = false }: { rows?: number; variant?: 'plain' | 'rank' | 'post' | 'comment' | 'avatar'; avatar?: boolean }) {
+export function SideWidgetSkeleton({ rows = 4, variant = 'plain', avatar = false }: { rows?: number; variant?: 'plain' | 'rank' | 'post' | 'random' | 'comment' | 'avatar'; avatar?: boolean }) {
   return (
     <div className="card-surface p-3.5">
       <div className="mb-2.5 flex items-center gap-1.5 border-b border-border pb-2">
@@ -288,7 +289,7 @@ export function BlockSkeleton({ block }: { block: BlockItem }) {
       return <SideWidgetSkeleton rows={rows} variant="comment" />;
     case 'hot-posts':
     case 'random':
-      return <SideWidgetSkeleton rows={rows} variant="post" />;
+      return <SideWidgetSkeleton rows={rows} variant={block.type === 'random' ? 'random' : 'post'} />;
     case 'live':
       return <SideWidgetSkeleton rows={rows} variant="avatar" />;
     case 'toc':
