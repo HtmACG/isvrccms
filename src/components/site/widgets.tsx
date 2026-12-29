@@ -243,7 +243,7 @@ function HotPostsWidget({ block, siblings }: { block: BlockItem; siblings: Block
   const q = useQuery(postListQuery(block, siblings));
   const rows = q.data?.items.slice(0, limit) || [];
   return (
-    <Shell title={listTitle(block, '帖子')} loading={q.isLoading}
+    <Shell title={listTitle(block, '帖子')} loading={q.isLoading} className="sidebar-stories"
       icon={(!block.sort || block.sort === 'hot') && <Flame aria-hidden className="size-4 shrink-0 text-orange-500" />}>
       {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
         <ol className="space-y-2.5">
@@ -509,7 +509,7 @@ function RandomWidget({ block, siblings, home }: { block: BlockItem; siblings: B
   const rows = Array.from({ length: Math.min(limit, pool.length) }, (_, i) => pool[(offset + i) % pool.length]);
   if (!loading && !rows.length && ranked.size) return null;
   return (
-    <Shell title={block.title || '随便看看'} loading={loading} className="sidebar-recommendations"
+    <Shell title={block.title || '随便看看'} loading={loading} className="sidebar-stories"
       icon={<Compass aria-hidden className="size-4 shrink-0 text-primary" />}
       extra={showShuffle && pool.length > limit && (
         <button type="button" onClick={() => setOffset(n => (n + limit) % pool.length)}
@@ -527,15 +527,13 @@ function RandomWidget({ block, siblings, home }: { block: BlockItem; siblings: B
                   <span className="min-w-0 flex-1">
                     {/* 给标题与摘要共用两行，长标题优先，换批时下方榜单不跳动。 */}
                     <span className={cn('block', showSummary && 'h-10 overflow-hidden')}>
-                      <span className={cn('sidebar-title', !cover && 'text-wrap tracking-[-0.03em]')}>
-                        {item.title || item.summary || '无标题'}
-                      </span>
+                      <span className="sidebar-title">{item.title || item.summary || '无标题'}</span>
                       {showSummary && item.title && item.summary && item.summary !== item.title &&
                         <span className="mt-1 block truncate text-xs leading-4 text-secondary-foreground">{item.summary}</span>}
                     </span>
                     {showMeta && <PostMeta item={item} />}
                   </span>
-                  {cover && <MediaImage src={cover} alt="" compact thumbSquare sizes="56px" className="size-14 shrink-0 rounded-lg bg-muted object-cover" />}
+                  {cover && <MediaImage src={cover} alt="" compact thumbSquare sizes="44px" className="size-11 shrink-0 rounded-lg bg-muted object-cover" />}
                 </Link>
               </li>
             );

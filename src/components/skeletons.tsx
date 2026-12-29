@@ -142,7 +142,7 @@ export function WidgetRowsSkeleton({ rows = 4, variant = 'plain', avatar = false
               {v === 'random' && <Skeleton className="mt-2 h-3 w-4/5" />}
               <Skeleton className="mt-2 h-3 w-1/2" />
             </div>
-            {v === 'random' && <Skeleton className="size-14 shrink-0 rounded-lg" />}
+            {v === 'random' && <Skeleton className="size-11 shrink-0 rounded-lg" />}
           </div>
         ) : v === 'comment' ? (
           <div key={i} className="flex gap-2.5 border-b border-border/60 py-2.5 last:border-0">
@@ -179,7 +179,7 @@ export function WidgetRowsSkeleton({ rows = 4, variant = 'plain', avatar = false
 /** 单个侧栏工具卡骨架：卡片 p-3.5 + 标题行（mb-2.5 border-b pb-2）+ 按 widget 类型的行骨架 */
 export function SideWidgetSkeleton({ rows = 4, variant = 'plain', avatar = false }: { rows?: number; variant?: 'plain' | 'rank' | 'post' | 'random' | 'comment' | 'avatar'; avatar?: boolean }) {
   return (
-    <div className="card-surface p-3.5">
+    <div className={cn('card-surface p-3.5', (variant === 'post' || variant === 'random') && 'sidebar-stories')}>
       <div className="mb-2.5 flex items-center gap-1.5 border-b border-border pb-2">
         <Skeleton className="h-[18px] w-16" />
         <Skeleton className="ml-auto h-2.5 w-8" />

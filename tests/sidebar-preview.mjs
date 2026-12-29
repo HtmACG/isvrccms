@@ -53,7 +53,7 @@ try {
       [...el.querySelectorAll('.sidebar-story')].every(a => a.scrollWidth <= a.clientWidth && a.offsetHeight >= 44)));
   }
 
-  // 模拟仅余一条可推荐的纯文字帖，避免把无效的换批按钮交给用户。
+  // 固定榜单与仅余的一条推荐，分别验证排名、缩略图和纯文字占用的宽度。
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.route('**/api/home?view=widgets', async route => {
     const response = await route.fetch();
@@ -63,19 +63,22 @@ try {
     await route.fulfill({ response, json });
   });
   let title = '请教一下，风中的沙丘的晨光应该怎样表现？';
+  let cover = null;
   await page.route('**/api/contents?*', async route => {
     if (new URL(route.request().url()).searchParams.get('sort') !== 'hot') return route.continue();
     const response = await route.fetch();
     const json = await response.json();
     json.data.items = json.data.items.slice(0, 6);
+    json.data.items[0].title = '山间列车的晨光练习，哪一笔最难取舍？';
+    json.data.items[1].title = '热门标题'.repeat(7);
+    json.data.items[2].title = '长标题'.repeat(50);
     const last = json.data.items.at(-1);
-    Object.assign(last, { title, images: [], cover: null, summary: '' });
+    Object.assign(last, { title, images: [], cover, summary: '' });
     last.author.nickname = '很长的昵称'.repeat(15);
     await route.fulfill({ response, json });
   });
-  const measureTitle = async () => {
-    await page.reload();
-    return picks.locator('.sidebar-title').evaluate(async el => {
+  const measureTitle = (section, index = 0) =>
+    section.locator('.sidebar-title').nth(index).evaluate(async el => {
       await document.fonts.ready;
       const range = document.createRange();
       range.selectNodeContents(el);
@@ -84,19 +87,36 @@ try {
         lines: el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight),
       };
     });
-  };
-  assert.equal((await measureTitle()).lines, 1, '无图推荐应放得下 20 字中文标题');
+  await page.reload();
+  assert.equal((await measureTitle(ranking)).lines, 1, '带排名的 18 字标题应完整显示在一行');
+  const rankedLong = await measureTitle(ranking, 1);
+  assert.equal(rankedLong.lines, 2);
+  assert.ok(rankedLong.firstLineSpace < 14, '热门标题应排满首行再换行');
+  assert.equal((await measureTitle(ranking, 2)).lines, 2);
+  assert.equal((await measureTitle(picks)).lines, 1, '无图推荐应放得下 20 字中文标题');
   title = '无图标题'.repeat(7);
-  const wrapped = await measureTitle();
+  await page.reload();
+  const wrapped = await measureTitle(picks);
   assert.equal(wrapped.lines, 2);
   assert.ok(wrapped.firstLineSpace < 14, '无图标题应当排满首行再换行');
   title = '长标题'.repeat(50);
-  assert.equal((await measureTitle()).lines, 2);
+  await page.reload();
+  assert.equal((await measureTitle(picks)).lines, 2);
+  cover = '/brand/small/mascot-head.webp';
+  title = '风车的留白练习，哪一笔最难取舍？';
+  await page.reload();
+  await picks.locator('img').waitFor();
+  assert.equal((await measureTitle(picks)).lines, 1, '带图推荐应放得下 16 字标题');
+  title = '有图标题'.repeat(6);
+  await page.reload();
+  const withCover = await measureTitle(picks);
+  assert.equal(withCover.lines, 2);
+  assert.ok(withCover.firstLineSpace < 14, '带图标题应排满首行再换行');
   assert.equal(await shuffle.count(), 0);
   assert.equal((await links(picks)).length, 1);
   assert.ok(await picks.locator('a').evaluate(a => a.scrollWidth <= a.clientWidth));
   assert.deepEqual(errors, []);
-  console.log('侧栏通过，覆盖换批、与榜单去重、键盘与触摸、10 档宽度、无图长文和候选不足');
+  console.log('侧栏通过，覆盖换批、去重、键盘与触摸、10 档宽度、热门及有图和无图标题、候选不足');
 } finally {
   await browser.close();
 }
