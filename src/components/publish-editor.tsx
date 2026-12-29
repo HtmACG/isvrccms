@@ -30,6 +30,7 @@ const thumbAttrs = (src: string, sizes: string) => {
   return { srcSet: set, sizes: set ? sizes : undefined };
 };
 
+type UploadTarget = 'image' | 'cover' | 'video';
 type Kind = 'post' | 'video' | 'article' | 'work';
 
 export function PublishEditor({ kind }: { kind: Kind }) {
@@ -86,8 +87,13 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
     return false;
   }
   const [saving, setSaving] = React.useState(false);
-  const [uploadProgress, setUploadProgress] = React.useState('');
-  const uploading = !!uploadProgress;
+  const [transfer, setTransfer] = React.useState<{ target: UploadTarget; message: string; failed?: boolean } | null>(null);
+  const uploading = !!transfer && !transfer.failed;
+  const uploadMessage = (target: UploadTarget) => transfer?.target === target && (
+    <p role={transfer.failed ? 'alert' : 'status'} className={cn('mt-2 text-xs wrap-anywhere', transfer.failed ? 'text-destructive' : 'text-muted-foreground')}>
+      {transfer.message}
+    </p>
+  );
   const uploadLock = React.useRef(false);
   const [biliOpen, setBiliOpen] = React.useState(false);
   const [biliInput, setBiliInput] = React.useState('');
@@ -274,21 +280,21 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
     v.onerror = () => { clearTimeout(timer); finish(null); };
     v.src = url;
   });
-  const upload = async (file: File, target: 'image' | 'cover' | 'video') => {
+  const upload = async (file: File, target: UploadTarget) => {
     const fd = new FormData(); fd.append('file', file);
     if (target === 'video') {
       const meta = await probeVideoMeta(file);
       if (meta) { fd.append('width', String(meta.width)); fd.append('height', String(meta.height)); fd.append('duration', String(meta.duration)); }
     }
     const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.message);
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.data?.url) throw new Error(json?.message || '上传失败，请重试');
     if (target === 'image') setImages((list) => [...list, json.data.url].slice(0, maxImages));
     else if (target === 'cover') setCover(json.data.url);
     else setVideoUrl(json.data.url);
   };
 
-  const uploadFiles = async (input: HTMLInputElement, target: 'image' | 'cover' | 'video') => {
+  const uploadFiles = async (input: HTMLInputElement, target: UploadTarget) => {
     if (!user || uploadLock.current || saving) return;
     const files = Array.from(input.files || []);
     input.value = '';
@@ -297,14 +303,20 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
       toast.error(`还可以添加 ${maxImages - images.length} 张图片`); return;
     }
     uploadLock.current = true;
+    if (target === 'video') setFieldError(null);
     try {
       for (const [index, file] of files.entries()) {
-        setUploadProgress(`上传中 ${index + 1}/${files.length}`);
-        await upload(file, target);
+        setTransfer({ target, message: `上传中 ${index + 1}/${files.length}` });
+        try {
+          await upload(file, target);
+        } catch (error) {
+          const reason = error instanceof TypeError ? '网络异常，请重试' : (error as Error).message;
+          setTransfer({ target, failed: true, message: `${file.name}：${reason}` });
+          return;
+        }
       }
-      toast.success('上传成功');
-    } catch (e) { toast.error((e as Error).message); }
-    finally { uploadLock.current = false; setUploadProgress(''); }
+      setTransfer(null);
+    } finally { uploadLock.current = false; }
   };
   const exec = (command: string, value?: string) => { editorRef.current?.focus(); document.execCommand(command, false, value); setContent(editorRef.current?.innerHTML || ''); };
   /**
@@ -575,7 +587,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
   return (
     <div className="publish-editor page-wrap max-w-6xl py-4">
       <div className="mb-3 flex items-center gap-2"><Link href="/content" className="card-surface rounded-md p-1.5"><ArrowLeft className="size-4" /></Link><h1 className="text-lg font-bold">{editId ? '编辑内容' : kind === 'article' ? '写文章' : kind === 'work' ? '发布图文' : '发布内容'}</h1>
-        <span role="status" className="ml-auto shrink-0 text-xs text-muted-foreground">{uploadProgress || (localSaved ? '本页已暂存' : '')}</span>
+        <span role="status" className="ml-auto shrink-0 text-xs text-muted-foreground">{!transfer && localSaved ? '本页已暂存' : ''}</span>
       </div>
       <Dialog open={!!recovery} onOpenChange={v => { if (!v) restoreDraft(); }}>
         <DialogContent className="max-w-sm" onOpenAutoFocus={e => { e.preventDefault(); restoreButton.current?.focus(); }}>
@@ -592,7 +604,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
       <div inert={saving || (!!sourceId && !editLoaded)} aria-busy={!!sourceId && !editLoaded} className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_248px] lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-3">
           <div className="card-surface p-4">
-            <div className="flex gap-1">{typeTabs.filter(t => !original || original.type === t.key).map((t) => <button key={t.key} disabled={uploading} onClick={() => { setType(t.key); setFieldError(null); }} className={cn('rounded-md px-3 py-1.5 text-xs max-md:py-2', type === t.key ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground')}>{t.label}</button>)}</div>
+            <div className="flex gap-1">{typeTabs.filter(t => !original || original.type === t.key).map((t) => <button key={t.key} disabled={uploading} onClick={() => { setType(t.key); setFieldError(null); setTransfer(null); }} className={cn('rounded-md px-3 py-1.5 text-xs max-md:py-2', type === t.key ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground')}>{t.label}</button>)}</div>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="请输入标题（必填）" maxLength={255} className="mt-3 h-11 border-0 bg-muted/60 text-base font-medium focus:ring-0" />
             {kind !== 'work' ? (
               <>
@@ -683,7 +695,8 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
               <div className="mt-3 space-y-2"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground"><VideoIcon className="size-4" />上传视频文件<input type="file" disabled={uploading || saving} accept="video/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'video')} /></label>
                 <Input ref={videoInput} value={videoUrl} aria-label="视频地址" disabled={uploading}
                   aria-invalid={fieldError?.field === 'video'} aria-describedby={fieldError?.field === 'video' ? 'video-error' : undefined}
-                  onChange={e => { setVideoUrl(e.target.value); setFieldError(null); }} placeholder="或填写视频外链地址" />
+                  onChange={e => { setVideoUrl(e.target.value); setFieldError(null); if (transfer?.target === 'video') setTransfer(null); }} placeholder="或填写视频外链地址" />
+                {uploadMessage('video')}
                 {fieldError?.field === 'video' && <p id="video-error" role="alert" className="text-xs text-destructive">{fieldError.message}</p>}
               </div>
             ) : null}
@@ -694,8 +707,9 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
                 <Link href="/settings/creator" className="ml-auto shrink-0 text-primary">去申请创作者认证</Link>
               </div>
             ) : (
-              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{images.map((src) => <div key={src} className="group relative aspect-square overflow-hidden rounded-lg bg-muted"><img src={src} {...thumbAttrs(src, '(max-width: 640px) 30vw, 110px')} alt="" className="size-full object-cover" /><button onClick={() => setImages(images.filter((x) => x !== src))} className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white max-md:p-1.5"><X className="size-3" /></button></div>)}{images.length < maxImages ? <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary/40"><Plus className="size-5" /><input type="file" disabled={uploading || saving} accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'image')} /></label> : null}</div>
+              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{images.map((src) => <div key={src} className="group relative aspect-square overflow-hidden rounded-lg bg-muted"><img src={src} {...thumbAttrs(src, '(max-width: 640px) 30vw, 110px')} alt="" className="size-full object-cover" /><button type="button" aria-label="移除图片" disabled={uploading} onClick={() => setImages(images.filter((x) => x !== src))} className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white max-md:p-1.5"><X className="size-3" /></button></div>)}{images.length < maxImages ? <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary/40"><Plus className="size-5" /><input type="file" disabled={uploading || saving} accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'image')} /></label> : null}</div>
             )}
+            {uploadMessage('image')}
           </div>
           {kind === 'article' || kind === 'work' ? <div className="card-surface p-4"><label className="text-xs text-muted-foreground">{kind === 'work' ? '简介' : '摘要'}</label><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={500} placeholder={kind === 'work' ? '介绍一下这组图文（选填）' : '一句话介绍这篇文章（选填）'} className="mt-1 min-h-20" /></div> : null}
         </div>
@@ -725,9 +739,9 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
             <label className="mt-3 block text-xs text-muted-foreground">定时发布</label>
             <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 text-sm" />
             {kind === 'article' ? <div className="mt-3"><label className="text-xs text-muted-foreground">封面图</label><div className="mt-1 flex flex-wrap items-center gap-2">{cover ? <><img src={cover} {...thumbAttrs(cover, '48px')} alt="" className="size-12 rounded object-cover" /><button onClick={() => setCover('')} className="text-[10px] text-red-500">移除</button></> : null}<label className="flex cursor-pointer items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><Upload className="size-3" />上传封面<input type="file" disabled={uploading || saving} accept="image/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'cover')} /></label>{creator ? <button type="button" onClick={() => setCoverDriveOpen(true)} className="flex items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><HardDrive className="size-3" />云盘选择</button> : null}</div></div> : null}
+            {uploadMessage('cover')}
           </div>
           <div className="card-surface p-4">
-            {uploading && <p className="mb-2 text-xs text-muted-foreground">{uploadProgress}</p>}
             <Button className="w-full" onClick={() => submit('published')} disabled={saving || uploading}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存修改' : '发布'}</Button>
             {canDraft && <Button variant="outline" className="mt-2 w-full" onClick={() => submit('draft')} disabled={saving || uploading}>保存草稿</Button>}
             <p className="mt-2 text-center text-[10px] text-muted-foreground">发布即表示同意社区规则</p>
