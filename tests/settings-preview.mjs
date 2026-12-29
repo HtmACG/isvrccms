@@ -73,14 +73,20 @@ try {
   const save = () => Promise.all([
     page.waitForResponse(r => r.url().endsWith('/api/auth/me')), button('保存').click()
   ]);
+  await page.keyboard.press('Escape');
+  const guard = page.getByRole('dialog', { name: '有未保存的修改' });
+  await guard.getByText('继续编辑').click();
+  await guard.waitFor({ state: 'hidden' });
+  assert.equal(changes.length, 0);
   await save();
+  assert.deepEqual(Object.keys(changes.at(-1)).sort(), ['birthday', 'gender', 'nickname']);
   assert.equal(changes.at(-1)?.gender, 2);
   assert.equal(changes.at(-1)?.birthday, '2000-02-29');
   assert.equal(changes.at(-1)?.nickname, '林间小鹿');
   await button('隐私设置').click();
   await panel.getByRole('switch', { name: '隐藏喜欢列表' }).click();
   await save();
-  assert.equal(changes.at(-1)?.hide_likes, 1);
+  assert.deepEqual(changes.at(-1), { hide_likes: 1 });
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 320, height: 640 });
