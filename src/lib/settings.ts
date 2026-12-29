@@ -1,24 +1,31 @@
 import { query } from './db';
-import { cacheWrap } from './cache';
+
 import { parseBlockConfig, type BlockConfig } from './blocks';
 import { parseNavBadgesByKey, type NavBadge } from './nav';
 import { defaultNavConfig, parseNavConfig, type NavItemConfig } from './nav-config';
-import { publicPageConfig, parsePageConfig, type PublicPageConfig } from './pages';
+import { PAGE_META, publicPageConfig, parsePageConfig, type PublicPageConfig } from './pages';
 import { resolveFont } from './font';
 import { DEFAULT_PROFILE_COVERS } from './profile-covers';
 
 export type RawSettings = Record<string, string>;
-
-/** settings 表是全站最热的读：几乎每个接口都会读一次，缓存收益最大 */
-const SETTINGS_TTL = Number(process.env.CACHE_SETTINGS_TTL || 60);
 
 async function loadSettings(): Promise<RawSettings> {
   const rows = await query<{ skey: string; svalue: string }>('SELECT skey, svalue FROM settings');
   return Object.fromEntries(rows.map((row) => [row.skey, row.svalue ?? '']));
 }
 
-export async function getSettings(): Promise<RawSettings> {
-  return cacheWrap('settings:all', SETTINGS_TTL, loadSettings, ['settings']);
+export async function getSettings(stored = false): Promise<RawSettings> {
+  const settings = await loadSettings();
+  // 路径依赖构建产物，管理端编辑保存值，前台仅使用当前构建的映射。
+  if (!stored && process.env.CMS_ACTIVE_PATHS) {
+    const active = JSON.parse(process.env.CMS_ACTIVE_PATHS);
+    const pages = parsePageConfig(settings.page_config);
+    for (const page of PAGE_META) {
+      if (page.editable) pages[page.key].path = active[page.path] || page.path;
+    }
+    settings.page_config = JSON.stringify(pages);
+  }
+  return settings;
 }
 
 export const truthy = (value: unknown, fallback = false) =>
@@ -216,7 +223,7 @@ export function navInfo(s: RawSettings): NavItemConfig[] {
  * 这里只做读取，不做任何清洗 —— 清洗会破坏统计代码、验证标签这类正当用法。
  */
 export function customCodeInfo(s: RawSettings) {
-  const enable = truthy(s.custom_code_enable, true);
+  const enable = truthy(s.custom_code_enable, false);
   return {
     enable,
     // 关闭时不下发内容：这段代码最多 64KB，随 /api/common/init 每次传输毫无意义。

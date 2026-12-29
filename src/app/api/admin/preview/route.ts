@@ -1,3 +1,5 @@
+import { getSettings } from '@/lib/settings';
+import { parsePageConfig } from '@/lib/pages';
 import { visibilityWhere } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { one } from '@/lib/db';
@@ -43,6 +45,7 @@ export async function GET(request: NextRequest) {
       const row = await one<{ id: number }>('SELECT id FROM tags ORDER BY is_hot DESC, id DESC LIMIT 1');
       return ok({ url: row ? `/tag/${row.id}` : '/' });
     }
-    return ok({ url: STATIC_PAGES[page] || '/' });
+    const pages = parsePageConfig((await getSettings()).page_config);
+    return ok({ url: pages[page]?.path || STATIC_PAGES[page] || '/' });
   } catch (error) { return fail(error); }
 }

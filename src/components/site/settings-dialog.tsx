@@ -57,7 +57,6 @@ const NOTIFY_ROWS: [string, string, string][] = [
   ['notify_like', '点赞', '作品和动态收到新的喜欢'],
   ['notify_comment', '评论与回复', '评论、回复和提及你的消息'],
   ['notify_system', '系统消息', '账号安全与重要站内通知'],
-  ['notify_dnd', '勿扰时段', '在设定时段暂停非系统推送'],
 ];
 type MenuItem = { key: string; name: string; icon: typeof HardDrive };
 const BASE_MENU: MenuItem[] = [
@@ -281,7 +280,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                   {activeMenu === 'notify' && NOTIFY_ROWS.map(([key, label, desc]) => (
                     <div key={key} className="flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-0">
                       <div className="min-w-0 flex-1"><p className="text-[13px]">{label}</p><span className="text-xs text-muted-foreground">{desc}</span></div>
-                      <Switch checked={key === 'notify_dnd' ? Boolean(form[key]) : form[key] !== 0} onCheckedChange={(v) => notifySave(key, v ? 1 : 0)} />
+                      <Switch checked={form[key] !== 0} onCheckedChange={(v) => notifySave(key, v ? 1 : 0)} />
                     </div>
                   ))}
                   {activeMenu === 'storage' && <CloudDrivePanel />}

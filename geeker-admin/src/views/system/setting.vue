@@ -645,13 +645,13 @@ const settingTabs: { key: string; label: string; fields: FieldGroup[]; test?: Ta
         note: "给 AI 或脚本用的发布接口，令牌等同账号权限，请勿外泄",
         items: [
           { key: "api_enable", label: "启用开放 API", type: "switch", hint: "开启后 AI 或脚本才能通过令牌发布、删除内容" },
-          { key: "api_author_uid", label: "发布账号", placeholder: "UID / 用户名", hint: "必填且账号须存在；解析不到时 API 拒绝发布，不会回退超管" },
+          { key: "api_author_uid", label: "发布账号", placeholder: "用户内部 ID", hint: "仅限普通用户或创作者的内部 ID" },
           {
             key: "api_token",
             label: "API 令牌",
             full: true,
             placeholder: "留空保存后自动生成",
-            hint: "掩码显示；粘贴新值可轮换。请求头 Authorization: Bearer <令牌>；AI 说明见 /api/open/v1/skill"
+            hint: "粘贴至少 32 个字符的随机令牌可轮换。请求头 Authorization: Bearer <令牌>；AI 说明见 /api/open/v1/skill"
           },
           {
             key: "api_ip_whitelist",
@@ -851,7 +851,7 @@ const FIELD_DEFAULTS: Record<string, string> = {
   creator_quota_mb: "10240",
   webmaster_email: "",
   // 自定义代码
-  custom_code_enable: "1"
+  custom_code_enable: "0"
 };
 
 /** 所有 tab 的字段拍平成一个数组 —— 模板按分组渲染，load/save 仍按 key 平铺处理 */
@@ -960,6 +960,7 @@ const previewStyle = computed(() => {
   } as Record<string, string>;
 });
 
+let baseline: Record<string, unknown> = {};
 const load = async () => {
   const { data } = await getSettingsApi();
   Object.keys(form).forEach(k => delete form[k]);
@@ -976,12 +977,13 @@ const load = async () => {
   FONT_DEFAULTS.forEach(([k, v]) => {
     if (form[k] === undefined || form[k] === null || form[k] === '') form[k] = v;
   });
+  baseline = { ...form };
 };
 
 const save = async () => {
   saving.value = true;
   try {
-    await saveSettingsApi({ ...form });
+    await saveSettingsApi(Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== baseline[k])));
     ElMessage.success("设置已保存");
     await load();
   } finally {

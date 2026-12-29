@@ -80,12 +80,15 @@ export async function assertCreator(userId: number, allowAdmin: boolean): Promis
 /** 认证通过 + 实名通过后发放创作者权益：role 提升为 creator、赠送云盘配额（默认 10G）、专有徽标随 role 生效。幂等。 */
 export async function grantCreatorBenefits(userId: number): Promise<boolean> {
   const state = await getCreatorState(userId);
-  if (!state.certApproved || !state.realnameApproved) return false;
+  if (!state.certApproved || !state.realnameApproved) {
+    await execute("UPDATE users SET role='user',creator_source=NULL,cloud_quota_mb=NULL WHERE id=? AND role='creator' AND creator_source='cert'", [userId]);
+    return false;
+  }
   const u = await one<{ role: string; cloud_quota_mb: number | null }>('SELECT role,cloud_quota_mb FROM users WHERE id=? LIMIT 1', [userId]);
   if (!u) return false;
   const quota = numeric((await getSettings()).creator_quota_mb, 10240);
   if (isCreatorRole(u.role) && Number(u.cloud_quota_mb || 0) >= quota) return false;
-  await execute("UPDATE users SET role=IF(role='user','creator',role), cloud_quota_mb=? WHERE id=?", [quota, userId]);
+  await execute("UPDATE users SET creator_source=IF(role='user','cert',creator_source),role=IF(role='user','creator',role), cloud_quota_mb=GREATEST(COALESCE(cloud_quota_mb,0),?) WHERE id=?", [quota, userId]);
   await notify({
     userId,
     category: 'system',

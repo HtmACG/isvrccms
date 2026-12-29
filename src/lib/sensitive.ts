@@ -22,7 +22,7 @@ export async function moderate(input: string) {
     }
   }
   if (hit && (settings.sensitive_filter_mode || 'reject') === 'reject') {
-    throw new ApiError(400, `内容包含敏感词「${words.find((w) => w.word.length >= minLen && new RegExp(w.word, 'i').test(input))?.word || ''}」，请修改后再提交`, 'bad_request');
+    throw new ApiError(400, `内容包含敏感词「${words.find((w) => w.word.length >= minLen && input.toLowerCase().includes(w.word.toLowerCase()))?.word || ''}」，请修改后再提交`, 'bad_request');
   }
   return { text: output, hit };
 }

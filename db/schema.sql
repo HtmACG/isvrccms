@@ -49,9 +49,10 @@ CREATE TABLE IF NOT EXISTS users (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  creator_source VARCHAR(16) DEFAULT NULL,
   UNIQUE KEY uk_users_fur (fur_id),
   UNIQUE KEY uk_users_username (username),
-  KEY idx_users_email (email),
+  UNIQUE KEY uk_users_email (email),
   KEY idx_users_role (role)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -150,7 +151,11 @@ CREATE TABLE IF NOT EXISTS contents (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   ip VARCHAR(45) DEFAULT NULL,
   ip_location VARCHAR(120) DEFAULT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  review_reason VARCHAR(200) DEFAULT NULL,
+  review_required TINYINT NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
+  KEY idx_due (status,deleted_at,scheduled_at,id),
   UNIQUE KEY uk_contents_type_slug (type, slug),
   KEY idx_contents_feed (type, status, deleted_at, published_at),
   KEY idx_contents_user (user_id),

@@ -1,3 +1,5 @@
+import { consumeCode } from '@/lib/accounts';
+import { withTransaction } from '@/lib/db';
 import type { NextRequest } from 'next/server';
 import { execute, one } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
@@ -34,6 +36,7 @@ export async function PATCH(request: NextRequest) {
     if (!existing) throw new ApiError(404, '账号不存在', 'not_found');
     const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
     const currentEmail = String(existing.email || '').trim().toLowerCase();
+    let codeId: number | undefined;
     let email: string | null = currentEmail || null;
     if (has('email')) {
       const nextEmail = body.email ? plain(body.email).trim().toLowerCase() : '';
@@ -51,7 +54,7 @@ export async function PATCH(request: NextRequest) {
         }
         const taken = await one('SELECT id FROM users WHERE LOWER(email)=? AND id<>? LIMIT 1', [nextEmail, viewer.id]);
         if (taken) throw new ApiError(409, '该邮箱已被其他账号使用', 'conflict');
-        if (!(await execute('UPDATE email_codes SET used=1 WHERE id=? AND used=0 AND expires_at>NOW() AND attempts<5', [record.id])).affectedRows) throw new ApiError(400, '验证码已使用或已过期');
+        codeId = record.id;
         email = nextEmail;
       }
     }
@@ -102,7 +105,9 @@ export async function PATCH(request: NextRequest) {
       if (!has(key)) return existing[key] ?? fallback;
       return body[key] === false || body[key] === 0 || body[key] === '0' ? 0 : 1;
     };
-    await execute(
+    await withTransaction(async conn => {
+      if (codeId) await consumeCode(conn,codeId);
+      await conn.execute(
       `UPDATE users SET nickname=?, bio=?, gender=?, birthday=?, avatar=?, avatar_source=?, qq_avatar=?, cover=?, user_tags=?, email=?,
         hide_likes=?, hide_following=?, hide_followers=?, hide_status=?, hide_favorites=?, limit_stranger_dm=?,
         notify_message=?, notify_like=?, notify_comment=?, notify_system=?, notify_dnd=? WHERE id=?`,
@@ -112,6 +117,7 @@ export async function PATCH(request: NextRequest) {
         flag('notify_message', 1), flag('notify_like', 1), flag('notify_comment', 1), flag('notify_system', 1), flag('notify_dnd'), viewer.id,
       ],
     );
+    });
     return ok(publicUser(await one('SELECT u.*, (SELECT COUNT(*) FROM cert_applications WHERE user_id=u.id AND status=\'approved\') > 0 certified FROM users u WHERE u.id=?', [viewer.id]), true), '保存成功');
   } catch (error) { return fail(error); }
 }

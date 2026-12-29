@@ -1,12 +1,11 @@
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
-import { currentUser, fail, ok, pageParams, ApiError, hasPerm } from '@/lib/http';
+import { currentUser, fail, ok, pageParams, ApiError } from '@/lib/http';
 import { contentFromRow, contentSelect, hydrateTags, visibilityWhere } from '@/lib/content';
 import { publishContent } from '@/lib/content-service';
 import { escapeLike } from '@/lib/sanitize';
 
 export const dynamic = 'force-dynamic';
-
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,15 +20,10 @@ export async function GET(request: NextRequest) {
     const author = url.searchParams.get('author');
     const feed = url.searchParams.get('feed');
     const viewer = await currentUser(request);
-    // 状态筛选仅对持有 content 权限的后台角色开放：普通用户/匿名强制 published，
-    // 否则 ?status=draft 能把全站草稿/待审内容翻出来
-    const staff = await hasPerm(viewer, ['content:view', 'content:review']);
-    const status = staff ? (url.searchParams.get('status') || 'published') : 'published';
-    const where: string[] = ['c.deleted_at IS NULL'];
-    const params: any[] = [];
-    if (status !== 'all') { where.push('c.status=?'); params.push(status); }
-    // 可见性：私密/仅关注者内容按观看者身份过滤（后台审核 bypass）
-    const vis = visibilityWhere(viewer?.id ?? null, staff);
+    const status = 'published';
+    const where: string[] = ['c.deleted_at IS NULL', 'c.status=?'];
+    const params: any[] = [status];
+    const vis = visibilityWhere(viewer?.id ?? null, false);
     where.push(vis.sql); params.push(...vis.params);
     if (type !== 'all') { where.push('c.type=?'); params.push(type); }
     if (category) { where.push('cat.slug=?'); params.push(category); }
@@ -55,7 +49,7 @@ export async function GET(request: NextRequest) {
           EXISTS (SELECT 1 FROM likes l WHERE l.user_id=? AND l.target_type='content' AND l.target_id=x.id) liked,
           EXISTS (SELECT 1 FROM favorites f WHERE f.user_id=? AND f.content_id=x.id) favorited
          FROM (${contentSelect} WHERE ${whereSql}) x
-         ORDER BY ${order.replaceAll('c.', 'x.')} LIMIT ? OFFSET ?`,
+         ORDER BY ${order.replaceAll('c.', 'x.')}, x.id DESC LIMIT ? OFFSET ?`,
         [viewerId, viewerId, ...params, limit, offset],
       );
       const count = await one<{ c: number }>(`SELECT COUNT(*) c FROM (${contentSelect} WHERE ${whereSql}) x`, params);

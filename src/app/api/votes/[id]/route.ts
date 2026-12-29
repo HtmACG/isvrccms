@@ -1,3 +1,4 @@
+import { getSettings, featureInfo } from '@/lib/settings';
 import { canViewContent } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { one, withTransaction } from '@/lib/db';
@@ -8,6 +9,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
     const id = Number((await params).id);
+    if (!featureInfo(await getSettings()).vote) throw new ApiError(403,'投票功能已关闭');
     const vote = await one<any>('SELECT * FROM votes WHERE id=?', [id]);
     if (!vote) throw new ApiError(404, '投票不存在', 'not_found');
     const parent = await one<{ user_id: number; visibility: string }>("SELECT user_id,visibility FROM contents WHERE id=? AND status='published' AND deleted_at IS NULL", [vote.content_id]);
@@ -23,6 +25,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // 间隙锁场景下并发 INSERT 可能触发死锁（1213）/锁等待（1205）：败者已整体回滚，
     // 重试一次即可读到胜者已提交的记录并返回 409，而不是把数据库错误抛成 500。
     const castVote = () => withTransaction(async (conn) => {
+      await conn.query('SELECT id FROM votes WHERE id=? FOR UPDATE',[id]);
       const [existing] = await conn.query('SELECT id FROM vote_records WHERE vote_id=? AND user_id=? FOR UPDATE', [id, viewer.id]);
       if ((existing as unknown[]).length) throw new ApiError(409, '你已经投过票了', 'conflict');
       for (const optionId of optionIds) {

@@ -1,9 +1,14 @@
+import { validateSetting } from '@/lib/setting-rules';
+import { createAccount } from '@/lib/accounts';
+import { moderateComment } from '@/lib/interactions';
+import { deleteMedia } from '@/lib/media';
 import type { NextRequest } from 'next/server';
 import type { ResultSetHeader } from 'mysql2';
 import { query, one, execute, withTransaction } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { requireAdmin, requireSuper, hasPerm, menuPermissions, fail, ok, ApiError, pageParams, clientIp } from '@/lib/http';
 import { contentFromRow, contentSelect, hydrateTags } from '@/lib/content';
+import { manageContent } from '@/lib/content-service';
 import { auditDetail } from '@/lib/audit-detail';
 import { audit, notify } from '@/lib/audit';
 import { grantCreatorBenefits } from '@/lib/creator';
@@ -17,7 +22,7 @@ import QRCode from 'qrcode';
 import { generateApiToken } from '@/lib/open-api';
 import { cleanHtml, escapeLike } from '@/lib/sanitize';
 import { cacheBump } from '@/lib/cache';
-import { PAGE_META, normalizePath, parsePageConfig } from '@/lib/pages';
+import { PAGE_META, RESERVED_PATHS, normalizePath, parsePageConfig } from '@/lib/pages';
 import { sanitizeNavConfig } from '@/lib/nav-config';
 import { CJK_FONTS, LATIN_FONTS, CODE_FONTS, sanitizeFontStack } from '@/lib/font';
 import { assertPublicUrl } from '@/lib/safe-url';
@@ -43,7 +48,7 @@ function resourcePerm(resource: string, action: 'view' | 'edit' | 'delete') {
 }
 
 /** 安全与外部连接相关设置：值发生变化时仅允许超级管理员修改 */
-const SUPER_ONLY_SETTING_RE = /^(?:custom_|api_|mail_|oauth_|captcha_|imagebed_|realname_|register_|rate_limit_|password_|session_|login_|admin_2fa|security_)/;
+const SUPER_ONLY_SETTING_RE = /^(?:code_login_|upload_|creator_quota_|custom_|api_|mail_|oauth_|captcha_|imagebed_|realname_|register_|rate_limit_|password_|session_|login_|admin_2fa|security_)/;
 const SUPER_ONLY_SETTING_KEYS = new Set(['site_url', 'cookie_secure', 'cookie_domain', 'trust_proxy']);
 function isSuperOnlySetting(key: string) {
   return SUPER_ONLY_SETTING_RE.test(key) || SUPER_ONLY_SETTING_KEYS.has(key);
@@ -218,7 +223,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return ok({ items: rows, pagination: { page, limit, total: count?.c || 0, totalPages: Math.max(1, Math.ceil((count?.c || 0) / limit)) } });
     }
     if (resource === 'settings') {
-      const settings = await getSettings();
+      const settings = await getSettings(true);
       return ok(settingsForAdmin(settings, admin.role === 'super'));
     }
     if (resource === 'realname') return ok(await query('SELECT r.id,r.user_id,r.type,CONCAT(LEFT(r.real_name,1),\'**\') real_name,r.id_no_masked,r.status,r.reject_reason,r.created_at,r.reviewed_at,r.verified_at,u.nickname,u.username,u.avatar FROM realname_applications r JOIN users u ON u.id=r.user_id ORDER BY r.created_at DESC'));
@@ -227,7 +232,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === 'media') {
       const { page, limit, offset } = pageParams(url, 24);
       const kind = url.searchParams.get('kind') || '';
-      const where = kind ? 'WHERE kind=?' : ''; const args = kind ? [kind] : [];
+      const where = "WHERE storage_driver<>'chat'" + (kind ? ' AND kind=?' : ''); const args = kind ? [kind] : [];
       const rows = await query<any>(`SELECT * FROM media_files ${where} ORDER BY id DESC LIMIT ? OFFSET ?`, [...args, limit, offset]);
       const count = await one<{ c: number }>(`SELECT COUNT(*) c FROM media_files ${where}`, args);
       return ok({ items: rows, pagination: { page, limit, total: count?.c || 0, totalPages: Math.max(1, Math.ceil((count?.c || 0) / limit)) } });
@@ -267,12 +272,11 @@ async function handlePost(request: NextRequest, { params }: { params: Promise<{ 
       if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new ApiError(400, '用户名需为 3-24 位字母、数字或下划线', 'bad_request');
       assertPasswordPolicy(password, await getSettings());
       if (await one('SELECT id FROM users WHERE username=? LIMIT 1', [username])) throw new ApiError(409, '用户名已存在', 'conflict');
-      const email = body.email ? String(body.email).trim() : null;
+      const email = String(body.email || '').trim().toLowerCase() || null;
       if (email && await one('SELECT id FROM users WHERE email=? LIMIT 1', [email])) throw new ApiError(409, '邮箱已被注册', 'conflict');
       const role = ['admin', 'super'].includes(body.role) ? body.role : 'user';
       if (role !== 'user') await requireSuper(request);
-      const max = await one<{ m: number }>('SELECT MAX(fur_id) m FROM users');
-      const r = await execute('INSERT INTO users (fur_id,username,nickname,password,email,role,status,created_at) VALUES (?,?,?,?,?,?,?,NOW())', [(max?.m || 20000) + 1, username, nickname.slice(0, 30) || username, await bcrypt.hash(password, 10), email, role, body.status === 0 ? 0 : 1]);
+      const r = await createAccount('INSERT INTO users (fur_id,username,nickname,password,email,role,status,created_at) VALUES (?,?,?,?,?,?,?,NOW())', [username, nickname.slice(0, 30) || username, await bcrypt.hash(password, 10), email, role, body.status === 0 ? 0 : 1]);
       await audit(request, admin.id, 'user.create', 'user', r.insertId, { username, role });
       return ok({ id: r.insertId }, '用户已创建', 201);
     }
@@ -325,7 +329,7 @@ async function handlePost(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === 'recycle') {
       const id = Number(body.id);
       if (body.action !== 'restore' || !Number.isSafeInteger(id) || id <= 0) throw new ApiError(400, '回收站操作无效');
-      const restored = await execute("UPDATE contents SET deleted_at=NULL,status='draft',scheduled_at=NULL,published_at=NULL,is_pinned=0,is_featured=0 WHERE id=? AND deleted_at IS NOT NULL", [id]);
+      const restored = await execute("UPDATE contents SET revision=revision+1,deleted_at=NULL,status='draft',scheduled_at=NULL,published_at=NULL,is_pinned=0,is_featured=0 WHERE id=? AND deleted_at IS NOT NULL", [id]);
       if (!restored.affectedRows) throw new ApiError(409, '内容不在回收站');
       await audit(request, admin.id, 'content.restore', 'content', id);
       return ok({ id }, '已恢复为草稿');
@@ -368,7 +372,8 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
     // 细粒度动作权限：内容审核与普通编辑分开；用户封禁单独校验 user:ban
     if (resource === 'contents' && id) {
       const review = ['published', 'rejected'].includes(body.status);
-      if (review && Object.keys(body).some(k => k !== 'status')) throw new ApiError(400, '审核不可同时修改其他属性');
+      if (body.status && !review && !['offline','relist'].includes(body.status)) throw new ApiError(400,'无效操作');
+      if (review && Object.keys(body).some(k => !['status','reason','revision'].includes(k))) throw new ApiError(400, '审核不可同时修改其他属性');
       if (!(await hasPerm(admin, review ? 'content:review' : 'content:edit'))) throw new ApiError(403, '当前角色无该操作权限', 'forbidden');
     } else if (resource === 'users' && id) {
       if (body.ban !== undefined && (typeof body.ban !== 'boolean' || Object.keys(body).some(k => !['ban', 'ban_reason', 'ban_until'].includes(k)))) throw new ApiError(400, '无效的封禁操作');
@@ -380,21 +385,7 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
     }
     if (resource === 'contents' && id) {
       if (!/^[1-9]\d*$/.test(id)) throw new ApiError(400, '无效编号');
-      const row = await one<any>('SELECT * FROM contents WHERE id=? AND deleted_at IS NULL', [id]);
-      if (!row) throw new ApiError(404, '内容不存在', 'not_found');
-      const status = body.status ?? row.status;
-      if (body.status !== undefined && !['pending:published', 'pending:rejected', 'published:offline', 'offline:published'].includes(row.status + ':' + status)) {
-        throw new ApiError(409, '当前状态不支持此操作');
-      }
-      if (status === 'published' && row.scheduled_at && new Date(row.scheduled_at).getTime() > Date.now()) throw new ApiError(409, '尚未到计划发布时间');
-      const updated = await execute(
-        "UPDATE contents SET status=?, is_pinned=?, is_featured=?, published_at=IF(?='published',COALESCE(published_at,NOW()),published_at),updated_at=NOW() WHERE id=? AND status=? AND deleted_at IS NULL",
-        [status, body.is_pinned ?? row.is_pinned, body.is_featured ?? row.is_featured, status, id, row.status]);
-      if (!updated.affectedRows) throw new ApiError(409, '内容状态已变化');
-      if (body.status === 'published') await notify({ userId: row.user_id, category: 'system', title: '内容已通过审核', content: `你的《${row.title}》已通过审核`, targetType: 'content', targetId: row.id });
-      if (body.status === 'rejected') await notify({ userId: row.user_id, category: 'system', title: '内容未通过审核', content: `你的《${row.title}》未通过审核`, targetType: 'content', targetId: row.id });
-      await audit(request, admin.id, 'content.review', 'content', Number(id), { status });
-      return ok({ id: Number(id) }, '已更新');
+      return ok(await manageContent(admin.id, Number(id), body), '已更新');
     }
     if (resource === 'users' && id) {
       const row = await one<any>('SELECT * FROM users WHERE id=?', [id]);
@@ -426,7 +417,7 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
         return ok({ id: Number(id) }, '已解封');
       }
       const nickname = body.nickname !== undefined ? String(body.nickname).trim().slice(0, 30) : row.nickname;
-      const email = body.email !== undefined ? (String(body.email || '').trim() || null) : row.email;
+      const email = body.email !== undefined ? (String(body.email || '').trim().toLowerCase() || null) : row.email;
       if (!nickname) throw new ApiError(400, '昵称不能为空', 'bad_request');
       if (email !== row.email && admin.role !== 'super') throw new ApiError(403, '仅超级管理员可修改登录邮箱');
       if (email && await one('SELECT id FROM users WHERE email=? AND id<>? LIMIT 1', [email, id])) throw new ApiError(409, '邮箱已被其他账号使用', 'conflict');
@@ -439,10 +430,10 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       await withTransaction(async conn => {
         const [changed] = await conn.execute<ResultSetHeader>(
           `UPDATE users SET nickname=?,email=?,password=COALESCE(?,password),token_version=token_version+?,
-           status=?,role=?,admin_role_id=?,ban_reason=IF(?=2,ban_reason,NULL),
+           status=?,creator_source=IF(role<>?,IF(?='creator','manual',NULL),creator_source),role=?,admin_role_id=?,ban_reason=IF(?=2,ban_reason,NULL),
            banned_at=IF(?=2,COALESCE(banned_at,NOW()),NULL),ban_until=IF(?=2,ban_until,NULL)
            WHERE id=? AND token_version=? AND role=? AND admin_role_id<=>?`,
-          [nickname,email,password,Number(invalidate),status,role,roleId,status,status,status,id,row.token_version,row.role,row.admin_role_id]);
+          [nickname,email,password,Number(invalidate),status,role,role,role,roleId,status,status,status,id,row.token_version,row.role,row.admin_role_id]);
         if (!changed.affectedRows) throw new ApiError(409, '账号已变化，请刷新后重试');
         if (invalidate) {
           await conn.execute('UPDATE password_resets SET used=1 WHERE user_id=? AND used=0', [id]);
@@ -454,7 +445,7 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       return ok({ id: Number(id) }, '已更新');
     }
     if (resource === 'comments' && id) {
-      await execute('UPDATE comments SET status=? WHERE id=?', [body.status || 'hidden', id]);
+      await moderateComment(Number(id),body.status || 'hidden');
       return ok({ id: Number(id) }, '已更新');
     }
     if (resource === 'reports' && id) {
@@ -504,14 +495,14 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       return ok({ id: Number(id) }, '已更新');
     }
     if (resource === 'settings') {
-      const current = await getSettings();
+      const current = await getSettings(true);
       const finalMap = new Map<string, unknown>();
       const changedKeys: string[] = [];
       for (const [key, rawValue] of Object.entries(body)) {
-        if (blockedSetting.test(key)) continue;
+        if (blockedSetting.test(key)) throw new ApiError(400, '不支持的配置项');
         // 敏感键掩码原样回传 = 未修改，跳过，避免把掩码串写进库
         if ((SECRET_SETTING_KEYS as readonly string[]).includes(key) && isMaskedSecret(rawValue)) continue;
-        let v: unknown = rawValue;
+        let v: unknown = validateSetting(key, rawValue);
         // 协议 HTML 入库前净化（防后台存储型 XSS）；上传类型与服务端硬白名单取交集
         if (key.startsWith('agreement_') && typeof v === 'string') v = cleanHtml(v);
         if (key === 'upload_image_types' && typeof v === 'string') v = v.split(',').map((x) => x.trim().toLowerCase()).filter((x) => ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(x)).join(',');
@@ -523,8 +514,7 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
         if (FONT_KEYS.has(key)) v = sanitizeFontValue(key, v);
         if (key === 'home_page') {
           const wanted = String(v || 'home');
-          // 首页必须是允许被设为首页的页面；提交了非法值直接丢弃，沿用旧配置，别把站点首页弄丢
-          if (!PAGE_META.some((m) => m.key === wanted && m.homeable)) continue;
+          if (!PAGE_META.some((m) => m.key === wanted && m.homeable)) throw new ApiError(400, '无效首页');
         }
         const strVal = typeof v === 'string' ? v : JSON.stringify(v);
         if (strVal !== String(current[key] ?? '')) changedKeys.push(key);
@@ -535,10 +525,6 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       if (forbiddenChanges.length && admin.role !== 'super') {
         throw new ApiError(403, `仅超级管理员可修改安全配置：${forbiddenChanges.slice(0, 3).join('、')}`, 'forbidden');
       }
-      // 自定义代码属于全站最高危配置：审计只记 key 与长度，不记代码内容
-      let customCodeChanges: Record<string, number> | undefined;
-      const changedCustom = changedKeys.filter((k) => (['custom_head_code', 'custom_footer_code', 'custom_code_enable'] as readonly string[]).includes(k));
-      if (changedCustom.length) customCodeChanges = Object.fromEntries(changedCustom.map((k) => [k, String(finalMap.get(k) ?? '').length]));
       // 校验外链与 SMTP 主机（仅校验发生变化的键，避免历史配置阻塞普通保存）
       for (const key of changedKeys) {
         if (key === 'site_url') {
@@ -569,18 +555,19 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       const enablingApi = changedKeys.includes('api_enable') && truthy(finalMap.get('api_enable'), false);
       if (changedKeys.includes('api_author_uid') || enablingApi) {
         const uid = String(finalMap.get('api_author_uid') ?? current.api_author_uid ?? '').trim();
-        if (uid) {
-          const n = Number(uid);
-          const author = await one<{ id: number }>('SELECT id FROM users WHERE fur_id=? OR id=? OR username=? LIMIT 1', [Number.isFinite(n) ? n : 0, Number.isFinite(n) ? n : 0, uid]);
-          if (!author) throw new ApiError(400, 'API 发布账号不存在，请填写有效的 UID / 用户名');
+        if (uid || truthy(finalMap.get('api_enable') ?? current.api_enable)) {
+          const author = /^[1-9][0-9]*$/.test(uid) && await one("SELECT id FROM users WHERE id=? AND status=1 AND role IN ('user','creator') AND admin_role_id IS NULL", [uid]);
+          if (!author) throw new ApiError(400, '请填写有效的非管理账号内部 ID');
         }
       }
-      for (const [key, v] of finalMap) {
-        await execute('INSERT INTO settings (skey,svalue) VALUES (?,?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)', [key, typeof v === 'string' ? v : JSON.stringify(v)]);
-      }
-      await audit(request, admin.id, 'settings.update', 'settings', undefined, {
-        keys: Object.keys(body).length,
-        ...(customCodeChanges ? { customCode: customCodeChanges } : {}),
+      await withTransaction(async conn => {
+        const keys = [...finalMap.keys()].filter(k => changedKeys.includes(k) || k === 'api_token' && !current.api_token).sort();
+        for (const key of keys) {
+          const v = finalMap.get(key);
+          await conn.execute('INSERT INTO settings (skey,svalue) VALUES (?,?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)', [key, typeof v === 'string' ? v : JSON.stringify(v)]);
+        }
+        if (keys.length) await conn.execute('INSERT INTO audit_logs (actor_id,action,target_type,detail,ip) VALUES (?,?,?,?,?)',
+          [admin.id, 'settings.update', 'settings', auditDetail('settings.update', { keys: keys.length }), clientIp(request)]);
       });
       return ok(null, '设置已保存');
     }
@@ -593,7 +580,7 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       const row = await one<any>('SELECT * FROM realname_applications WHERE id=?', [id]);
       if (!row) throw new ApiError(404, '申请不存在', 'not_found');
       await execute('UPDATE realname_applications SET status=?, reject_reason=?, reviewer_id=?, reviewed_at=NOW(), verified_at=? WHERE id=?', [body.status || 'approved', body.reject_reason || null, admin.id, body.status === 'approved' ? new Date() : null, id]);
-      if ((body.status || 'approved') === 'approved') await grantCreatorBenefits(row.user_id);
+      await grantCreatorBenefits(row.user_id);
       await notify({ userId: row.user_id, category: 'system', title: body.status === 'approved' ? '实名认证已通过' : '实名认证未通过', content: body.reject_reason || '你的实名认证申请已处理' });
       return ok({ id: Number(id) }, '已处理');
     }
@@ -603,7 +590,7 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       const status = body.status === 'rejected' ? 'rejected' : 'approved';
       await execute('UPDATE cert_applications SET status=?, reviewer_id=?, review_remark=?, reviewed_at=NOW() WHERE id=?', [status, admin.id, body.review_remark || null, id]);
       // 认证通过 + 实名通过 后才发放创作者权益（role/10G 云盘/专有徽标）；仅认证通过时提示还需实名
-      if (status === 'approved') await grantCreatorBenefits(row.user_id);
+      await grantCreatorBenefits(row.user_id);
       await notify({
         userId: row.user_id,
         category: 'system',
@@ -638,8 +625,8 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
       if (Number(row.id) === Number(admin.id)) throw new ApiError(400, '不能删除当前登录账号', 'bad_request');
       if (row.role === 'super') throw new ApiError(403, '不能删除超级管理员', 'forbidden');
       // 删除用户：内容移入回收站、评论隐藏、解绑第三方，再删账号
-      await execute("UPDATE contents SET deleted_at=NOW(), status='offline' WHERE user_id=? AND deleted_at IS NULL", [id]);
-      await execute("UPDATE comments SET status='hidden' WHERE user_id=?", [id]);
+      await execute("UPDATE contents SET review_required=1,scheduled_at=NULL,revision=revision+1,deleted_at=NOW(),status='offline' WHERE user_id=? AND deleted_at IS NULL", [id]);
+      for (const comment of await query<{id:number}>("SELECT id FROM comments WHERE user_id=? AND status='visible'",[id])) await moderateComment(comment.id,'hidden');
       await execute('DELETE FROM user_oauth WHERE user_id=?', [id]);
       await execute('DELETE FROM users WHERE id=?', [id]);
       await audit(request, admin.id, 'user.delete', 'user', Number(id), { nickname: row.nickname });
@@ -647,12 +634,12 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
     }
     if (resource === 'contents' && id) {
       if (!/^[1-9][0-9]*$/.test(id)) throw new ApiError(400, '无效编号');
-      const changed = await execute("UPDATE contents SET deleted_at=NOW(),status='offline' WHERE id=? AND deleted_at IS NULL", [id]);
+      const changed = await execute("UPDATE contents SET revision=revision+1,review_required=IF(status='offline',1,review_required),scheduled_at=NULL,deleted_at=NOW(),status='offline' WHERE id=? AND deleted_at IS NULL", [id]);
       if (!changed.affectedRows) throw new ApiError(409, '内容不存在或已删除');
       await audit(request, admin.id, 'content.delete', 'content', Number(id));
       return ok({ id }, '已移入回收站');
     }
-    if (resource === 'comments' && id) { await execute("UPDATE comments SET status='hidden' WHERE id=?", [id]); return ok({ id }, '已隐藏'); }
+    if (resource === 'comments' && id) { await moderateComment(Number(id),'hidden'); return ok({ id }, '已隐藏'); }
     if (resource === 'bottle' && id) { await execute('DELETE FROM secret_walls WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'categories' && id) { await execute('DELETE FROM categories WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'boards' && id) {
@@ -665,7 +652,7 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
     if (resource === 'banners' && id) { await execute('DELETE FROM banners WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'links' && id) { await execute('DELETE FROM friend_links WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'roles' && id) { await requireSuper(request); await execute('DELETE FROM admin_roles WHERE id=? AND is_builtin=0', [id]); return ok({ id }, '已删除'); }
-    if (resource === 'media' && id) { await execute('DELETE FROM media_files WHERE id=?', [id]); return ok({ id }, '已删除'); }
+    if (resource === 'media' && id) return ok(await deleteMedia(Number(id)), '已删除');
     if (resource === 'sensitive' && id) { await execute('DELETE FROM sensitive_words WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'votes' && id) { await execute('DELETE FROM vote_records WHERE vote_id=?', [id]); await execute('DELETE FROM vote_options WHERE vote_id=?', [id]); await execute('DELETE FROM votes WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'announcements' && id) { await execute('DELETE FROM announcements WHERE id=?', [id]); return ok({ id }, '已删除'); }
@@ -743,7 +730,7 @@ export function DELETE(request: NextRequest, context: { params: Promise<{ path?:
 /**
  * 页面管理配置入库前收敛：
  * - 只保留 PAGE_META 认识的页面 key（后台改版后残留的旧 key 不会污染配置）；
- * - 可编辑路径逐个过 normalizePath，非法 / 保留路径回落默认，不报错也不丢整份配置；
+ * - 可编辑路径逐个过 normalizePath，拒绝非法、保留或相互冲突的路径；
  * - 不可改路径的页面（首页 / 详情页）强行写回默认前缀，防止有人在请求里直接动手脚。
  * 唯一性交给 parsePageConfig 再兜一次，这里只管单条合法性。
  */
@@ -757,7 +744,12 @@ function sanitizePageConfig(value: unknown): string {
   for (const meta of PAGE_META) {
     const item = obj[meta.key];
     if (!item || typeof item !== 'object') continue;
-    const path = meta.editable ? normalizePath(item.path, meta.path) : meta.path;
+    const path = meta.editable && item.path != null ? normalizePath(item.path, '') : meta.path;
+    const conflict = (other: string) => other !== '/' && (path === other || path.startsWith(other + '/') || other.startsWith(path + '/'));
+    if (meta.editable && (!path || path === '/' || [...RESERVED_PATHS].some(conflict)
+        || PAGE_META.some(p => p.key !== meta.key && conflict(p.path)) || Object.values(out).some(p => conflict(p.path)))) {
+      throw new ApiError(400, meta.label + '的路径无效或与其他页面冲突');
+    }
     out[meta.key] = { path, enabled: meta.disableable ? item.enabled !== false : true };
   }
   return JSON.stringify(out);

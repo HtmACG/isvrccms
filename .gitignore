@@ -31,3 +31,5 @@ coverage/
 # Unused Geeker API mock exports contain sample login data.
 /geeker-admin/src/assets/mock/
 # Keep public/admin in sync with the Vue sources for handoff.
+
+/storage/

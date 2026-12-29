@@ -2,10 +2,8 @@ import type { NextRequest } from 'next/server';
 import { one, query, execute } from '@/lib/db';
 import { currentUser, fail, ok, ApiError, clientIp, hasPerm } from '@/lib/http';
 import { contentFromRow, contentSelect, hydrateTags, canViewContent } from '@/lib/content';
-import { deleteContent } from '@/lib/content-service';
-import { cleanHtml, safeUrl } from '@/lib/sanitize';
+import { deleteContent, editContent } from '@/lib/content-service';
 import { seenToday } from '@/lib/rate';
-import { getSettings, truthy, numeric } from '@/lib/settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,12 +11,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { id } = await params;
     const viewer = await currentUser(request);
-    const row = await one<any>(`${contentSelect} WHERE ${/^\d+$/.test(id) ? 'c.id=?' : 'c.slug=?'} LIMIT 1`, [id]);
+    const preview = request.nextUrl.searchParams.get('preview') === '1' && await hasPerm(viewer, ['content:view', 'content:review']);
+    const kind = request.nextUrl.searchParams.get('type');
+    const numericId = /^[0-9]+$/.test(id);
+    const matches = await query<any>(contentSelect + ' WHERE c.deleted_at IS NULL AND ' + (numericId ? 'c.id=?' : 'c.slug=?') + (kind ? ' AND c.type=?' : '') + ' LIMIT 2', kind ? [id,kind] : [id]);
+    const row = matches.length === 1 ? matches[0] : null;
     if (!row || row.deleted_at) throw new ApiError(404, '内容不存在', 'not_found');
-    const privileged = viewer && (viewer.id === row.user_id || (await hasPerm(viewer, ['content:view', 'content:review'])));
+    const privileged = viewer && (viewer.id === row.user_id || preview);
     if (row.status !== 'published' && !privileged) throw new ApiError(404, '内容不存在', 'not_found');
     // 可见性：私密/仅关注者内容对无关访客按不存在处理
-    if (!(await canViewContent(row, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
+    if (!preview && !(await canViewContent(row, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
     const bumped = !(await seenToday(`view:${viewer?.id || clientIp(request)}:${row.id}`));
     if (bumped) await execute('UPDATE contents SET view_count=view_count+1 WHERE id=?', [row.id]);
     if (viewer) await execute('INSERT INTO view_history (user_id,content_id,viewed_at) VALUES (?,?,NOW()) ON DUPLICATE KEY UPDATE viewed_at=NOW()', [viewer.id, row.id]);
@@ -68,44 +70,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     const { id } = await params;
     const viewer = await currentUser(request);
+    const preview = request.nextUrl.searchParams.get('preview') === '1' && await hasPerm(viewer, ['content:view', 'content:review']);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
-    const row = await one<any>('SELECT * FROM contents WHERE id=? AND deleted_at IS NULL', [id]);
-    if (!row) throw new ApiError(404, '内容不存在', 'not_found');
-    const privileged = await hasPerm(viewer, 'content:edit');
-    if (row.user_id !== viewer.id && !privileged) throw new ApiError(403, '没有权限', 'forbidden');
-    const settings = await getSettings();
-    // 作者编辑开关与时限（分钟，0 表示不限时）；管理员不受限
-    if (!privileged) {
-      if (!truthy(settings.post_edit_enable, true)) throw new ApiError(403, '平台已关闭作者编辑内容', 'forbidden');
-      const windowMin = numeric(settings.post_edit_window, 30);
-      if (windowMin > 0 && Date.now() - new Date(row.created_at).getTime() > windowMin * 60_000) {
-        throw new ApiError(403, `已超过可编辑时限（发布后 ${windowMin} 分钟内可编辑）`, 'forbidden');
-      }
-    }
-    const body = await request.json();
-    let boardId = row.board_id;
-    if (body.boardId !== undefined) {
-      if (!body.boardId) boardId = null;
-      else {
-        const board = await one<any>('SELECT id FROM forum_boards WHERE id=? AND status=1 LIMIT 1', [Number(body.boardId)]);
-        if (!board) throw new ApiError(400, '所选板块不存在或已关闭', 'bad_request');
-        boardId = board.id;
-      }
-    }
-    await execute(
-      'UPDATE contents SET title=?, summary=?, content=?, cover=?, images=?, allow_comment=?, visibility=?, location=?, declaration=?, declaration_note=?, board_id=?, updated_at=NOW() WHERE id=? AND deleted_at IS NULL',
-      [
-        body.title !== undefined ? String(body.title).slice(0, 255) : row.title,
-        body.summary !== undefined ? String(body.summary).slice(0, 500) : row.summary,
-        body.content !== undefined ? cleanHtml(String(body.content)) : row.content,
-        body.cover !== undefined ? safeUrl(body.cover) : row.cover,
-        body.images !== undefined ? JSON.stringify((Array.isArray(body.images) ? body.images : []).map(safeUrl).filter(Boolean).slice(0, Math.min(18, Math.max(1, numeric(settings.upload_image_max_count, 9))))) : row.images,
-        body.allowComment !== undefined ? (body.allowComment ? 1 : 0) : row.allow_comment,
-        body.visibility && ['public', 'followers', 'private'].includes(body.visibility) ? body.visibility : row.visibility, body.location || row.location, body.declaration || row.declaration,
-        body.declarationNote || row.declaration_note, boardId, row.id,
-      ],
-    );
-    return ok({ id: row.id }, '保存成功');
+    if (!/^[1-9][0-9]*$/.test(id)) throw new ApiError(400,'编辑需要稿件编号');
+    return ok(await editContent(request, viewer, Number(id), await request.json()), '保存成功');
   } catch (error) { return fail(error); }
 }
 
@@ -113,6 +81,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   try {
     const { id } = await params;
     const viewer = await currentUser(request);
+    const preview = request.nextUrl.searchParams.get('preview') === '1' && await hasPerm(viewer, ['content:view', 'content:review']);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
     const result = await deleteContent(request, viewer, id, 'web');
     return ok({ id: result.id }, '已删除');

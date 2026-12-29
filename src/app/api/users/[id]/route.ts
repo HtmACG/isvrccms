@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { one, query } from '@/lib/db';
-import { currentUser, ok, fail, ApiError, hasPerm } from '@/lib/http';
+import { currentUser, ok, fail, ApiError } from '@/lib/http';
 import { publicUser } from '@/lib/serialize';
 import { contentFromRow, contentSelect, hydrateTags, visibilityWhere } from '@/lib/content';
 
@@ -14,8 +14,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (!user) throw new ApiError(404, '用户不存在', 'not_found');
     const isSelf = viewer?.id === user.id;
     // 可见性：私密/仅关注者内容不出现在他人主页；持有 content 权限的后台角色可 bypass（审核）
-    const staff = await hasPerm(viewer, ['content:view', 'content:review']);
-    const vis = visibilityWhere(viewer?.id ?? null, staff);
+    const vis = visibilityWhere(viewer?.id ?? null, false);
     const showPosts = isSelf || !user.hide_status;
     const stats = await one<any>(
       `SELECT
@@ -33,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const contents = !showPosts ? [] : await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
     const works = !showPosts ? [] : await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.type='work' AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
     const articles = !showPosts ? [] : await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.type='article' AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
-    const visCo = visibilityWhere(viewer?.id ?? null, staff, 'co');
+    const visCo = visibilityWhere(viewer?.id ?? null, false, 'co');
     const replies = await query<any>(
       `SELECT c.id,c.content,c.created_at,c.content_id,co.title content_title,co.type content_type
        FROM comments c JOIN contents co ON co.id=c.content_id

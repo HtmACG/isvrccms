@@ -2,25 +2,22 @@
  * 限速 / 当日去重
  *
  * 有 Redis 时走 Redis 计数（多进程 / 多实例部署口径一致）；
- * Redis 不可用时自动退回进程内滑动窗口，保证单机也能正常工作。
+ * Redis 不可用时自动退回进程内固定窗口，保证单机也能正常工作。
  */
 import { redis } from './redis';
 
 /* ----------------------------- 进程内兜底实现 ----------------------------- */
 
-const buckets = new Map<string, number[]>();
+const buckets = new Map<string, { count: number; expires: number }>();
 
 function localRateLimit(key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
-  const list = (buckets.get(key) || []).filter((t) => now - t < windowMs);
-  if (list.length >= max) {
-    buckets.set(key, list);
-    return false;
-  }
-  list.push(now);
-  buckets.set(key, list);
+  const bucket = buckets.get(key) || { count: 0, expires: (Math.floor(now / windowMs) + 1) * windowMs };
+  if (bucket.count >= max) return false;
+  bucket.count++;
+  buckets.set(key, bucket);
   if (buckets.size > 5000) {
-    for (const [k, v] of buckets) if (!v.length || now - v[v.length - 1] > windowMs) buckets.delete(k);
+    for (const [k, v] of buckets) if (v.expires <= now) buckets.delete(k);
   }
   return true;
 }
@@ -45,7 +42,7 @@ export async function rateLimit(key: string, max: number, windowMs: number): Pro
   const slot = Math.floor(Date.now() / windowMs);
   const redisKey = `${redis.config().prefix}rl:${Math.round(windowMs / 1000)}:${slot}:${key}`;
   const count = await redis.incr(redisKey);
-  if (count === null) return localRateLimit(key, max, windowMs);
+  if (count === null) return localRateLimit(redisKey, max, windowMs);
   if (count === 1) await redis.expire(redisKey, Math.ceil(windowMs / 1000) + 1);
   return count <= max;
 }

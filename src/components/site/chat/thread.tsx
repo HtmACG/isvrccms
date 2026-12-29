@@ -108,6 +108,7 @@ function BubbleBody({ m, mine }: { m: Msg; mine: boolean }) {
 
 export function ChatThread(props: {
   messages: Msg[];
+  earlier?: () => void;
   meId: number;
   peerLabel: string;
   onAreaClick: () => void;
@@ -120,9 +121,16 @@ export function ChatThread(props: {
   const areaRef = React.useRef<HTMLDivElement | null>(null);
   const [ctx, setCtx] = React.useState<{ m: Msg; x: number; y: number } | null>(null);
 
-  React.useEffect(() => {
+  const previousHeight = React.useRef(0);
+  const previousTail = React.useRef<number | string | undefined>(undefined);
+  React.useLayoutEffect(() => {
     const el = areaRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const tail = messages.at(-1)?.id;
+    if (previousTail.current !== tail) el.scrollTop = el.scrollHeight;
+    else if (el.scrollHeight > previousHeight.current) el.scrollTop += el.scrollHeight - previousHeight.current;
+    previousHeight.current = el.scrollHeight;
+    previousTail.current = tail;
   }, [messages]);
 
   // 旧版全局关闭钩子：空白 mousedown / Esc / 滚动 / resize
@@ -186,6 +194,7 @@ export function ChatThread(props: {
         onClick={props.onAreaClick}
         onContextMenu={onAreaContextMenu}
       >
+        {props.earlier && <button className="mx-auto block text-xs text-muted-foreground" onClick={props.earlier}>更早消息</button>}
         {groups.map((g, gi) => (
           <React.Fragment key={gi}>
             <div className="time-divider"><span>{g.label}</span></div>

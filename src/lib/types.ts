@@ -78,6 +78,9 @@ export interface Content {
   cover: string | null;
   images: string[];
   video_url: string | null;
+  revision: number;
+  scheduled_at: string | null;
+  review_reason?: string | null;
   status: 'pending' | 'published' | 'rejected' | 'draft' | 'scheduled' | 'offline';
   is_pinned: number;
   is_official: number;

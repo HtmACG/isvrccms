@@ -4,7 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Award, Check, Flame, LayoutGrid, PenLine, Plus, SquarePen, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
@@ -60,7 +60,7 @@ function HomeFeedInner() {
   const boardSlug = params.get('board') || '';
   const sort = (params.get('sort') as SortMode) || 'latest';
   const featuredOnly = params.get('featured') === '1';
-  const [limit, setLimit] = React.useState(10);
+
   const [shift, setShift] = React.useState(0);
   const [quick, setQuick] = React.useState('');
   const [posting, setPosting] = React.useState(false);
@@ -102,21 +102,23 @@ function HomeFeedInner() {
     finally { setSubBusy(false); }
   };
 
-  const feed = useQuery({
-    queryKey: ['home-feed', sort, boardSlug, featuredOnly, limit],
-    queryFn: () => {
-      const p = new URLSearchParams({ type: postScoped ? 'post' : 'all', limit: String(limit) });
+  const feed = useInfiniteQuery({
+    initialPageParam: 1,
+    getNextPageParam: (last: { items: Content[]; pagination: { total:number; page:number; hasMore:boolean } }) => last.pagination.hasMore ? last.pagination.page + 1 : undefined,
+    queryKey: ['home-feed', sort, boardSlug, featuredOnly, user?.id],
+    queryFn: ({ pageParam }) => {
+      const p = new URLSearchParams({ type: postScoped ? 'post' : 'all', limit: '10', page: String(pageParam) });
       if (sort === 'following') p.set('feed', 'following');
       else if (sort === 'subscribed') p.set('feed', 'subscribed');
       else if (sort === 'hot') p.set('sort', 'hot');
       if (boardSlug) p.set('board', boardSlug);
       if (featuredOnly) p.set('featured', '1');
-      return api<{ items: Content[]; pagination?: { total: number } }>(`/contents?${p.toString()}`);
+      return api<{ items: Content[]; pagination: { total: number; page: number; hasMore: boolean } }>(`/contents?${p.toString()}`);
     },
     enabled: Boolean(home.data) && ((sort !== 'following' && sort !== 'subscribed') || Boolean(user)),
   });
-  const items = feed.data?.items || (sort === 'latest' && !boardSlug && !featuredOnly ? home.data?.feed || [] : []);
-  const total = feed.data?.pagination?.total;
+  const items = feed.data?.pages.flatMap(p => p.items) || (sort === 'latest' && !boardSlug && !featuredOnly ? home.data?.feed || [] : []);
+  const total = feed.data?.pages[0].pagination?.total;
 
   const creatorsView = useNearView<HTMLDivElement>();
   const creators = useQuery({ queryKey: ['forum-active-creators'], queryFn: () => api<{ window: string; items: { id: number; fur_id: string; nickname: string; avatar: string | null; role: string; post_count: number }[] }>('/creators/active'), enabled: creatorsView.near });
@@ -279,8 +281,8 @@ function HomeFeedInner() {
               </div>
             )}
           </div>
-          {items.length >= limit ? (
-            <button onClick={() => setLimit((n) => n + 6)} className="card-surface mt-4 w-full py-2.5 text-xs text-muted-foreground hover:text-primary">加载更多</button>
+          {feed.hasNextPage ? (
+            <button disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()} className="card-surface mt-4 w-full py-2.5 text-xs text-muted-foreground hover:text-primary">加载更多</button>
           ) : items.length ? <div className="pt-3"><ListEnd /></div> : null}
           <p className="mt-7 flex items-center justify-center gap-2 text-center text-[11px] text-muted-foreground"><img src="/brand/sit.png" alt="" className="h-7 w-auto" />到底啦，去发现更多创作吧</p>
         </div>

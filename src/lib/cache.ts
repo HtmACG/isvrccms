@@ -49,7 +49,8 @@ async function versions(): Promise<Record<string, number>> {
       if (value > (map[field] || 0)) map[field] = value;
     }
   }
-  for (const [field, value] of Object.entries(map)) localVer[field] = value;
+  for (const [field, value] of Object.entries(localVer)) map[field] = Math.max(value, map[field] || 0);
+  Object.assign(localVer, map);
   verState = { at: now, map };
   return map;
 }
@@ -92,9 +93,9 @@ function l1Set(fullKey: string, value: unknown, size = 0) {
 }
 
 /** 读缓存：命中返回数据，未命中返回 undefined（业务值本身可以是 null） */
-export async function cacheGet<T>(key: string, tags: string[] = []): Promise<T | undefined> {
+export async function cacheGet<T>(key: string, tags: string[] = [], pinned?: string): Promise<T | undefined> {
   try {
-    const full = await fullKey(key, tags);
+    const full = pinned ?? await fullKey(key, tags);
     const local = l1Get(full);
     if (local.hit) {
       stats.hits++;
@@ -122,10 +123,10 @@ export async function cacheGet<T>(key: string, tags: string[] = []): Promise<T |
 }
 
 /** 写缓存：ttl 单位秒，0 或负数表示不过期 */
-export async function cacheSet<T>(key: string, value: T, ttlSeconds = 60, tags: string[] = []): Promise<void> {
+export async function cacheSet<T>(key: string, value: T, ttlSeconds = 60, tags: string[] = [], pinned?: string): Promise<void> {
   if (value === undefined) return;
   try {
-    const full = await fullKey(key, tags);
+    const full = pinned ?? await fullKey(key, tags);
     let payload: string;
     try {
       payload = JSON.stringify(value);
@@ -147,23 +148,22 @@ export async function cacheWrap<T>(
   loader: () => Promise<T>,
   tags: string[] = [],
 ): Promise<T> {
-  const cached = await cacheGet<T>(key, tags);
+  const full = await fullKey(key, tags);
+  const cached = await cacheGet<T>(key, tags, full);
+  if (full !== await fullKey(key,tags)) return cacheWrap(key,ttlSeconds,loader,tags);
   if (cached !== undefined) return cached;
-
-  const existing = inflight.get(key);
+  const existing = inflight.get(full);
   if (existing) return existing as Promise<T>;
-
   const task = (async () => {
     try {
       stats.loads++;
       const value = await loader();
-      await cacheSet(key, value, ttlSeconds, tags);
+      if (full !== await fullKey(key,tags)) return cacheWrap(key,ttlSeconds,loader,tags);
+      await cacheSet(key,value,ttlSeconds,tags,full);
       return value;
-    } finally {
-      inflight.delete(key);
-    }
+    } finally { inflight.delete(full); }
   })();
-  inflight.set(key, task);
+  inflight.set(full,task);
   return task;
 }
 
@@ -173,7 +173,7 @@ export async function cacheBump(...tags: string[]): Promise<void> {
   try {
     for (const tag of tags) {
       const next = await redis.hincrby(versionKey(), tag, 1);
-      localVer[tag] = next ?? (localVer[tag] || 0) + 1;
+      localVer[tag] = Math.max(next || 0, (localVer[tag] || 0) + 1);
     }
     verState = { at: 0, map: {} };
     l1.clear();

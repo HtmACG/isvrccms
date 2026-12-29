@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { AtSign, Bookmark, ChevronRight, Eye, Heart, MessageCircle, MoreHorizontal, PenLine, Send, Share2, Tag, X, SmilePlus } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSite } from '@/components/site-provider';
 import { useAuth } from '@/components/auth-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
@@ -33,9 +34,11 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   const params = useParams<{ id?: string; slug?: string }>();
   const key = params.id || params.slug || '';
   const { user } = useAuth();
+  const site = useSite();
   const { openLogin } = useLoginDialog();
   const { share: openShare } = useShareSheet();
-  const detail = useQuery({ queryKey: ['content', type, key], queryFn: () => api<DetailData>(`/contents/${key}`) });
+  const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
+  const detail = useQuery({ queryKey: ['content', type, key, user?.id, preview], queryFn: () => api<DetailData>(`/contents/${key}` + '?preview=' + Number(preview) + (params.slug ? '&type=' + type : '')) });
   const authorId = detail.data?.content.author?.id;
   const authorProfile = useQuery({
     queryKey: ['author-profile', authorId],
@@ -83,7 +86,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   const act = async (action: 'like' | 'favorite') => {
     if (!user) { openLogin(); return; }
     try {
-      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id });
+      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id, active: action === 'like' ? !content.liked : !content.favorited });
       setContent((c) => c ? action === 'like' ? { ...c, liked: data.liked, like_count: data.count } : { ...c, favorited: data.favorited, favorite_count: data.count } : c);
     } catch (e) { toast.error((e as Error).message); }
   };
@@ -196,10 +199,10 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
               </div>
             ) : null}
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-              <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />
-              <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />
+              {(site?.features.like !== false || content.liked) && <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />}
+              {(site?.features.favorite !== false || content.favorited) && <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />}
               <ActionButton icon={<MessageCircle className="size-4" />} count={content.comment_count} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
-              <ActionButton icon={<Share2 className="size-4" />} count={content.share_count} label="分享" onClick={share} />
+              {(site?.features.share !== false) && <ActionButton icon={<Share2 className="size-4" />} count={content.share_count} label="分享" onClick={share} />}
               {!isVideo ? <span className="stat-num ml-auto inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Eye className="size-3.5" />{formatCount(content.view_count)}</span> : null}
             </div>
           </div>
@@ -222,7 +225,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
           ) : null}
           <div data-reading-hide>
             <MainBlocks page={pageKey} ctx={widgetCtx} className="mt-4" />
-            {detail.data?.vote ? <VoteBox vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
+            {site?.features.vote !== false && detail.data?.vote ? <VoteBox vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
             <CommentSection contentId={content.id} enabled={Boolean(content.allow_comment)} />
           </div>
         </div>
@@ -253,6 +256,7 @@ function ActionButton({ icon, count, label, active, onClick }: { icon: React.Rea
 
 function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
   const { user } = useAuth();
+  const site = useSite();
   const [selected, setSelected] = React.useState<number[]>(vote.voted || []);
   const [total, setTotal] = React.useState<number>(vote.total || 0);
   const voted = Boolean(vote.voted?.length);
@@ -287,6 +291,7 @@ function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
 
 export function CommentSection({ contentId, enabled, className }: { contentId: number; enabled: boolean; className?: string }) {
   const { user } = useAuth();
+  const site = useSite();
   const { openLogin } = useLoginDialog();
   const [value, setValue] = React.useState('');
   const [replyTo, setReplyTo] = React.useState<Comment | null>(null);
@@ -336,7 +341,8 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
     mentionInput.current = false;
     setMention(false);
   };
-  const q = useQuery({ queryKey: ['comments', contentId, sort, refresh], queryFn: () => api<{ items: Comment[]; total: number; allowComment: boolean }>(`/contents/${contentId}/comments?sort=${sort}`) });
+  const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
+  const q = useQuery({ queryKey: ['comments', contentId, sort, refresh, preview], queryFn: () => api<{ items: Comment[]; total: number; allowComment: boolean }>(`/contents/${contentId}/comments?sort=${sort}` + '&preview=' + Number(preview)) });
   const submit = async () => {
     if (!user) return toast.error('请先登录');
     if (!value.trim()) return;
@@ -404,12 +410,13 @@ export function CommentSection({ contentId, enabled, className }: { contentId: n
 
 function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment; onReply: (c: Comment) => void; floor?: number; depth?: number }) {
   const { user } = useAuth();
+  const site = useSite();
   const { openLogin } = useLoginDialog();
   const [liked, setLiked] = React.useState(comment.liked);
   const [count, setCount] = React.useState(comment.like_count);
   const like = async () => {
     if (!user) { openLogin(); return; }
-    try { const data = await post<{ liked: boolean; count: number }>(`/comments/${comment.id}/like`); setLiked(data.liked); setCount(data.count); } catch (e) { toast.error((e as Error).message); }
+    try { const data = await post<{ liked: boolean; count: number }>(`/comments/${comment.id}/like`, {active: !liked}); setLiked(data.liked); setCount(data.count); } catch (e) { toast.error((e as Error).message); }
   };
   return (
     <div>
@@ -425,7 +432,7 @@ function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment;
           <div className="mt-1.5 flex items-center gap-4 text-[10px] text-muted-foreground">
             <span className="stat-num">{timeAgo(comment.created_at)}</span>
             {comment.ip_location ? <span>IP属地：{comment.ip_location}</span> : null}
-            <button onClick={like} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1', liked && 'text-primary')}><Heart className={cn('size-3', liked && 'fill-current')} />{count || '赞'}</button>
+            {(site?.features.like !== false || liked) && <button onClick={like} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1', liked && 'text-primary')}><Heart className={cn('size-3', liked && 'fill-current')} />{count || '赞'}</button>}
             <button onClick={() => onReply(comment)} className="inline-flex items-center gap-1 hover:text-primary max-md:py-1"><MessageCircle className="size-3" />回复</button>
           </div>
         </div>

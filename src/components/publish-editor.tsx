@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CloudDrivePicker } from '@/components/site/cloud-drive-picker';
 import { EDITOR_LANGS, LANG_LABELS } from '@/lib/highlight-langs';
 import { isCreatorAccount } from '@/lib/roles';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, patch, post } from '@/lib/client';
 import type { Content } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,9 @@ export function PublishEditor({ kind }: { kind: Kind }) {
   const maxImages = site?.upload?.imageMaxCount ?? 9;
   const router = useRouter();
   const [type, setType] = React.useState<Kind>(kind);
+  const client = useQueryClient();
+  const [original, setOriginal] = React.useState<Content | null>(null);
+  const canDraft = !original || ['draft','rejected'].includes(original.status);
   const [editId, setEditId] = React.useState<number | null>(null);
   const [title, setTitle] = React.useState('');
   const [content, setContent] = React.useState('');
@@ -156,6 +160,11 @@ export function PublishEditor({ kind }: { kind: Kind }) {
     if (!id || !user) return;
     api<{ content: Content }>(`/contents/${id}`).then(({ content: item }) => {
       if (item.user_id !== user.id) { toast.error('没有权限编辑'); return; }
+      setOriginal(item);
+      if (item.scheduled_at) {
+        const date = new Date(item.scheduled_at);
+        setScheduledAt(new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0,16));
+      }
       setEditId(id); setType(item.type as Kind); setTitle(item.title || ''); setContent(item.content || ''); setSummary(item.summary || '');
       setImages(item.images || []); setCover(item.cover || ''); setVideoUrl(item.video_url || ''); setCategoryId(String(item.category_id || '')); setBoardId(String((item as any).board_id || ''));
       setTags((item.tags || []).map((t) => t.name).join(',')); setLocation(item.location || ''); setAllowComment(Boolean(item.allow_comment)); setVisibility(item.visibility || 'public'); setDeclaration(item.declaration || '');
@@ -411,21 +420,26 @@ export function PublishEditor({ kind }: { kind: Kind }) {
   });
   const submit = async (status: 'published' | 'draft', redirectTo?: string): Promise<boolean> => {
     if (!user) return false;
-    if (!title.trim()) { toast.error('请填写标题'); return false; }
-    if (kind !== 'work' && !(editorRef.current?.innerText || content).trim()) { toast.error('请填写正文'); return false; }
-    if (kind === 'work' && !images.length) { toast.error('请至少上传一张图片'); return false; }
+    if (new URLSearchParams(window.location.search).has('id') && !original) return false;
+    if (status !== 'draft') {
+      if (!title.trim()) { toast.error('请填写标题'); return false; }
+      if (kind !== 'work' && !(editorRef.current?.innerText || content).trim()) { toast.error('请填写正文'); return false; }
+      if (kind === 'work' && !images.length) { toast.error('请至少上传一张图片'); return false; }
+      if (original?.status === 'published' && !window.confirm('提交修改后，如需复审，原稿将在审核期间暂时不可见。继续提交？')) return false;
+    } else if (!canDraft) return false;
     setSaving(true);
     try {
       const payload = {
         type: kind === 'video' ? 'video' : type, format: kind === 'video' ? 'video' : kind === 'article' ? 'article' : kind === 'work' ? 'image' : 'words',
         title, content: serializeContent(), summary, images, cover, videoUrl, categoryId: categoryId ? Number(categoryId) : null, boardId: boardId ? Number(boardId) : null,
-        tags: tags.split(/[,，]/).map((x) => x.trim()).filter(Boolean).slice(0, 8), location, allowComment, visibility, status, declaration, scheduledAt: scheduledAt || null,
+        tags: tags.split(/[,，]/).map((x) => x.trim()).filter(Boolean).slice(0, 8), location, allowComment, visibility, status, declaration, scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
       };
-      const item = editId ? await patch<Content>(`/contents/${editId}`, { ...payload, status: undefined }) : await post<Content>('/contents', payload);
-      toast.success(status === 'draft' ? '已保存草稿' : '发布成功');
-      const href = item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : `/detail/${item.id}`;
+      const item = editId ? await patch<Content>(`/contents/${editId}`, { ...payload, revision: original?.revision }) : await post<Content>('/contents', payload);
+      void client.invalidateQueries();
+      toast.success(({ draft:'已保存草稿', pending:'待审核', scheduled:'已定时', published:'已发布' } as Record<string,string>)[item.status] || '已保存');
+      const href = item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? '/video/' + item.id : `/detail/${item.id}`;
       bypassRef.current = true;
-      router.push(redirectTo ?? (status === 'draft' ? '/content' : href));
+      router.push(redirectTo ?? (item.status === 'published' ? href : '/content'));
       return true;
     } catch (e) { toast.error((e as Error).message); return false; }
     finally { setSaving(false); }
@@ -575,7 +589,7 @@ export function PublishEditor({ kind }: { kind: Kind }) {
           </div>
           <div className="card-surface p-4">
             <Button className="w-full" onClick={() => submit('published')} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存修改' : '发布'}</Button>
-            <Button variant="outline" className="mt-2 w-full" onClick={() => submit('draft')} disabled={saving}>保存草稿</Button>
+            {canDraft && <Button variant="outline" className="mt-2 w-full" onClick={() => submit('draft')} disabled={saving}>保存草稿</Button>}
             <p className="mt-2 text-center text-[10px] text-muted-foreground">发布即表示同意社区规则</p>
           </div>
         </aside>
@@ -596,11 +610,11 @@ export function PublishEditor({ kind }: { kind: Kind }) {
       <Dialog open={leaveOpen} onOpenChange={(o) => { if (!o) setLeaveOpen(false); }}>
         <DialogContent className="max-w-sm">
           <DialogTitle>离开创作页面？</DialogTitle>
-          <p className="text-xs leading-5 text-muted-foreground">当前内容还没有保存，要先存为草稿再离开吗？</p>
+          <p className="text-xs leading-5 text-muted-foreground">{canDraft ? '要先存为草稿再离开吗？' : '修改尚未保存，确定离开吗？'}</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setLeaveOpen(false)}>取消</Button>
             <Button variant="outline" size="sm" onClick={leaveWithoutSave}>不保存退出</Button>
-            <Button size="sm" onClick={leaveWithDraft} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存并离开' : '存草稿并离开'}</Button>
+            {canDraft && <Button size="sm" onClick={leaveWithDraft} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : null}{editId ? '保存并离开' : '存草稿并离开'}</Button>}
           </div>
         </DialogContent>
       </Dialog>

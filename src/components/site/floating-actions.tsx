@@ -46,9 +46,9 @@ export function FloatingActions({ content, onLike, onFavorite, onShare, onReport
     }] : []),
     { key: 'share', label: '分享', icon: <PaperPlaneRight size={19} weight="fill" />, show: f?.share !== false, onClick: onShare },
     { key: 'comment', label: '评论', icon: <ChatCircleDots size={19} weight="fill" />, count: content.comment_count, show: f?.comment !== false, onClick: () => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' }) },
-    { key: 'favorite', label: '收藏', icon: <Star size={19} weight="fill" />, count: content.favorite_count, active: content.favorited, show: f?.favorite !== false, onClick: onFavorite },
+    { key: 'favorite', label: '收藏', icon: <Star size={19} weight="fill" />, count: content.favorite_count, active: content.favorited, show: !!content.favorited || f?.favorite !== false, onClick: onFavorite },
     { key: 'report', label: '举报', icon: <Flag size={19} weight="fill" />, onClick: onReport },
-    { key: 'like', label: '喜欢', icon: <Heart size={19} weight="fill" />, count: content.like_count, active: content.liked, show: f?.like !== false, onClick: onLike },
+    { key: 'like', label: '喜欢', icon: <Heart size={19} weight="fill" />, count: content.like_count, active: content.liked, show: !!content.liked || f?.like !== false, onClick: onLike },
   ];
   // 阅读模式：除「阅读模式」开关外的按钮与回顶全部隐藏，避免遮挡文章视线
   const visible = items.filter((it) => it.show !== false && (!reading || it.key === 'reading'));

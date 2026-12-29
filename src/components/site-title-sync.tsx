@@ -20,6 +20,7 @@ export function SiteTitleSync() {
   const title = String(site?.site?.browserTitle || site?.site?.name || FALLBACK_TITLE).trim() || FALLBACK_TITLE;
 
   useEffect(() => {
+    if (pathname?.startsWith('/article/')) return;
     const apply = () => {
       const pageTitle = pathname ? PAGE_TITLES[pathname] : undefined;
       const next = pageTitle ? `${pageTitle} - ${title}` : title;

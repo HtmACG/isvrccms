@@ -44,7 +44,7 @@ export function PostCard({ content: initial }: { content: Content }) {
     if (busy) return;
     setBusy(true);
     try {
-      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id });
+      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id, active: action === 'like' ? !content.liked : !content.favorited });
       setContent((c) => action === 'like' ? { ...c, liked: data.liked, like_count: data.count } : { ...c, favorited: data.favorited, favorite_count: data.count });
     } catch (error) { toast.error((error as Error).message); }
     finally { setBusy(false); }
@@ -88,10 +88,10 @@ export function PostCard({ content: initial }: { content: Content }) {
         </div>
       ) : null}
       <div className="mt-3 flex items-center gap-5 border-t border-border pt-2.5 text-[12px] text-muted-foreground">
-        <button onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.liked && 'text-primary')}><Heart className={cn('size-4', content.liked && 'fill-current')} />{formatCount(content.like_count)}</button>
+        {(site?.features.like !== false || content.liked) && <button onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.liked && 'text-primary')}><Heart className={cn('size-4', content.liked && 'fill-current')} />{formatCount(content.like_count)}</button>}
         <Link href={`${contentHref(content)}#comments`} className="stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5"><MessageCircle className="size-4" />{formatCount(content.comment_count)}</Link>
-        <button onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.favorited && 'text-primary')}><Bookmark className={cn('size-4', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}</button>
-        <button onClick={share} className="ml-auto inline-flex items-center gap-1 hover:text-primary"><Share2 className="size-4" />分享</button>
+        {(site?.features.favorite !== false || content.favorited) && <button onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.favorited && 'text-primary')}><Bookmark className={cn('size-4', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}</button>}
+        {(site?.features.share !== false) && <button onClick={share} className="ml-auto inline-flex items-center gap-1 hover:text-primary"><Share2 className="size-4" />分享</button>}
       </div>
       {viewOpen ? <WorkModal id={content.id} onClose={() => setViewOpen(false)} /> : null}
       <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
@@ -100,15 +100,15 @@ export function PostCard({ content: initial }: { content: Content }) {
           <DialogTitle className="sr-only md:not-sr-only md:block md:px-4 md:pb-1.5 md:pt-3.5 md:text-sm">内容操作</DialogTitle>
           <div className="mx-auto mb-1 mt-3 h-1 w-9 rounded-full bg-muted md:hidden" />
           <div className="m-2 overflow-hidden rounded-lg bg-muted/60">
-            <button onClick={() => { act('like'); setMoreOpen(false); }} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
+            {(site?.features.like !== false || content.liked) && <button onClick={() => { act('like'); setMoreOpen(false); }} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
               <Heart className={cn('size-4', content.liked ? 'fill-current text-primary' : 'text-muted-foreground')} />{content.liked ? '取消喜欢' : '喜欢'}
-            </button>
-            <button onClick={() => { act('favorite'); setMoreOpen(false); }} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
+            </button>}
+            {(site?.features.favorite !== false || content.favorited) && <button onClick={() => { act('favorite'); setMoreOpen(false); }} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
               <Bookmark className={cn('size-4', content.favorited ? 'fill-current text-primary' : 'text-muted-foreground')} />{content.favorited ? '取消收藏' : '收藏'}
-            </button>
-            <button onClick={() => { setMoreOpen(false); share(); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
+            </button>}
+            {(site?.features.share !== false) && <button onClick={() => { setMoreOpen(false); share(); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
               <Share2 className="size-4 text-muted-foreground" />分享
-            </button>
+            </button>}
           </div>
           <div className="mx-2 mb-2 overflow-hidden rounded-lg bg-muted/60">
             <button onClick={() => { setMoreOpen(false); setReportOpen(true); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm text-primary transition-colors active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">

@@ -37,6 +37,7 @@ const statusMeta: Record<string, { label: string; chip: string }> = {
   published: { label: '已发布', chip: 'text-emerald-600 dark:text-emerald-400' },
   pending: { label: '审核中', chip: 'text-amber-600 dark:text-amber-400' },
   rejected: { label: '未通过', chip: 'text-rose-600 dark:text-rose-400' },
+  scheduled: { label: '已定时', chip: 'text-primary' },
   draft: { label: '草稿', chip: 'text-muted-foreground' },
   offline: { label: '已下架', chip: 'text-muted-foreground' },
 };
@@ -65,10 +66,11 @@ export default function CreatorPage() {
   const { user, loading } = useAuth();
   const { openLogin } = useLoginDialog();
   const { open: openMessage } = useMessageDialog();
+  const [page, setPage] = React.useState(1);
   const [tab, setTab] = React.useState('all');
   const q = useQuery({
-    queryKey: ['creator'],
-    queryFn: () => api<{ stats: any; contents: Content[]; profile: any; recentComments: any[]; notices: any[]; recentFans: any[] }>('/creator'),
+    queryKey: ['creator', user?.id, tab, page],
+    queryFn: () => api<{ total: number; stats: any; contents: Content[]; profile: any; recentComments: any[]; notices: any[]; recentFans: any[] }>('/creator?status=' + tab + '&page=' + page),
     enabled: Boolean(user),
   });
   // 需登录页面：未登录直接唤起登录弹窗（每次进入只弹一次，关闭后不立即重弹）
@@ -84,16 +86,16 @@ export default function CreatorPage() {
   const profile = q.data?.profile || {};
   const fans = q.data?.recentFans || [];
   const all = q.data?.contents || [];
-  const list = all.filter((c) => tab === 'all' || c.status === tab);
+  const list = all;
   const remove = async (id: number) => {
     if (!confirm('确定删除这篇内容吗？')) return;
     try { await del(`/contents/${id}`); q.refetch(); toast.success('已删除'); } catch (e) { toast.error((e as Error).message); }
   };
-  const editHref = (item: Content) => item.type === 'article' ? `/article-publish?id=${item.id}` : item.type === 'work' ? `/work-publish?id=${item.id}` : `/publish/post?id=${item.id}`;
+  const editHref = (item: Content) => item.type === 'article' ? `/article-publish?id=${item.id}` : item.type === 'work' ? `/work-publish?id=${item.id}` : item.type === 'video' ? '/publish/video?id=' + item.id : `/publish/post?id=${item.id}`;
   const detailHref = (item: Content) => item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? `/video/${item.id}` : `/detail/${item.id}`;
   const commentHref = (c: any) => c.c_type === 'article' ? `/article/${c.c_slug}` : c.c_type === 'work' ? `/work/${c.content_id}` : c.c_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
   const tabs: [string, string, number | undefined][] = [
-    ['all', '全部稿件', stats.total], ['published', '已通过', stats.published], ['pending', '审核中', stats.pending], ['rejected', '未通过', stats.rejected], ['draft', '草稿箱', stats.draft],
+    ['all', '全部稿件', stats.total], ['published', '已通过', stats.published], ['pending', '审核中', stats.pending], ['rejected', '未通过', stats.rejected], ['draft', '草稿箱', stats.draft], ['scheduled','定时',stats.scheduled], ['offline','下架',stats.offline],
   ];
   const publishEntries: [string, string, typeof FileText][] = [
     ['发帖子', '/publish/post', FileText],
@@ -162,7 +164,7 @@ export default function CreatorPage() {
             </div>
             <div className="tab-row px-4" role="tablist">
               {tabs.map(([key, label, count]) => (
-                <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={cn('tab-item touch-manipulation text-[13px] max-md:inline-flex max-md:min-h-[44px] max-md:items-center', tab === key && 'tab-item-active')}>
+                <button key={key} role="tab" aria-selected={tab === key} onClick={() => { setPage(1); setTab(key); }} className={cn('tab-item touch-manipulation text-[13px] max-md:inline-flex max-md:min-h-[44px] max-md:items-center', tab === key && 'tab-item-active')}>
                   {label}{count != null ? <span className="stat-num ml-1 text-[11px] font-normal text-muted-foreground">{formatCount(Number(count))}</span> : null}
                 </button>
               ))}
@@ -185,6 +187,8 @@ export default function CreatorPage() {
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                           <span className="inline-flex items-center gap-1"><tp.Icon className="size-3" />{tp.label}</span>
                           <span className={cn('leading-none', st.chip)}>{st.label}</span>
+                          {item.scheduled_at && <span>{new Date(item.scheduled_at).toLocaleString()}</span>}
+                          {item.review_reason && <span>{item.review_reason}</span>}
                           <span className="stat-num ml-0.5">{timeAgo(item.created_at)}</span>
                           {isMobile ? (
                             <span className="stat-num inline-flex items-center gap-2 md:hidden">
@@ -205,7 +209,7 @@ export default function CreatorPage() {
                         </div>
                       ) : null}
                       <div className="flex shrink-0 items-center gap-0.5">
-                        <Button asChild variant="ghost" size="sm" className="h-7 px-2.5 text-[12px] max-md:size-11 max-md:px-0"><Link href={editHref(item)} aria-label="编辑"><span className="max-md:hidden">编辑</span><PenLine className="hidden size-4 max-md:block" /></Link></Button>
+                        {item.status !== 'offline' && <Button asChild variant="ghost" size="sm" className="h-7 px-2.5 text-[12px] max-md:size-11 max-md:px-0"><Link href={editHref(item)} aria-label="编辑"><span className="max-md:hidden">编辑</span><PenLine className="hidden size-4 max-md:block" /></Link></Button>}
                         <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 max-md:size-11 max-md:px-0" onClick={() => remove(item.id)} aria-label="删除"><Trash2 className="size-3.5 max-md:size-4" /></Button>
                       </div>
                     </div>
@@ -215,6 +219,11 @@ export default function CreatorPage() {
             ) : (
               <EmptyState text={tab === 'all' ? '暂无内容，去发布第一篇吧' : '该状态下暂无内容'} />
             )}
+            {(page > 1 || (q.data?.total || 0) > 12) && <div className="flex justify-center gap-4 py-3 text-sm">
+              <button disabled={page === 1} onClick={() => setPage(page - 1)}>上一页</button>
+              <span>{page}</span>
+              <button disabled={page * 12 >= (q.data?.total || 0)} onClick={() => setPage(page + 1)}>下一页</button>
+            </div>}
           </div>
 
           {/* 数据中心：色 icon 瓷贴 + 累计四宫格 */}

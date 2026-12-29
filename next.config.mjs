@@ -137,6 +137,9 @@ const nextConfig = {
         ],
       },
       // 内置静态资源（表情包 / 旧版素材 / 友链 logo）：1 天强缓存 + 7 天后台重验证
+      ...['/admin/:path*', '/login'].map(source => ({ source, headers: [
+        { key: 'Content-Security-Policy', value: "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline'" },
+      ] })),
       { source: '/emoji/:path*', headers: cache(DAY, 7 * DAY) },
       { source: '/old/:path*', headers: cache(DAY, 7 * DAY) },
       { source: '/links/:path*', headers: cache(DAY, 7 * DAY) },

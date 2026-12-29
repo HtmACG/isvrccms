@@ -14,8 +14,8 @@ export async function GET(request: NextRequest) {
     const ex = excludeHidden(hidden);
     const rows = await query<any>(
       `SELECT c.*, m.last_read_message_id,
-        (SELECT COUNT(*) FROM messages x WHERE x.conversation_id=c.id${ex.sql}) message_count,
-        (SELECT COUNT(*) FROM messages x WHERE x.conversation_id=c.id AND x.sender_id<>? AND x.id > COALESCE(m.last_read_message_id,0)${ex.sql}) unread
+        (SELECT COUNT(*) FROM messages x WHERE x.status='sent' AND x.conversation_id=c.id${ex.sql}) message_count,
+        (SELECT COUNT(*) FROM messages x WHERE x.status='sent' AND x.conversation_id=c.id AND x.sender_id<>? AND x.id > COALESCE(m.last_read_message_id,0)${ex.sql}) unread
        FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id AND m.user_id=?
        ORDER BY c.updated_at DESC`,
       [...ex.params, viewer.id, ...ex.params, viewer.id],
@@ -48,9 +48,9 @@ export async function GET(request: NextRequest) {
       // 旧版 peer.title 口径：身份头衔条（站长/管理员/创作者），配色由前台令牌决定
       conv.peer_title = peer ? (peer.role === 'super' ? '站长' : peer.role === 'admin' ? '管理员' : (peer.role === 'creator' || peer.certified) ? '创作者' : null) : null;
       let last = conv.last_message_id ? lastById.get(Number(conv.last_message_id)) || null : null;
-      if (last && hidden.has(Number(last.id))) {
+      if (last && (last.status !== 'sent' || hidden.has(Number(last.id)))) {
         const prev = await query<any>(
-          `SELECT * FROM messages x WHERE x.conversation_id=?${ex.sql} ORDER BY x.id DESC LIMIT 1`,
+          `SELECT * FROM messages x WHERE x.status='sent' AND x.conversation_id=?${ex.sql} ORDER BY x.id DESC LIMIT 1`,
           [conv.id, ...ex.params],
         );
         last = prev[0] || null;

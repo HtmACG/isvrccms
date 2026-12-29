@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { one } from '@/lib/db';
+import { query } from '@/lib/db';
 import { ApiError } from '@/lib/http';
 import { contentFromRow, contentSelect, hydrateTags } from '@/lib/content';
 import { deleteContent } from '@/lib/content-service';
@@ -17,8 +17,10 @@ function contentUrl(item: { type?: string; slug?: string | null; id: number }) {
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    const byId = /^\d+$/.test(id);
-    const row = await one<any>(`${contentSelect} WHERE ${byId ? 'c.id=?' : 'c.slug=?'} AND c.deleted_at IS NULL LIMIT 1`, [byId ? Number(id) : id]);
+    const kind = request.nextUrl.searchParams.get('type');
+    const numericId = /^[0-9]+$/.test(id);
+    const matches = await query<any>(contentSelect + ' WHERE c.deleted_at IS NULL AND ' + (numericId ? 'c.id=?' : 'c.slug=?') + (kind ? ' AND c.type=?' : '') + ' LIMIT 2', kind ? [id,kind] : [id]);
+    const row = matches.length === 1 ? matches[0] : null;
     if (!row || row.status !== 'published' || (row.visibility && row.visibility !== 'public')) throw new ApiError(404, '内容不存在', 'not_found');
     const item = contentFromRow(row);
     await hydrateTags([item]);

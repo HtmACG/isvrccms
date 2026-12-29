@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     const row = await one<{ c: number }>(
       `SELECT COUNT(*) c FROM messages x
        JOIN conversation_members m ON m.conversation_id=x.conversation_id AND m.user_id=?
-       WHERE x.sender_id<>? AND x.id > COALESCE(m.last_read_message_id,0)`,
+       WHERE x.status='sent' AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.user_id=m.user_id AND h.message_id=x.id) AND x.sender_id<>? AND x.id > COALESCE(m.last_read_message_id,0)`,
       [viewer.id, viewer.id],
     );
     return ok({ unread: row?.c || 0 });

@@ -19,3 +19,5 @@ public/admin
 redis-data
 geeker-admin/src/assets/mock
 *.md
+
+storage

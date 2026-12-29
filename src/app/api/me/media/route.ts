@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { unlink } from 'node:fs/promises';
+import { deleteMedia } from '@/lib/media';
 import path from 'node:path';
 import { query, one, execute } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
@@ -13,7 +13,7 @@ const CLOUD_UPLOAD_MAX = 3 * 1024 * 1024;
 
 const KINDS = ['all', 'image', 'video'];
 /** 云盘仅图片与视频（历史音频/文件记录不再展示） */
-const BASE_WHERE = "user_id=? AND kind IN ('image','video')";
+const BASE_WHERE = "user_id=? AND storage_driver<>'chat' AND kind IN ('image','video')";
 
 /** 我的云盘：本账号上传记录 + 容量统计（对齐旧版「我的资产 → 云存储」） */
 export async function GET(request: NextRequest) {
@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
     await assertCreator(viewer.id, !viewer.adminPending);
     const ct = request.headers.get('content-type') || '';
     if (!ct.includes('multipart/form-data')) throw new ApiError(400, '请选择文件', 'bad_request');
+    if (Number(request.headers.get('content-length')) > CLOUD_UPLOAD_MAX+65536) throw new ApiError(413,'请求过大');
     const form = await request.formData();
     const file = form.get('file');
     if (!(file instanceof File)) throw new ApiError(400, '请选择文件', 'bad_request');
@@ -71,12 +72,7 @@ export async function DELETE(request: NextRequest) {
     if (!url) throw new ApiError(400, '缺少文件地址', 'bad_request');
     const row = await one<any>('SELECT id,url,storage_driver FROM media_files WHERE url=? AND user_id=?', [url, viewer.id]);
     if (!row) throw new ApiError(404, '文件不存在或不属于你', 'not_found');
-    await execute('DELETE FROM media_files WHERE id=?', [row.id]);
-    if (row.storage_driver === 'local' && url.startsWith('/uploads/')) {
-      const root = path.join(process.cwd(), 'public', 'uploads');
-      const target = path.resolve(root, url.slice('/uploads/'.length));
-      if (target.startsWith(root + path.sep)) await unlink(target).catch(() => undefined);
-    }
+    await deleteMedia(row.id,viewer.id);
     return ok({ id: row.id }, '已删除');
   } catch (error) { return fail(error); }
 }

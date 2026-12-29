@@ -65,6 +65,7 @@ export function mapContent(row: any): Content {
     id: row.id, type: row.type, format: row.format, user_id: row.user_id, category_id: row.category_id ?? null, board_id: row.board_id ?? null,
     title: row.title || null, slug: row.slug, summary: row.summary || null, content: contentHtml(row.content),
     cover: row.cover || null, images: parseJson<string[]>(row.images, []), video_url: row.video_url || null,
+    revision: row.revision, scheduled_at: row.scheduled_at ? new Date(row.scheduled_at).toISOString() : null,
     status: row.status, is_pinned: row.is_pinned || 0, is_official: row.is_official || 0, is_featured: row.is_featured || 0,
     allow_comment: row.allow_comment ?? 1, visibility: row.visibility || 'public', location: row.location || null,
     ip_location: row.ip_location || null,

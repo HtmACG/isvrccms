@@ -1,5 +1,8 @@
+import { verifyMedia } from './media';
+import { submissionStatus, reviewStatus } from './publication';
+import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import type { NextRequest } from 'next/server';
-import { one, execute } from './db';
+import { one, query, withTransaction } from './db';
 import type { SessionUser } from './auth';
 import { ApiError, clientIp, hasPerm } from './http';
 import { resolveRequestLocation } from './ip-location';
@@ -8,7 +11,7 @@ import { getSettings, truthy, numeric } from './settings';
 import { moderate } from './sensitive';
 import { rateLimit } from './rate';
 import { plain, cleanHtml, safeUrl, summaryFromHtml } from './sanitize';
-import { audit } from './audit';
+import { notify } from './audit';
 import { getCreatorState } from './creator';
 import { cacheBump } from './cache';
 import { pinyin } from 'pinyin-pro';
@@ -30,110 +33,198 @@ async function uniqueSlug(type: string, base: string) {
   return slug;
 }
 
-/** 发布帖子 / 图文 / 文章 / 视频：网页与开放 API 共用同一套校验与审核逻辑 */
-export async function publishContent(request: NextRequest, viewer: SessionUser, body: any, source: PublishSource = 'web') {
-  const type = ['post', 'work', 'video', 'article'].includes(body.type) ? body.type : 'post';
-  const title = plain(body.title || '').slice(0, 255);
-  if (!title) throw new ApiError(400, '请填写标题', 'bad_request');
-  const settings = await getSettings();
-  // 发布频率限制（每小时，后台「内容安全」配置）
-  if (truthy(settings.rate_limit_enable, false) && !(await rateLimit(`publish:${viewer.id}`, Math.max(1, numeric(settings.rate_limit_post, 60)), 3600_000))) {
-    throw new ApiError(429, '发布过于频繁，请稍后再试', 'too_many_requests');
-  }
-  // 强制实名：未通过实名认证的普通用户禁止发布
-  const staff = source === 'web' && !viewer.adminPending && ['super', 'admin'].includes(viewer.role);
-  if (truthy(settings.realname_force, false) && !staff) {
-    const verified = await one("SELECT 1 FROM realname_applications WHERE user_id=? AND status='approved' LIMIT 1", [viewer.id]);
-    if (!verified) throw new ApiError(403, '平台已开启强制实名，请先完成实名认证后再发布', 'realname_required');
-  }
-  const isCreator = staff || (await getCreatorState(viewer.id, false)).isCreator;
-  // 图文 / 视频 / 文章投稿需创作者认证；论坛（post）免认证但仅纯文本（媒体门槛在下面校验）
-  if (type !== 'post' && !isCreator) throw new ApiError(403, '图文 / 视频 / 文章投稿需先完成创作者认证，快去申请吧 (๑•̀ㅂ•́)و✧', 'creator_required');
-  const auditKey = type === 'article' ? 'article_audit' : type === 'video' ? 'video_audit' : 'post_audit';
-  // 论坛非创作者发帖强制内容审核（即使后台未开 post_audit）
-  const needsAudit = (truthy(settings[auditKey], false) || (type === 'post' && !isCreator)) && !staff;
+const conflict = () => new ApiError(409, '稿件已变化，请刷新后重试', 'conflict');
+const states = ['public', 'followers', 'private'];
+
+async function logChange(conn: PoolConnection, actor: number | null, action: string, id: number) {
+  await conn.execute("INSERT INTO audit_logs(actor_id,action,target_type,target_id) VALUES (?,?,'content',?)", [actor, action, id]);
+}
+
+async function saved(id: number) {
+  await cacheBump('content', 'home', 'taxonomy');
+  const row = await one<any>(contentSelect + ' WHERE c.id=?', [id]);
+  if (!row) throw conflict();
+  return (await hydrateTags([contentFromRow(row)]))[0];
+}
+
+export async function publishContent(request: NextRequest, viewer: SessionUser, body: any, source: PublishSource = 'web', previous?: any) {
+  const type = previous?.type ?? body.type ?? 'post';
+  if (!['post','article','video','work'].includes(type) || (body.type && body.type !== type)) throw new ApiError(400, '稿件类型无效');
   const draft = body.status === 'draft';
-  let status = draft ? 'draft' : needsAudit ? 'pending' : 'published';
-  const rawContent = cleanHtml(body.content || '');
-  const contentCheck = await moderate(rawContent);
-  const titleCheck = await moderate(title);
-  const content = contentCheck.text;
-  const summary = plain(body.summary || '').slice(0, 500) || summaryFromHtml(content);
-  if (contentCheck.hit || titleCheck.hit) status = 'pending';
-  const scheduledAtRaw = body.scheduledAt ? new Date(body.scheduledAt) : null;
-  const scheduledAt = scheduledAtRaw && !Number.isNaN(scheduledAtRaw.getTime()) ? scheduledAtRaw : null;
-  const scheduled = scheduledAt && scheduledAt.getTime() > Date.now() && !draft;
-  if (scheduled) status = 'scheduled';
-  const images = Array.isArray(body.images) ? body.images.map(safeUrl).filter(Boolean).slice(0, Math.min(18, Math.max(1, numeric(settings.upload_image_max_count, 9)))) : [];
-  // 论坛免认证但仅纯文本：非创作者带图片 / 封面 / 视频一律拦截，引导去认证
-  if (type === 'post' && !isCreator && (images.length > 0 || safeUrl(body.cover) || safeUrl(body.videoUrl))) {
-    throw new ApiError(403, '论坛发帖仅支持纯文本；上传图片 / 视频等媒体需先完成创作者认证哦 (｡•́︿•̀｡)', 'creator_required');
-  }
-  const slug = await uniqueSlug(type, slugify(title, type));
-  // 分类必须真实存在且启用，非法值静默回落为未分类（不阻断发布）
-  let categoryId: number | null = null;
-  if (body.categoryId) {
-    const cat = await one('SELECT id FROM categories WHERE id=? AND status=1 LIMIT 1', [Number(body.categoryId)]);
-    if (cat) categoryId = Number(body.categoryId);
-  }
-  const visibility = ['public', 'followers', 'private'].includes(body.visibility) ? body.visibility : 'public';
-  let boardId: number | null = null;
-  if (body.boardId) {
-    const board = await one<any>('SELECT id FROM forum_boards WHERE id=? AND status=1 LIMIT 1', [Number(body.boardId)]);
-    if (!board) throw new ApiError(400, '所选板块不存在或已关闭', 'bad_request');
-    boardId = board.id;
-  }
+  if (body.vote) throw new ApiError(400, '暂不支持创建投票');
+  if (draft && previous && !['draft','rejected'].includes(previous.status)) throw new ApiError(409, '当前稿件不能转为草稿');
+  if (body.status && !['published','draft'].includes(body.status)) throw new ApiError(400, '无效投稿操作');
+  const title = plain(body.title || '').trim();
+  if (!draft && !title) throw new ApiError(400, '请填写标题');
+  if (title.length > 255 || String(body.summary || '').length > 500 || String(body.content || '').length > 500000) throw new ApiError(400, '稿件超过长度限制');
+  const settings = await getSettings();
+  if (!draft && truthy(settings.rate_limit_enable, false) && !(await rateLimit('publish:' + viewer.id, Math.max(1, numeric(settings.rate_limit_post, 60)), 3600000))) throw new ApiError(429, '发布过于频繁');
+  const staff = source === 'web' && !viewer.adminPending && ['super','admin'].includes(viewer.role);
+  const creator = staff || (await getCreatorState(viewer.id, false)).isCreator;
+  if (!draft && !staff && truthy(settings.realname_force, false) && !await one("SELECT 1 FROM realname_applications WHERE user_id=? AND status='approved'", [viewer.id])) throw new ApiError(403, '请先完成实名认证');
+  if (!draft && type !== 'post' && !creator) throw new ApiError(403, '请先完成创作者认证');
+  const raw = cleanHtml(body.content || '');
+  const tags: string[] = [...new Set<string>((Array.isArray(body.tags) ? body.tags : []).map((t: unknown) => plain(t).trim()).filter(Boolean))];
+  if (tags.length > 8 || tags.some(t => t.length > 50)) throw new ApiError(400, '标签数量或长度超限');
+  const checked = await Promise.all([title, raw, plain(body.summary || ''), ...tags].map(v => draft ? { text: v, hit: false } : moderate(v)));
+  const content = checked[1].text;
+  const summary = checked[2].text || summaryFromHtml(content);
+  const images: string[] = Array.isArray(body.images) ? body.images.map(safeUrl) : [];
+  const cover = safeUrl(body.cover), video = safeUrl(body.videoUrl);
+  if (images.length > Math.min(18, Math.max(1, numeric(settings.upload_image_max_count, 9))) || images.some(i => !i) || (body.cover && !cover) || (body.videoUrl && !video)) throw new ApiError(400, '媒体地址或数量无效');
+  if (!creator && (images.length || cover || video || /<(?:img|video|iframe)\b/i.test(content))) throw new ApiError(403, '请先完成创作者认证');
+  if (!draft && (type === 'work' ? !images.length : type === 'video' ? !video : !plain(content).trim())) throw new ApiError(400, '请补充正文或对应媒体');
+  const board = body.boardId ? Number(body.boardId) : null;
+  const cat = body.categoryId ? Number(body.categoryId) : null;
+  if (board !== null && !await one('SELECT id FROM forum_boards WHERE id=? AND status=1', [board])) throw new ApiError(400, '板块不可用');
+  if (cat !== null && !await one('SELECT id FROM categories WHERE id=? AND status=1', [cat])) throw new ApiError(400, '分类不可用');
+  const visibility = body.visibility ?? 'public';
+  if (!states.includes(visibility)) throw new ApiError(400, '无效可见范围');
+  const when = body.scheduledAt ? new Date(body.scheduledAt) : null;
+  if (when && (!Number.isFinite(when.getTime()) || !/(Z|[+-]\d\d:\d\d)$/.test(body.scheduledAt))) throw new ApiError(400, '计划时间需包含时区');
+  const future = !!when && when.getTime() > Date.now();
+  if (future && (process.env.CMS_PANEL !== '1' || process.env.CMS_SCHEDULER === '0')) throw new ApiError(409, '定时发布尚未启用');
+  const auditKey = type === 'article' ? 'article_audit' : type === 'video' ? 'video_audit' : 'post_audit';
+  const needsReview = previous?.review_required || previous?.status === 'pending' || previous?.status === 'rejected' ||
+    checked.some(c => c.hit) || (!staff && (!creator || truthy(settings[auditKey], false)));
+  const status = submissionStatus(draft, !!needsReview, future);
   const extra = {
+    ...(previous?.extra || {}),
     ...(body.seoTitle ? { seo_title: plain(body.seoTitle) } : {}),
     ...(body.seoDescription ? { seo_description: plain(body.seoDescription) } : {}),
-    // N-05：mentions 归一为 {id,nickname}（渲染侧本就按此结构消费）；vote 仅收普通对象，杜绝异常 JSON 落库
-    ...(Array.isArray(body.mentions) ? { mentions: body.mentions.filter((m: any) => m && Number.isInteger(Number(m.id)) && typeof m.nickname === 'string').slice(0, 20).map((m: any) => ({ id: Number(m.id), nickname: m.nickname.slice(0, 50) })) } : {}),
-    ...(body.vote && typeof body.vote === 'object' && !Array.isArray(body.vote) ? { vote: body.vote } : {}),
+    ...(Array.isArray(body.mentions) ? { mentions: body.mentions.slice(0,20).filter((m:any) => Number.isInteger(m?.id)).map((m:any) => ({ id: m.id, nickname: plain(m.nickname).slice(0,50) })) } : {}),
   };
   const ip = clientIp(request);
-  const ipLocation = await resolveRequestLocation(request, ip);
-  const result = await execute(
-    `INSERT INTO contents (type,format,user_id,category_id,board_id,title,slug,summary,content,cover,images,video_url,status,allow_comment,visibility,location,declaration,declaration_note,scheduled_at,published_at,extra,created_at,updated_at,ip,ip_location)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    `,
-    [
-      type, body.format || (type === 'video' ? 'video' : type === 'article' ? 'article' : type === 'work' ? 'image' : 'words'), viewer.id, categoryId, boardId,
-      titleCheck.text, slug, summary, content, safeUrl(body.cover), JSON.stringify(images), safeUrl(body.videoUrl), status,
-      body.allowComment === false ? 0 : 1, visibility, plain(body.location || '') || null,
-      plain(body.declaration || '') || null, plain(body.declarationNote || '') || null,
-      scheduledAt, status === 'published' ? new Date() : null, JSON.stringify(extra), new Date(), new Date(),
-      ip, ipLocation,
-    ],
-  );
-  if (Array.isArray(body.tags)) {
-    for (const name of body.tags.slice(0, 8)) {
-      const clean = plain(name).slice(0, 50); if (!clean) continue;
-      let tag = await one<any>('SELECT id FROM tags WHERE name=? LIMIT 1', [clean]);
-      if (!tag) {
-        const slugT = slugify(clean, 'tag');
-        const r = await execute('INSERT INTO tags (name,slug) VALUES (?,?)', [clean, slugT]);
-        tag = { id: r.insertId };
-      }
-      await execute('INSERT IGNORE INTO content_tags (content_id,tag_id) VALUES (?,?)', [result.insertId, tag.id]);
+  const ipLocation = previous ? null : await resolveRequestLocation(request, ip);
+  const slug = previous?.slug ?? await uniqueSlug(type, slugify(title, type));
+  const fields = {
+    category_id: cat, board_id: board, title: checked[0].text, summary, content, cover, images: JSON.stringify(images),
+    video_url: video, status, allow_comment: Number(body.allowComment !== false), visibility,
+    location: plain(body.location || '').slice(0,50) || null, declaration: plain(body.declaration || '').slice(0,50) || null,
+    declaration_note: plain(body.declarationNote || '').slice(0,200) || null, scheduled_at: future ? when : null,
+    extra: JSON.stringify(extra), review_reason: null, review_required: Number(status === 'pending' || (draft && needsReview)),
+    ...(status !== 'published' || visibility !== 'public' ? { is_pinned: 0, is_featured: 0 } : {}),
+  };
+  const id = await withTransaction(async conn => {
+    const inline = Array.from(content.matchAll(/(?:src|poster)="(\/uploads\/[^"]+)"/g), m => m[1]);
+    await verifyMedia(conn,viewer.id,[...images,cover || '',video || '',...inline]);
+    let id: number;
+    if (previous) {
+      const [result] = await conn.query<ResultSetHeader>("UPDATE contents SET ?,revision=revision+1,published_at=IF(?='published',COALESCE(published_at,NOW()),published_at) WHERE id=? AND revision=? AND user_id=? AND deleted_at IS NULL", [fields,status,previous.id,previous.revision,viewer.id]);
+      if (!result.affectedRows) throw conflict();
+      id = previous.id;
+      await conn.execute('DELETE FROM content_tags WHERE content_id=?', [id]);
+    } else {
+      const [result] = await conn.query<ResultSetHeader>('INSERT INTO contents SET ?', { ...fields, type, user_id: viewer.id, slug, ip, ip_location: ipLocation,
+        format: type === 'post' ? 'words' : type === 'work' ? 'image' : type, published_at: status === 'published' ? new Date() : null });
+      id = result.insertId;
     }
+    for (const tag of checked.slice(3)) {
+      const [found] = await conn.query<any[]>('SELECT id FROM tags WHERE name=? LIMIT 1', [tag.text]);
+      const tagId = found[0]?.id ?? (await conn.execute<ResultSetHeader>('INSERT INTO tags(name,slug) VALUES (?,?)', [tag.text, slugify(tag.text,'tag').slice(0,28) + '-' + id + '-' + checked.indexOf(tag)]))[0].insertId;
+      await conn.execute('INSERT IGNORE INTO content_tags(content_id,tag_id) VALUES (?,?)', [id,tagId]);
+    }
+    await logChange(conn,viewer.id,previous ? 'content.update' : source === 'api' ? 'api.content.create' : 'content.create',id);
+    return id;
+  });
+  return { item: await saved(id), status, message: { draft: '已保存草稿', pending: '待审核', scheduled: '已定时', published: '已发布' }[status] };
+}
+
+export async function editContent(request: NextRequest, viewer: SessionUser, id: number, patch: any) {
+  const row = await one<any>('SELECT * FROM contents WHERE id=? AND deleted_at IS NULL',[id]);
+  if (!row) throw new ApiError(404,'稿件不存在');
+  if (row.user_id !== viewer.id) throw new ApiError(403,'只能编辑本人稿件');
+  if (row.revision !== patch.revision || row.status === 'offline') throw conflict();
+  if (Object.keys(patch).every(k => ['visibility','revision'].includes(k)) && states.indexOf(patch.visibility) > states.indexOf(row.visibility)) {
+    await withTransaction(async conn => {
+      const [result] = await conn.execute<ResultSetHeader>('UPDATE contents SET visibility=?,revision=revision+1,is_pinned=0,is_featured=0 WHERE id=? AND revision=? AND deleted_at IS NULL',[patch.visibility,id,row.revision]);
+      if (!result.affectedRows) throw conflict();
+      await logChange(conn, viewer.id,'content.visibility',id);
+    });
+    return saved(id);
   }
-  await audit(request, viewer.id, source === 'api' ? 'api.content.create' : 'content.create', 'content', result.insertId, { type, status, source });
-  const row = await one<any>(`${contentSelect} WHERE c.id=?`, [result.insertId]);
-  const item = contentFromRow(row);
-  await hydrateTags([item]);
-  return { item, status, message: status === 'pending' ? '已提交审核' : '发布成功' };
+  if (row.status === 'published' && !(await hasPerm(viewer,'content:edit'))) {
+    const settings = await getSettings();
+    const minutes = numeric(settings.post_edit_window,30);
+    if (!truthy(settings.post_edit_enable,true) || (minutes > 0 && Date.now() - new Date(row.published_at || row.created_at).getTime() > minutes * 60000)) throw new ApiError(403,'已超过编辑时限或作者编辑已关闭');
+  }
+  const tags = await query<{name:string}>('SELECT name FROM tags t JOIN content_tags ct ON ct.tag_id=t.id WHERE ct.content_id=?',[id]);
+  const data = { ...row, categoryId: row.category_id, boardId: row.board_id, videoUrl: row.video_url,
+    scheduledAt: row.scheduled_at ? new Date(row.scheduled_at).toISOString() : null, declarationNote: row.declaration_note,
+    tags: tags.map(t=>t.name), allowComment: !!row.allow_comment, status: row.status === 'draft' ? 'draft' : 'published', ...patch };
+  return (await publishContent(request,viewer,data,'web',row)).item;
 }
 
 /** 删除内容（软删除）：内容作者或管理员可删除；id 同时兼容 slug */
 export async function deleteContent(request: NextRequest, viewer: SessionUser, idOrSlug: string, source: PublishSource = 'web') {
   const byId = /^\d+$/.test(idOrSlug);
-  const row = await one<any>(`SELECT * FROM contents WHERE ${byId ? 'id=?' : 'slug=?'} LIMIT 1`, [byId ? Number(idOrSlug) : idOrSlug]);
+  const matches = await query<any>(`SELECT * FROM contents WHERE ${byId ? 'id=?' : 'slug=?'} AND deleted_at IS NULL LIMIT 2`, [byId ? Number(idOrSlug) : idOrSlug]);
+  if (matches.length > 1) throw conflict();
+  const row = matches[0];
   if (!row || row.deleted_at) throw new ApiError(404, '内容不存在或已删除', 'not_found');
   const privileged = source === 'web' && await hasPerm(viewer, 'content:delete');
   if (row.user_id !== viewer.id && !privileged) throw new ApiError(403, '没有权限删除该内容', 'forbidden');
   if (!privileged && !truthy((await getSettings()).post_delete_enable, true)) throw new ApiError(403, '平台已关闭作者自行删除内容', 'forbidden');
-  await execute("UPDATE contents SET deleted_at=NOW(), status='offline' WHERE id=?", [row.id]);
-  await audit(request, viewer.id, source === 'api' ? 'api.content.delete' : 'content.delete', 'content', row.id, { source, type: row.type });
+  await withTransaction(async conn => {
+    const [changed] = await conn.execute<ResultSetHeader>("UPDATE contents SET review_required=IF(status='offline',1,review_required),deleted_at=NOW(), scheduled_at=NULL,revision=revision+1,status='offline' WHERE id=? AND revision=? AND deleted_at IS NULL", [row.id,row.revision]);
+    if (!changed.affectedRows) throw conflict();
+    await logChange(conn,viewer.id,source === 'api' ? 'api.content.delete' : 'content.delete',row.id);
+  });
   await cacheBump('content');
   return { id: row.id as number, type: row.type as string, title: row.title as string };
+}
+
+async function eligible(row: any) {
+  const user = await one<any>('SELECT role,status FROM users WHERE id=?', [row.user_id]);
+  if (user?.status !== 1) return false;
+  if (row.board_id && !await one('SELECT id FROM forum_boards WHERE id=? AND status=1',[row.board_id])) return false;
+  if (row.category_id && !await one('SELECT id FROM categories WHERE id=? AND status=1',[row.category_id])) return false;
+  if (['super','admin'].includes(user.role)) return true;
+  const creator = await getCreatorState(row.user_id);
+  if (truthy((await getSettings()).realname_force,false) && !creator.realnameApproved) return false;
+  return creator.isCreator || (row.type === 'post' && !row.cover && !row.video_url && !row.images?.length && !/<(img|video|iframe)\b/i.test(row.content));
+}
+
+export async function manageContent(actor: number, id: number, body: any) {
+  const row = await one<any>('SELECT *,scheduled_at>NOW() future FROM contents WHERE id=? AND deleted_at IS NULL',[id]);
+  if (!row || row.revision !== body.revision) throw conflict();
+  let status = row.status;
+  const flags = body.is_pinned !== undefined || body.is_featured !== undefined;
+  if (flags) {
+    if (body.status || row.status !== 'published' || row.visibility !== 'public') throw conflict();
+    if ([body.is_pinned,body.is_featured].some(v => v !== undefined && ![0,1].includes(v))) throw new ApiError(400,'无效标记');
+  } else if (row.status === 'published' && body.status === 'offline') status = 'offline';
+  else if (row.status === 'offline' && body.status === 'relist') status = 'published';
+  else status = reviewStatus(row.status,body.status,!!row.future);
+  if (!status) throw conflict();
+  if (['published','scheduled'].includes(status) && !flags && !await eligible(row)) throw new ApiError(409,'发布资格已变化');
+  const reason = status === 'rejected' ? plain(body.reason || '').slice(0,200) : null;
+  await withTransaction(async conn => {
+    const [r] = await conn.execute<ResultSetHeader>(
+      "UPDATE contents SET status=?,revision=revision+1,review_reason=?,review_required=?,is_pinned=?,is_featured=?,scheduled_at=IF(?='scheduled',scheduled_at,NULL),published_at=IF(?='published',COALESCE(published_at,NOW()),published_at) WHERE id=? AND revision=? AND status=? AND deleted_at IS NULL",
+      [status,reason,Number(['offline','rejected'].includes(status)),flags ? body.is_pinned ?? row.is_pinned : 0,flags ? body.is_featured ?? row.is_featured : 0,status,status,id,row.revision,row.status]);
+    if (!r.affectedRows) throw conflict();
+    await logChange(conn,actor, flags ? 'content.flags' : 'content.' + status,id);
+  });
+  if (row.status === 'pending') {
+    await notify({userId: row.user_id, category:'system', title: status === 'rejected' ? '内容未通过审核' : '内容已通过审核',
+      content:'《' + row.title + '》' + (reason || ''), targetType:'content', targetId:id, link:'/content'}).catch(()=>{});
+  }
+  return saved(id);
+}
+
+// Each approved revision can be claimed once, even when two scans overlap.
+export async function publishDue() {
+  const due = await query<any>("SELECT * FROM contents WHERE status='scheduled' AND review_required=0 AND deleted_at IS NULL AND scheduled_at<=NOW() ORDER BY scheduled_at,id LIMIT 25");
+  for (const row of due) {
+    const allowed = await eligible(row);
+    const changed = await withTransaction(async conn => {
+      const [r] = await conn.execute<ResultSetHeader>(
+        "UPDATE contents SET status=?,review_required=?,revision=revision+1,published_at=IF(?=1,COALESCE(published_at,NOW()),published_at),scheduled_at=NULL WHERE id=? AND revision=? AND status='scheduled' AND review_required=0 AND deleted_at IS NULL AND scheduled_at<=NOW()",
+        [allowed ? 'published' : 'pending',Number(!allowed),Number(allowed),row.id,row.revision]);
+      if (r.affectedRows) await logChange(conn,null,allowed ? 'content.scheduled_publish' : 'content.recheck',row.id);
+      return r.affectedRows;
+    });
+    if (changed) await cacheBump('content','home','taxonomy');
+  }
 }

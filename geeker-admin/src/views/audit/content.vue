@@ -7,6 +7,7 @@
     <ProTable ref="proTable" title="内容审核" :columns="columns" :request-api="getTableList" :init-param="initParam">
       <template #tableHeader>
         <el-radio-group v-model="initParam.type">
+          <el-radio-button value="all">全部</el-radio-button>
           <el-radio-button value="post">动态</el-radio-button>
           <el-radio-button value="work">图文</el-radio-button>
           <el-radio-button value="video">视频</el-radio-button>
@@ -23,6 +24,7 @@
 </template>
 
 <script setup lang="tsx" name="auditContent">
+import { ElMessageBox } from "element-plus";
 import dayjs from "dayjs";
 import { onMounted, reactive, ref } from "vue";
 
@@ -32,7 +34,7 @@ import { ColumnProps, ProTableInstance } from "@/components/ProTable/interface";
 import { useHandleData } from "@/hooks/useHandleData";
 
 const proTable = ref<ProTableInstance>();
-const initParam = reactive({ type: "post", status: "pending" });
+const initParam = reactive({ type: "all", status: "pending" });
 const getTableList = (params: any) => cmsPage("contents", params);
 
 /** 审核策略说明：来自系统设置「缓存与其他 → 审核策略说明」 */
@@ -67,8 +69,10 @@ const columns = reactive<ColumnProps[]>([
 ]);
 
 const review = async (row: any, status: string) => {
+  const reason = status === "rejected" ? await ElMessageBox.prompt("驳回原因（选填）", "驳回").then(r => r.value || "").catch(() => null) : "";
+  if (reason === null) return;
   const done = await useHandleData(
-    (p: any) => cmsUpdate("contents", p.id, { status: p.status }),
+    (p: any) => cmsUpdate("contents", p.id, { status: p.status, revision: row.revision, reason }),
     { id: row.id, status },
     status === "published" ? `通过《${row.title}》的审核` : `驳回《${row.title}》`
   ).catch(() => false);
@@ -77,7 +81,7 @@ const review = async (row: any, status: string) => {
 
 const preview = (row: any) => {
   const url = row.type === "article" ? `/article/${row.slug || row.id}` : row.type === "work" ? `/work/${row.id}` : `/detail/${row.id}`;
-  window.open(url, "_blank");
+  window.open(url + "?preview=1", "_blank");
 };
 </script>
 

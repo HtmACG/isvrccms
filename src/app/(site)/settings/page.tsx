@@ -246,7 +246,6 @@ export default function SettingsPage() {
           <Toggle label="点赞" desc="作品和动态收到新的喜欢" checked={form.notify_like !== 0} onChange={(v) => set('notify_like', v)} />
           <Toggle label="评论与回复" desc="评论、回复和提及你的消息" checked={form.notify_comment !== 0} onChange={(v) => set('notify_comment', v)} />
           <Toggle label="系统消息" desc="账号安全与重要站内通知" checked={form.notify_system !== 0} onChange={(v) => set('notify_system', v)} />
-          <Toggle label="勿扰时段" desc="在设定时段暂停非系统推送" checked={!!form.notify_dnd} onChange={(v) => set('notify_dnd', v)} />
         </div>
       </section>
 

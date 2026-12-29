@@ -91,9 +91,9 @@ export function ArticlesPage() {
     </form>
   );
   const tagName = (site?.tags || []).find((t) => t.slug === tag)?.name;
-  const act = async (action: 'like' | 'favorite', id: number) => {
+  const act = async (action: 'like' | 'favorite', row: Content) => {
     if (!user) return openLogin('/articles');
-    try { await post('/interactions', { action, targetType: 'content', targetId: id }); query.refetch(); } catch (e) { toast.error((e as Error).message); }
+    try { await post('/interactions', { action, targetType: 'content', targetId: row.id, active: !(action === 'like' ? row.liked : row.favorited) }); query.refetch(); } catch (e) { toast.error((e as Error).message); }
   };
   const share = (a: Content) => {
     openShare({ url: `${window.location.origin}/article/${a.slug || a.id}`, title: a.title });
@@ -185,15 +185,15 @@ export function ArticlesPage() {
           <div data-state={sheetPresence.state} className="sheet-anim absolute inset-x-0 bottom-0 rounded-t-2xl bg-card p-2 pb-[max(1rem,env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-muted" />
             <div className="overflow-hidden rounded-lg bg-muted/60">
-              <button onClick={() => act('like', sheetRow.id)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
+              {(site?.features.like !== false || sheetRow.liked) && <button onClick={() => act('like', sheetRow)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
                 <Heart className={cn('size-4', sheetRow.liked ? 'fill-current text-primary' : 'text-muted-foreground')} />点赞
-              </button>
-              <button onClick={() => act('favorite', sheetRow.id)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
+              </button>}
+              {(site?.features.favorite !== false || sheetRow.favorited) && <button onClick={() => act('favorite', sheetRow)} className="flex w-full items-center gap-3 border-b border-border/60 px-4 py-3.5 text-sm">
                 <Bookmark className={cn('size-4', sheetRow.favorited ? 'fill-current text-primary' : 'text-muted-foreground')} />收藏
-              </button>
-              <button onClick={() => share(sheetRow)} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm">
+              </button>}
+              {(site?.features.share !== false) && <button onClick={() => share(sheetRow)} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm">
                 <Share2 className="size-4 text-muted-foreground" />转发
-              </button>
+              </button>}
             </div>
             <div className="mt-2 overflow-hidden rounded-lg bg-muted/60">
               <button onClick={() => { setReportId(sheetRow.id); setSheetId(null); }} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm text-primary">

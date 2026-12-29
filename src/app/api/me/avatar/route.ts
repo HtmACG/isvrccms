@@ -3,7 +3,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp, { type Metadata } from 'sharp';
-import { execute } from '@/lib/db';
+import { storeMedia } from '@/lib/media';
+import { getSettings, numeric } from '@/lib/settings';
+import { one } from '@/lib/db';
 import { currentUser, fail, ok, ApiError, clientIp } from '@/lib/http';
 import { rateLimit } from '@/lib/rate';
 
@@ -23,6 +25,7 @@ export async function POST(request: NextRequest) {
     if (!(await rateLimit(`avatar:${viewer.id}`, 30, 3600 * 1000))) throw new ApiError(429, '上传过于频繁，请稍后再试', 'too_many_requests');
     const ct = request.headers.get('content-type') || '';
     if (!ct.includes('multipart/form-data')) throw new ApiError(400, '请选择图片', 'bad_request');
+    if (Number(request.headers.get('content-length')) > AVATAR_MAX + 65536) throw new ApiError(413,'请求过大');
     const form = await request.formData();
     const file = form.get('file');
     if (!(file instanceof File)) throw new ApiError(400, '请选择图片', 'bad_request');
@@ -58,12 +61,11 @@ export async function POST(request: NextRequest) {
     await mkdir(dir, { recursive: true });
     const target = path.resolve(dir, `${randomUUID()}.png`);
     if (!target.startsWith(root + path.sep)) throw new ApiError(400, '非法文件名', 'bad_request');
-    await writeFile(target, output);
-    const url = `/uploads/${folder}/${path.basename(target)}`;
-    const result = await execute(
-      'INSERT INTO media_files (url,name,kind,size,width,height,duration,storage_driver,user_id,ip) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      [url, 'avatar.png', 'image', output.length, width, height, null, 'local', viewer.id, clientIp(request)],
-    );
+    const url = '/uploads/' + folder + '/' + path.basename(target);
+    const personal = await one<any>('SELECT cloud_quota_mb FROM users WHERE id=?',[viewer.id]);
+    const quota = Number(personal?.cloud_quota_mb ?? numeric((await getSettings()).upload_user_quota_mb,5120)) * 1048576;
+    const result = await storeMedia(viewer.id,quota,file.size,output,async () => ({url,driver:'local',file:target}),
+      {name:'avatar.png',kind:'image',width,height,duration:null,ip:clientIp(request)});
     return ok({ id: result?.insertId ?? null, url, name: 'avatar.png', kind: 'image', storage: 'local', size: output.length, width, height }, '上传成功', 201);
   } catch (error) { return fail(error); }
 }

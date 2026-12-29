@@ -5,4 +5,9 @@ if (!SITE_URL || !DB_HOST || !DB_NAME || !DB_USER || !DB_PASSWORD ||
 }
 if (!['https:', 'http:'].includes(new URL(SITE_URL).protocol)) throw Error('SITE_URL 格式错误');
 process.env.NODE_ENV = 'production';
+process.env.CMS_PANEL = '1';
+const manifest = require('../.next/routes-manifest.json');
+process.env.CMS_ACTIVE_PATHS = JSON.stringify(Object.fromEntries(
+  manifest.rewrites.afterFiles.filter(rule => !rule.source.includes(':')).map(rule => [rule.destination, rule.source])
+));
 require('./server-wrap.cjs');

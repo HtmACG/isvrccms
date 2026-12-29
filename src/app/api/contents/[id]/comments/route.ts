@@ -1,5 +1,6 @@
+import type { ResultSetHeader } from 'mysql2';
 import type { NextRequest } from 'next/server';
-import { query, one, execute } from '@/lib/db';
+import { query, one, withTransaction } from '@/lib/db';
 import { currentUser, fail, ok, ApiError, clientIp, hasPerm } from '@/lib/http';
 import { mapComment } from '@/lib/serialize';
 import { canViewContent } from '@/lib/content';
@@ -15,13 +16,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { id } = await params;
     const viewer = await currentUser(request);
+    const preview = request.nextUrl.searchParams.get('preview') === '1' && await hasPerm(viewer, ['content:view', 'content:review']);
     const content = await one<any>('SELECT id,user_id,status,allow_comment,visibility FROM contents WHERE id=? AND deleted_at IS NULL', [id]);
     if (!content) throw new ApiError(404, '内容不存在', 'not_found');
     // 草稿 / 待审 / 已下线内容仅作者本人或有内容查看/审核权限的后台角色可见
-    const canSeeUnpublished = viewer && (viewer.id === content.user_id || (await hasPerm(viewer, ['content:view', 'content:review'])));
+    const canSeeUnpublished = viewer && (viewer.id === content.user_id || preview);
     if (content.status !== 'published' && !canSeeUnpublished) throw new ApiError(404, '内容不存在', 'not_found');
     // 私密/仅关注者内容的评论区同样不对外暴露
-    if (!(await canViewContent(content, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
+    if (!preview && !(await canViewContent(content, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
     const sort = request.nextUrl.searchParams.get('sort');
     const order = sort === 'hot' ? 'c.like_count DESC, c.created_at ASC' : sort === 'new' ? 'c.created_at DESC' : 'c.created_at ASC';
     const rows = await query<any>(
@@ -50,8 +52,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
     const content = await one<any>('SELECT id,user_id,status,allow_comment,title,type,visibility FROM contents WHERE id=? AND deleted_at IS NULL', [id]);
     if (!content) throw new ApiError(404, '内容不存在', 'not_found');
-    const canSeeUnpublished = viewer.id === content.user_id || (await hasPerm(viewer, ['content:view', 'content:review']));
-    if (content.status !== 'published' && !canSeeUnpublished) throw new ApiError(404, '内容不存在', 'not_found');
+    if (content.status !== 'published') throw new ApiError(404, '内容不存在', 'not_found');
     if (!(await canViewContent(content, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
     if (!content.allow_comment) throw new ApiError(403, '该内容已关闭评论', 'forbidden');
     const settings = await getSettings();
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     let parentId = body.parentId ? Number(body.parentId) : null;
     let replyToId = null;
     if (parentId) {
-      const parent = await one<any>('SELECT id,user_id,parent_id FROM comments WHERE id=? AND content_id=?', [parentId, content.id]);
+      const parent = await one<any>('SELECT id,user_id,parent_id FROM comments WHERE status=\'visible\' AND id=? AND content_id=?', [parentId, content.id]);
       if (!parent) throw new ApiError(400, '回复目标不存在', 'bad_request');
       replyToId = parent.user_id;
       // 评论最大层级：沿父链上溯计算深度，超出上限时平铺到顶层评论（1 级则不允许嵌套）
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       let rootId = parent.id;
       let cursor: any = parent;
       while (cursor.parent_id && parentDepth < 10) {
-        const up = await one<any>('SELECT id,parent_id FROM comments WHERE id=? AND content_id=?', [cursor.parent_id, content.id]);
+        const up = await one<any>('SELECT id,parent_id FROM comments WHERE status=\'visible\' AND id=? AND content_id=?', [cursor.parent_id, content.id]);
         if (!up) break;
         cursor = up;
         rootId = up.id;
@@ -90,11 +91,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     const ip = clientIp(request);
     const ipLocation = await resolveRequestLocation(request, ip);
-    const result = await execute(
+    const result = await withTransaction(async conn => {
+      const [target] = await conn.query<any[]>("SELECT id FROM contents WHERE id=? AND visibility<=>? AND status='published' AND deleted_at IS NULL AND allow_comment=1 FOR UPDATE",[content.id,content.visibility]);
+      if (!target.length) throw new ApiError(409,'稿件已变化');
+      const [created] = await conn.execute<ResultSetHeader>(
       'INSERT INTO comments (content_id,user_id,parent_id,reply_to_id,content,status,is_author,ip,ip_location) VALUES (?,?,?,?,?,?,?,?,?)',
       [content.id, viewer.id, parentId, replyToId, text, 'visible', content.user_id === viewer.id ? 1 : 0, ip, ipLocation],
     );
-    await execute('UPDATE contents SET comment_count=comment_count+1 WHERE id=?', [content.id]);
+      await conn.execute('UPDATE contents SET comment_count=comment_count+1 WHERE id=?', [content.id]);
+      return created;
+    });
     await notify({ userId: content.user_id, actorId: viewer.id, category: 'comment', title: '收到新评论', content: `${viewer.nickname} 评论了你的内容`, link: `/${content.type === 'article' ? 'article' : content.type === 'work' ? 'work' : 'detail'}/${content.id}`, targetType: 'content', targetId: content.id });
     if (replyToId && replyToId !== content.user_id) await notify({ userId: replyToId, actorId: viewer.id, category: 'reply', title: '收到新回复', content: `${viewer.nickname} 回复了你`, link: `/${content.type === 'article' ? 'article' : content.type === 'work' ? 'work' : 'detail'}/${content.id}`, targetType: 'content', targetId: content.id });
     // @成员通知：解析前端插入的 [at:fur_id:昵称] 令牌，逐个通知被@者（不含自己，最多 10 人）

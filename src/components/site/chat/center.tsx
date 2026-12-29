@@ -17,7 +17,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown';
 import { ReportDialog } from '@/components/content-detail';
 import { NOTICE_GROUPS, loginPayload } from '@/components/site/notice-groups';
-import { api, post, del } from '@/lib/client';
+import { api, patch, post, del } from '@/lib/client';
 import { ChatSidebar } from './sidebar';
 import { ChatThread } from './thread';
 import { ChatComposer, type ComposerHandle } from './composer';
@@ -32,6 +32,7 @@ import './chat.css';
 const groupOfKey = (key: string) => NOTICE_GROUPS.find((g) => g.key === key) || NOTICE_GROUPS[0];
 
 async function uploadMedia(fd: FormData): Promise<{ url: string }> {
+  fd.set('scope','chat');
   const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
   const payload = await res.json().catch(() => null);
   if (!res.ok) throw new Error(payload?.message || `上传失败（${res.status}）`);
@@ -128,9 +129,44 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
       setNotices((res.items || []).map(mapNotice));
     } catch (e: any) { toast.error('加载通知失败：' + (e?.message || '未知错误')); }
   }, [user]);
+  const selected = React.useRef(0);
+  const generation = React.useRef(0);
+  const [hasEarlier, setHasEarlier] = React.useState(false);
+  const [loadingEarlier,setLoadingEarlier] = React.useState(false);
+  const earlier = async () => {
+    if (loadingEarlier || !messages.length) return;
+    const seq = generation.current;
+    setLoadingEarlier(true);
+    try {
+      const rows = await api<any[]>('/chat/messages?conversationId=' + selected.current + '&before=' + messages[0].id);
+      if (seq !== generation.current) return;
+      setHasEarlier(rows.length === 50);
+      setMessages(prev => [...rows.map(normalizeMsg), ...prev]);
+    } catch { toast.error('未能加载历史消息'); }
+    finally { setLoadingEarlier(false); }
+  };
+  const lastVisible = messages.at(-1)?.id;
+  React.useEffect(() => {
+    if (!lastVisible || tab !== 'chat' || !currentConv || (isMobile && !mobileShowChat)) return;
+    const conversationId = Number(getConvId(currentConv));
+    const confirmRead = () => {
+      if (document.visibilityState !== 'visible' || selected.current !== conversationId) return;
+      void patch('/chat/messages',{conversationId,messageId:Number(lastVisible)}).then(() => {
+        setConvs(rows => rows.map(c => getConvId(c) === conversationId ? {...c,unread:0} : c));
+        refreshBadges();
+      }).catch(()=>{});
+    };
+    const frame = requestAnimationFrame(confirmRead);
+    document.addEventListener('visibilitychange',confirmRead);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange',confirmRead); };
+  }, [lastVisible, currentConv, tab, isMobile, mobileShowChat]);
   const selectConv = React.useCallback(async (c: Conv) => {
     const id = getConvId(c);
     if (!id) { toast.warning('无效的会话ID'); return; }
+    const seq = ++generation.current;
+    selected.current = Number(id);
+    setMessages([]);
+    setHasEarlier(false);
     setCurrentConv({ ...c, id });
     setMobileShowChat(true);
     setQuoteDraft(null);
@@ -138,10 +174,13 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     try {
       const res = await api<any>(`/chat/messages?conversationId=${id}&page=1&pageSize=50`);
       const list: any[] = Array.isArray(res) ? res : res?.list || res?.data || [];
+      if (generation.current !== seq) return;
+      setHasEarlier(list.length === 50);
       setMessages(list.map(normalizeMsg));
       if (!Array.isArray(res) && res?.temp !== undefined) setCurrentConv((cur) => (cur ? { ...cur, temp: Number(res.temp) ? 1 : 0 } : cur));
       refreshBadges();
     } catch (e: any) {
+      if (generation.current !== seq) return;
       setMessages([]);
       toast.error('加载消息失败：' + (e?.message || '未知错误'));
     }
@@ -155,7 +194,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
       const mapped = list.map((item) => ({ ...item, id: getConvId(item) }));
       setConvs(mapped);
       const convId = embedded ? initialConvId : Number(searchParams.get('conv'));
-      if (convId) {
+      if (convId && !currentConv) {
         const c = mapped.find((x) => Number(x.id) === convId);
         if (c) { await selectConv(c); return; }
       }
@@ -250,7 +289,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
         msgType: 'text',
         quoteId: quoteDraft?.id,
       });
-      setMessages((m) => [...m, normalizeMsg(msg)]);
+      if (selected.current === Number(getConvId(currentConv))) setMessages((m) => [...m, normalizeMsg(msg)]);
       setQuoteDraft(null);
       void loadConvs();
     } catch (e: any) { toast.error('发送失败：' + (e?.message || '未知错误')); }
@@ -266,7 +305,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
         const msg = await post<any>('/chat/messages', {
           conversationId: Number(getConvId(currentConv)), msgType: 'image', mediaUrl: up.url, content: '',
         });
-        setMessages((m) => [...m, normalizeMsg(msg)]);
+        if (selected.current === Number(getConvId(currentConv))) setMessages((m) => [...m, normalizeMsg(msg)]);
       }
       void loadConvs();
     } catch (e: any) { toast.error('图片发送失败：' + (e?.message || '未知错误')); }
@@ -281,7 +320,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     const msg = await post<any>('/chat/messages', {
       conversationId: Number(getConvId(currentConv)), msgType: 'voice', mediaUrl: up.url, duration, content: '',
     });
-    setMessages((m) => [...m, normalizeMsg(msg)]);
+    if (selected.current === Number(getConvId(currentConv))) setMessages((m) => [...m, normalizeMsg(msg)]);
     setQuoteDraft(null);
     void loadConvs();
     toast.success('语音已发送');
@@ -495,6 +534,8 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
                 </div>
               </header>
               <ChatThread
+                key={currentConv.id}
+                earlier={hasEarlier && !loadingEarlier ? earlier : undefined}
                 messages={messages}
                 meId={meId}
                 peerLabel={peerName(currentConv)}

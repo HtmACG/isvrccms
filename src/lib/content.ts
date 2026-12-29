@@ -1,5 +1,4 @@
 import { one, query } from './db';
-import { hasPerm } from './http';
 import type { SessionUser } from './auth';
 import { mapCategory, mapContent, parseJson, publicUser } from './serialize';
 import type { Content } from './types';
@@ -83,7 +82,6 @@ export async function canViewContent(row: { user_id: number; visibility?: string
   if (v === 'public') return true;
   if (!viewer) return false;
   if (viewer.id === row.user_id) return true;
-  if (await hasPerm(viewer, ['content:view', 'content:review'])) return true;
   if (v === 'followers') {
     return Boolean(await one('SELECT 1 FROM follows WHERE follower_id=? AND target_type=? AND target_id=?', [viewer.id, 'user', row.user_id]));
   }

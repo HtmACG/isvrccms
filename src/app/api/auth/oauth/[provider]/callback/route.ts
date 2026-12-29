@@ -1,3 +1,4 @@
+import { createAccount } from '@/lib/accounts';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { randomBytes } from 'node:crypto';
@@ -93,16 +94,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         const base = `qq_${profile.uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`;
         let username = base;
         for (let i = 2; await one('SELECT id FROM users WHERE username=?', [username]); i++) username = `${base}_${i}`;
-        const max = await one<{ m: number }>('SELECT MAX(fur_id) m FROM users');
-        const furId = (max?.m || 20000) + 1;
         const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 10);
         const reg = await collectRegInfo(request);
-        const result = await execute(
+        const result = await createAccount(
           'INSERT INTO users (fur_id,username,nickname,password,email,avatar,qq_avatar,avatar_source,role,status,reg_ip,reg_location,reg_country,reg_isp,reg_device,reg_browser,reg_os,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())',
-          [furId, username, plain(profile.nickname).slice(0, 30) || username, hash, profile.email || null, qqAvatar, qqAvatar, qqAvatar ? 'qq' : null, 'user', pending ? 0 : 1, reg.reg_ip, reg.reg_location, reg.reg_country, reg.reg_isp, reg.reg_device, reg.reg_browser, reg.reg_os],
-        );
+          [username, plain(profile.nickname).slice(0, 30) || username, hash, profile.email || null, qqAvatar, qqAvatar, qqAvatar ? 'qq' : null, 'user', pending ? 0 : 1, reg.reg_ip, reg.reg_location, reg.reg_country, reg.reg_isp, reg.reg_device, reg.reg_browser, reg.reg_os], undefined, [p,profile.uid]);
         user = await one<any>('SELECT * FROM users WHERE id=?', [result.insertId]);
-        await execute('INSERT INTO user_oauth (user_id,provider,provider_uid) VALUES (?,?,?)', [user.id, p, profile.uid]);
         if (pending) return back('注册成功，请等待管理员审核后再登录');
       }
     }

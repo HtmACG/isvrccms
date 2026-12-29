@@ -448,7 +448,7 @@ const savePages = async () => {
       page_config: JSON.stringify(config),
       home_page: homeKey.value
     });
-    ElMessage.success("页面配置已保存，前台刷新即生效");
+    ElMessage.success("页面配置已保存，路径在重新构建并通过宝塔重启后生效");
     await load();
   } catch (e: any) {
     error.value = e?.message || "保存失败";

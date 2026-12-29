@@ -6,6 +6,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, Flag, Heart, MessageCircle, Share2, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSite } from '@/components/site-provider';
 import { useAuth } from '@/components/auth-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { MediaImage } from '@/components/media-image';
@@ -68,9 +69,11 @@ export function WorkNotePage({ id }: { id: number }) {
 
 function NotePanel({ id }: { id: number }) {
   const { user } = useAuth();
+  const site = useSite();
   const { openLogin } = useLoginDialog();
   const { share: openShare } = useShareSheet();
-  const detail = useQuery({ queryKey: ['content', 'work', String(id)], queryFn: () => api<DetailData>(`/contents/${id}`) });
+  const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
+  const detail = useQuery({ queryKey: ['content', 'work', String(id), user?.id, preview], queryFn: () => api<DetailData>('/contents/' + id + '?preview=' + Number(preview)) });
   const [content, setContent] = React.useState<Content | null>(null);
   const [index, setIndex] = React.useState(0);
   const [reportOpen, setReportOpen] = React.useState(false);
@@ -118,7 +121,7 @@ function NotePanel({ id }: { id: number }) {
   const act = async (action: 'like' | 'favorite') => {
     if (!user) return loginNext();
     try {
-      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id });
+      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id, active: action === 'like' ? !content.liked : !content.favorited });
       setContent((c) => c ? action === 'like' ? { ...c, liked: data.liked, like_count: data.count } : { ...c, favorited: data.favorited, favorite_count: data.count } : c);
     } catch (e) { toast.error((e as Error).message); }
   };
@@ -195,18 +198,18 @@ function NotePanel({ id }: { id: number }) {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2.5 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
-          <button onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors', content.liked ? 'bg-accent text-primary' : 'bg-muted hover:text-primary')} aria-label="喜欢">
+          {(site?.features.like !== false || content.liked) && <button onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors', content.liked ? 'bg-accent text-primary' : 'bg-muted hover:text-primary')} aria-label="喜欢">
             <Heart className={cn('size-[18px]', content.liked && 'fill-current')} />{formatCount(content.like_count)}
-          </button>
-          <button onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors', content.favorited ? 'bg-accent text-primary' : 'bg-muted hover:text-primary')} aria-label="收藏">
+          </button>}
+          {(site?.features.favorite !== false || content.favorited) && <button onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors', content.favorited ? 'bg-accent text-primary' : 'bg-muted hover:text-primary')} aria-label="收藏">
             <Bookmark className={cn('size-[18px]', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}
-          </button>
+          </button>}
           <button onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="stat-num inline-flex items-center gap-1 p-1.5 transition-colors hover:text-primary" aria-label="评论">
             <MessageCircle className="size-[18px]" />{formatCount(content.comment_count)}
           </button>
-          <button onClick={share} className="ml-auto inline-flex items-center gap-1 transition-colors hover:text-primary" aria-label="分享">
+          {(site?.features.share !== false) && <button onClick={share} className="ml-auto inline-flex items-center gap-1 transition-colors hover:text-primary" aria-label="分享">
             <Share2 className="size-[18px]" />分享
-          </button>
+          </button>}
           <button onClick={() => setReportOpen(true)} className="inline-flex items-center p-1.5 transition-colors hover:text-primary" aria-label="举报">
             <Flag className="size-4" />
           </button>

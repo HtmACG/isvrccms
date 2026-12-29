@@ -22,14 +22,13 @@
       </template>
       <!-- 操作 -->
       <template #operation="scope">
-        <el-button v-if="scope.row.status === 'pending'" type="success" link @click="review(scope.row, 'published')">通过</el-button>
-        <el-button v-if="scope.row.status === 'pending'" type="warning" link @click="review(scope.row, 'rejected')">驳回</el-button>
+        <el-button v-if="scope.row.status === 'pending'" type="primary" link @click="$router.push('/audit/content')">去审核</el-button>
         <el-button v-if="scope.row.status === 'published'" type="info" link @click="review(scope.row, 'offline')">下架</el-button>
-        <el-button v-if="scope.row.status === 'offline'" type="success" link @click="review(scope.row, 'published')">
+        <el-button v-if="scope.row.status === 'offline'" type="success" link @click="review(scope.row, 'relist')">
           上架
         </el-button>
-        <el-button type="primary" link @click="togglePin(scope.row)">{{ scope.row.is_pinned ? "取消置顶" : "置顶" }}</el-button>
-        <el-button type="primary" link @click="toggleFeatured(scope.row)">{{ scope.row.is_featured ? "取消精选" : "精选" }}</el-button>
+        <el-button v-if="scope.row.status === 'published' && scope.row.visibility === 'public'" type="primary" link @click="togglePin(scope.row)">{{ scope.row.is_pinned ? "取消置顶" : "置顶" }}</el-button>
+        <el-button v-if="scope.row.status === 'published' && scope.row.visibility === 'public'" type="primary" link @click="toggleFeatured(scope.row)">{{ scope.row.is_featured ? "取消精选" : "精选" }}</el-button>
         <el-button type="danger" link :icon="Delete" @click="remove(scope.row)">删除</el-button>
       </template>
     </ProTable>
@@ -57,7 +56,7 @@ const initParam = reactive<Record<string, any>>(props.fixedType ? { type: props.
 const getTableList = (params: any) => cmsPage("contents", params);
 
 const contentUrl = (row: any) =>
-  row.type === "article" ? `/article/${row.slug}` : row.type === "work" ? `/work/${row.id}` : `/detail/${row.id}`;
+  (row.type === "article" ? `/article/${row.slug}` : row.type === "work" ? `/work/${row.id}` : `/detail/${row.id}`) + "?preview=1";
 
 /** 字数：正文 HTML 去标签后的字符数 */
 const wordCount = (html?: string) => {
@@ -88,6 +87,7 @@ const typeEnum = [
   { label: "视频", value: "video" }
 ];
 const statusEnum = [
+  { label: "已定时", value: "scheduled" },
   { label: "待审核", value: "pending", tagType: "warning" },
   { label: "已发布", value: "published", tagType: "success" },
   { label: "未通过", value: "rejected", tagType: "danger" },
@@ -154,19 +154,19 @@ const columns = reactive<ColumnProps[]>([
 
 const patchContent = (params: { id: number; body: any }) => cmsUpdate("contents", params.id, params.body);
 const review = async (row: any, status: string) => {
-  const label: any = { published: row.status === "pending" ? "通过审核" : "上架", rejected: "驳回", offline: "下架" };
-  const done = await useHandleData(patchContent, { id: row.id, body: { status } }, label[status]).catch(() => false);
+  const label: any = { relist: "上架", offline: "下架" };
+  const done = await useHandleData(patchContent, { id: row.id, body: { status, revision: row.revision } }, label[status]).catch(() => false);
   if (done) proTable.value?.getTableList();
 };
 
 const togglePin = async (row: any) => {
-  await cmsUpdate("contents", row.id, { is_pinned: row.is_pinned ? 0 : 1 });
+  await cmsUpdate("contents", row.id, { revision: row.revision, is_pinned: row.is_pinned ? 0 : 1 });
   ElMessage.success(row.is_pinned ? "已取消置顶" : "已置顶");
   proTable.value?.getTableList();
 };
 
 const toggleFeatured = async (row: any) => {
-  await cmsUpdate("contents", row.id, { is_featured: row.is_featured ? 0 : 1 });
+  await cmsUpdate("contents", row.id, { revision: row.revision, is_featured: row.is_featured ? 0 : 1 });
   ElMessage.success(row.is_featured ? "已取消精选" : "已设为精选");
   proTable.value?.getTableList();
 };

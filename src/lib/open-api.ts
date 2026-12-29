@@ -110,14 +110,9 @@ function bearerToken(request: NextRequest) {
 
 async function resolveApiUser(raw: string | undefined): Promise<SessionUser | null> {
   const uid = String(raw || '').trim();
-  // fail-closed：解析不到配置的发布账号一律返回 null（上层 503），绝不 fallback 到超管，
-  // 避免「昵称填错 / 账号被删」时令牌静默获得站长权限
-  if (!uid) return null;
-  const numeric = Number(uid);
-  return one<SessionUser>(
-    `SELECT ${USER_COLUMNS} FROM users WHERE fur_id=? OR id=? OR username=? LIMIT 1`,
-    [Number.isFinite(numeric) ? numeric : 0, Number.isFinite(numeric) ? numeric : 0, uid],
-  );
+  if (!/^[1-9][0-9]*$/.test(uid)) return null;
+  return one<SessionUser>(`SELECT ${USER_COLUMNS} FROM users WHERE id=? AND role IN ('user','creator') AND admin_role_id IS NULL`,[uid]);
+
 }
 
 /** 开放 API 写操作鉴权：开关 → IP 白名单 → Token → 发布账号 */
@@ -125,7 +120,7 @@ export async function requireApiUser(request: NextRequest): Promise<SessionUser>
   const settings = await getSettings();
   if (!truthy(settings.api_enable, false)) throw new ApiError(403, 'API 未启用，请先在后台开启', 'api_disabled');
   const ip = requestIp(request);
-  if (!isIpAllowed(ip, settings.api_ip_whitelist)) throw new ApiError(403, `当前 IP ${ip} 不在 API 白名单内`, 'ip_forbidden');
+  if (!ip || !isIpAllowed(ip, settings.api_ip_whitelist)) throw new ApiError(403, `当前 IP ${ip} 不在 API 白名单内`, 'ip_forbidden');
   const expected = String(settings.api_token || '').trim();
   if (!expected) throw new ApiError(503, 'API 令牌未配置，请在后台「API 接口」中保存以生成令牌', 'token_missing');
   const given = bearerToken(request);

@@ -1,8 +1,9 @@
+import { storeMedia } from '@/lib/media';
 import type { NextRequest } from 'next/server';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { execute, one } from '@/lib/db';
+import { one } from '@/lib/db';
 import { currentUser, fail, ok, ApiError, clientIp } from '@/lib/http';
 import { getSettings, truthy, numeric, text } from '@/lib/settings';
 import { processImage } from '@/lib/image-process';
@@ -59,10 +60,15 @@ export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    const settings = await getSettings();
+    const maxBytes = Math.max(numeric(settings.upload_video_max_size,100),numeric(settings.upload_audio_max_size,20),numeric(settings.upload_image_max_size,10)) * 1048576 + 65536;
+    if (Number(request.headers.get('content-length')) > maxBytes) throw new ApiError(413,'请求过大');
     const form = await request.formData();
+    const chat = form.get('scope') === 'chat';
+    let quota = 0;
     const file = form.get('file');
     if (!(file instanceof File)) throw new ApiError(400, '请选择文件', 'bad_request');
-    const settings = await getSettings();
+
     const isVideo = String(file.type).startsWith('video/');
     const isAudio = String(file.type).startsWith('audio/');
     if (isVideo && !truthy(settings.upload_video_enable, true)) throw new ApiError(403, '视频上传未开启', 'forbidden');
@@ -81,19 +87,13 @@ export async function POST(request: NextRequest) {
     // super/admin 豁免（站点素材维护）。不挂 rate_limit_enable 总开关——磁盘保护默认生效。
     if (viewer.adminPending || !['super', 'admin'].includes(viewer.role)) {
       const hourly = numeric(settings.upload_user_hourly, 60);
-      if (hourly > 0 && !(await rateLimit(`upload:${viewer.id}`, Math.max(1, hourly), 3600))) {
+      if (hourly > 0 && !(await rateLimit(`upload:${viewer.id}`, Math.max(1, hourly), 3600000))) {
         throw new ApiError(429, '上传过于频繁，请稍后再试', 'too_many_requests');
       }
       // 个人配额优先（创作者认证+实名后赠 10G），否则跟随全站默认
       const personal = await one<{ cloud_quota_mb: number | null }>('SELECT cloud_quota_mb FROM users WHERE id=? LIMIT 1', [viewer.id]);
       const quotaMb = personal?.cloud_quota_mb != null ? Number(personal.cloud_quota_mb) : numeric(settings.upload_user_quota_mb, 5120);
-      if (quotaMb > 0) {
-        // 音频 / 视频 / 图片统一落 media_files 并计入个人云空间配额，避免音频绕过配额刷满磁盘
-        const used = await one<{ s: number | string }>('SELECT COALESCE(SUM(size),0) s FROM media_files WHERE user_id=?', [viewer.id]);
-        if (Number(used?.s || 0) + file.size > quotaMb * 1024 * 1024) {
-          throw new ApiError(403, `云空间容量已达上限（${quotaMb}MB），请到素材库清理后再传`, 'forbidden');
-        }
-      }
+      quota = quotaMb * 1048576;
     }
     const now = new Date();
     const yyyy = String(now.getFullYear());
@@ -123,28 +123,6 @@ export async function POST(request: NextRequest) {
     if (isVideo && !hasVideoMagic(buffer, ext)) throw new ApiError(400, '文件不是有效的视频，已拒绝上传', 'bad_request');
     // 图片压缩 / 水印（gif 保留动画不处理；音视频原样保存）
     if (!isVideo && !isAudio) buffer = await processImage(settings, buffer, ext);
-    // 图床优先：启用且默认走图床（或 storage=bed 强制）时上传 Lsky；失败回退本地保证不中断
-    let url = '';
-    let driver = 'local';
-    const force = form.get('storage');
-    if (!isVideo && !isAudio && (await imagebedTarget(typeof force === 'string' ? force : null))) {
-      try {
-        const bed = await uploadToImagebed(buffer, file.name, file.type);
-        url = bed.url;
-        driver = 'lsky';
-      } catch (e) {
-        console.warn('[upload] 图床上传失败，回退本地');
-      }
-    }
-    if (!url) {
-      const root = path.join(process.cwd(), 'public', 'uploads');
-      const dir = path.join(root, folder);
-      await mkdir(dir, { recursive: true });
-      const target = path.resolve(dir, name);
-      if (!target.startsWith(root + path.sep)) throw new ApiError(400, '非法文件名', 'bad_request');
-      await writeFile(target, buffer);
-      url = `/uploads/${folder}/${name}`;
-    }
     // 媒体元信息：图片 sharp 读宽高；音视频由客户端探测后随表单上报（码率由 size/duration 推算）
     let width: number | null = null, height: number | null = null, duration: number | null = null;
     if (isVideo || isAudio) {
@@ -157,7 +135,19 @@ export async function POST(request: NextRequest) {
     }
     const kind = isAudio ? 'audio' : isVideo ? 'video' : 'image';
     // 图片 / 视频 / 音频统一入库 media_files（音频纳入配额统计与后台媒体管理）
-    const result = await execute('INSERT INTO media_files (url,name,kind,size,width,height,duration,storage_driver,user_id,ip) VALUES (?,?,?,?,?,?,?,?,?,?)', [url, file.name, kind, buffer.length, width, height, duration, driver, viewer.id, clientIp(request)]);
+    const result = await storeMedia(viewer.id,quota,file.size,buffer,async () => {
+      const force = form.get('storage');
+      if (!chat && !isVideo && !isAudio && await imagebedTarget(typeof force === 'string' ? force : null)) {
+        try {
+          const bed = await uploadToImagebed(buffer,file.name,file.type);
+          return { url: bed.url, driver: 'lsky' };
+        } catch { console.warn('[upload] 图床上传失败，回退本地'); }
+      }
+      const dir = chat ? path.resolve('storage/chat') : path.resolve('public/uploads',folder);
+      await mkdir(dir,{recursive:true,mode:0o700});
+      return { file:path.join(dir,name), driver:chat ? 'chat' : 'local', url:chat ? '/api/chat/files/'+name : '/uploads/'+folder+'/'+name };
+    }, {name:file.name.slice(0,255),kind,width,height,duration,ip:clientIp(request)});
+    const { url,driver } = result;
     return ok({ id: result.insertId, url, name: file.name, kind, storage: driver, size: buffer.length, width, height, duration }, '上传成功', 201);
   } catch (error) { return fail(error); }
 }
