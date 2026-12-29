@@ -51,7 +51,7 @@ function ContentRow({ item, q }: { item: Content; q: string }) {
   return (
     <Link href={contentHref(item)} className="group flex gap-4 border-b border-border/60 px-4 py-4 transition-colors last:border-b-0 hover:bg-muted/40 max-md:gap-3 max-md:px-3.5 max-md:active:bg-muted/40">
       <div className="min-w-0 flex-1">
-        <h2 className="line-clamp-1 text-base font-semibold leading-6 group-hover:text-primary max-md:line-clamp-2 max-md:text-base">
+        <h2 className="line-clamp-2 text-base font-semibold leading-6 group-hover:text-primary-ink [overflow-wrap:anywhere]">
           {item.is_pinned ? <span className="mr-1.5 inline-block -translate-y-px rounded-[3px] bg-primary px-1.5 text-[10px] font-semibold leading-4 text-white">置顶</span> : null}
           <Highlight text={item.title} q={q} />
         </h2>

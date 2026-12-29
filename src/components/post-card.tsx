@@ -55,7 +55,7 @@ export function PostCard({ content: initial }: { content: Content }) {
           </div>
           <p className="text-xs text-muted-foreground">{timeAgo(content.published_at || content.created_at)}{content.ip_location ? ` · IP属地：${content.ip_location}` : ''}{content.location ? ` · ${content.location}` : ''}</p>
         </div>
-        <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:p-2" aria-label="更多" onClick={() => setMoreOpen(true)}><MoreHorizontal className="size-4" /></button>
+        <button className="grid shrink-0 place-items-center rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:-mr-1 max-md:size-11" aria-label="更多" onClick={() => setMoreOpen(true)}><MoreHorizontal className="size-4" /></button>
       </div>
       <Link href={contentHref(content)} onClick={openWork} data-inplace={openWork ? '1' : undefined} className="mt-2.5 block">
         <h2 className="text-base font-semibold leading-6 hover:text-primary">
@@ -68,10 +68,10 @@ export function PostCard({ content: initial }: { content: Content }) {
       {content.type === 'video' && content.video_url ? (
         <VideoPlayer src={content.video_url} poster={content.cover || undefined} className="mt-2.5 aspect-video max-h-[420px] w-full" />
       ) : images.length ? (
-        <div className={cn('mt-2.5 grid gap-1 overflow-hidden rounded-md', images.length === 1 ? 'grid-cols-1' : images.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+        <div className={cn('mt-2.5 grid gap-1 overflow-hidden rounded-md', images.length === 1 ? 'grid-cols-1' : images.length === 2 ? 'grid-cols-2' : images.length === 4 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-3')}>
           {images.slice(0, 9).map((src, i) => (
             <Link key={`${src}-${i}`} href={contentHref(content)} onClick={openWork} data-inplace={openWork ? '1' : undefined} className={images.length === 1 ? 'block' : 'aspect-square overflow-hidden bg-muted'}>
-              <MediaImage src={src} alt="" loading="lazy" sizes={images.length === 1 ? '(max-width: 640px) 92vw, 560px' : '(max-width: 640px) 30vw, 180px'} thumbSquare={images.length > 1} className={images.length === 1 ? 'max-h-[420px] w-full object-cover' : 'size-full object-cover'} fallbackClassName={images.length === 1 ? 'aspect-[4/3]' : undefined} />
+              <MediaImage src={src} alt="" loading="lazy" sizes={images.length === 1 ? '(max-width: 640px) 92vw, 560px' : images.length === 2 || images.length === 4 ? '(max-width: 767px) 46vw, 380px' : '(max-width: 640px) 30vw, 180px'} thumbSquare={images.length > 1} className={images.length === 1 ? 'mx-auto block max-h-[420px] max-w-full object-contain' : 'size-full object-cover'} fallbackClassName={images.length === 1 ? 'aspect-[4/3]' : undefined} />
             </Link>
           ))}
         </div>

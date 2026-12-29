@@ -8,7 +8,8 @@ import { UserAvatar } from '@/components/user-avatar';
 import { api } from '@/lib/client';
 import type { Content } from '@/lib/types';
 import { cn, timeAgo, formatCount } from '@/lib/utils';
-import { EmptyState, ListEnd } from '@/components/empty-state';
+import { ListPagination } from '@/components/list-pagination';
+import { EmptyState, ListRetry } from '@/components/empty-state';
 import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets';
 import { StickySide } from '@/components/site/sticky-side';
 import { BlocksSkeleton, WorkMasonrySkeleton } from '@/components/skeletons';
@@ -22,16 +23,18 @@ import { useDesktopViewport } from '@/components/image-viewer';
 
 export function ExplorePage() {
   const site = useSite();
+  const [page, setPage] = React.useState(1);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const [cat, setCat] = React.useState('');
   const [viewId, setViewId] = React.useState<number | null>(null);
   const desktop = useDesktopViewport();
   const cats = (site?.categories || []).filter((c) => c.kind === 'work');
   const query = useQuery({
-    queryKey: ['explore-works', cat],
+    queryKey: ['explore-works', cat, page],
     queryFn: () => {
-      const params = new URLSearchParams({ type: 'work', sort: 'hot', page: '1', limit: '30' });
+      const params = new URLSearchParams({ type: 'work', sort: 'hot', page: String(page), limit: '30' });
       if (cat) params.set('category', cat);
-      return api<{ items: Content[] }>(`/contents?${params.toString()}`);
+      return api<{ items: Content[]; pagination: { totalPages: number } }>(`/contents?${params.toString()}`);
     },
   });
   const items = query.data?.items || [];
@@ -64,16 +67,16 @@ export function ExplorePage() {
       <div className={cn('grid gap-4', sideBlocks.length && 'min-[1101px]:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0">
           {/* 分类栏与首页同款下划线选项卡 */}
-          <div className="tab-row card-surface mb-4 px-3" role="tablist">
+          <div ref={listRef} className="tab-row card-surface mb-4 scroll-mt-16 px-3" role="tablist">
             {tabs.map((t) => (
-              <button key={t.slug} role="tab" aria-selected={cat === t.slug} onClick={() => setCat(t.slug)} className={cn('tab-item', cat === t.slug && 'tab-item-active')}>{t.name}</button>
+              <button key={t.slug} role="tab" aria-selected={cat === t.slug} onClick={() => { setCat(t.slug); setPage(1); }} className={cn('tab-item', cat === t.slug && 'tab-item-active')}>{t.name}</button>
             ))}
           </div>
           <MainBlocks page="explore" className="mb-4" />
           {query.isLoading ? (
             <WorkMasonrySkeleton count={30} narrow={sideBlocks.length > 0} />
           ) : query.isError ? (
-            <button className="card-surface min-h-11 w-full" onClick={() => void query.refetch()}>加载失败，点击重试</button>
+            <ListRetry retry={() => void query.refetch()} />
           ) : items.length ? (
             <div className={cn('columns-2 gap-2.5 min-[769px]:columns-3 min-[769px]:gap-3.5', sideBlocks.length ? 'min-[1101px]:columns-3' : 'min-[1101px]:columns-4')}>
               {items.map((w) => {
@@ -86,12 +89,12 @@ export function ExplorePage() {
                       {cover ? <MediaImage src={cover} alt={w.title || ''} loading="lazy" sizes="(max-width: 768px) 48vw, (max-width: 1100px) 32vw, 240px" className="block h-auto w-full" fallbackClassName="aspect-[3/4]" /> : <div className="h-[200px] w-full" />}
                       {w.type === 'video' ? <span className="absolute right-2 top-2 rounded-md bg-black/55 p-1 text-white"><Video className="size-3.5" /></span> : null}
                     </div>
-                    <p className="mt-2.5 line-clamp-2 px-0.5 text-sm font-semibold leading-[1.45] group-hover:text-primary">{w.title || '未命名图文'}</p>
+                    <p className="mt-2.5 line-clamp-2 [overflow-wrap:anywhere] px-0.5 text-sm font-semibold leading-[1.45] group-hover:text-primary">{w.title || '未命名图文'}</p>
                     <div className="mt-2 flex items-center gap-1.5 px-0.5">
                       <UserAvatar user={w.author} size={20} />
                       <span className="min-w-0 truncate text-xs text-muted-foreground">{w.author?.nickname || '匿名'}</span>
-                      <span className="min-w-0 truncate text-xs text-muted-foreground/70">· {timeAgo(w.published_at || w.created_at)}</span>
-                      <span className={cn('ml-auto flex shrink-0 items-center gap-0.5 text-xs', w.liked ? 'text-primary' : 'text-muted-foreground/70')}>
+                      <span className="min-w-0 truncate text-xs text-muted-foreground">· {timeAgo(w.published_at || w.created_at)}</span>
+                      <span className={cn('ml-auto flex shrink-0 items-center gap-0.5 text-xs', w.liked ? 'text-primary' : 'text-muted-foreground')}>
                         <Heart className={cn('size-3.5', w.liked && 'fill-current')} />{formatCount(w.like_count)}
                       </span>
                     </div>
@@ -102,7 +105,10 @@ export function ExplorePage() {
           ) : (
             <EmptyState text="该分类下暂无图文" />
           )}
-          {!query.isLoading && items.length ? <ListEnd /> : null}
+          <ListPagination page={page} total={query.data?.pagination?.totalPages || 0} onChange={next => {
+            setPage(next);
+            listRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }} />
         </div>
         {sideBlocks.length ? (
           <StickySide className="hidden space-y-3 self-start min-[1101px]:sticky min-[1101px]:block">

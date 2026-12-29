@@ -2,7 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Play, Search } from 'lucide-react';
+import { Play, Search } from 'lucide-react';
 import { useSite } from '@/components/site-provider';
 import { useAuth } from '@/components/auth-provider';
 import { PostCard } from '@/components/post-card';
@@ -12,7 +12,8 @@ import { toast } from 'sonner';
 import type { Content } from '@/lib/types';
 import { cn, formatCount, timeAgo } from '@/lib/utils';
 import { previewFrame } from '@/lib/video-frame';
-import { EmptyState } from '@/components/empty-state';
+import { ListPagination } from '@/components/list-pagination';
+import { EmptyState, ListRetry } from '@/components/empty-state';
 import { PageBanners } from '@/components/site/banners';
 import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets';
 import { StickySide } from '@/components/site/sticky-side';
@@ -57,6 +58,11 @@ export function ContentListPage({
   const [sort, setSort] = React.useState('latest');
   const [category, setCategory] = React.useState(fixedCategory || '');
   const [page, setPage] = React.useState(1);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const changePage = (next: number) => {
+    setPage(next);
+    listRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
   const [q, setQ] = React.useState('');
   const categories = (site?.categories || []).filter((c) => c.kind === (type === 'article' ? 'article' : type === 'work' ? 'work' : 'post'));
   const query = useQuery({
@@ -79,7 +85,7 @@ export function ContentListPage({
   const searchBox = (
     <form onSubmit={(e) => { e.preventDefault(); setPage(1); query.refetch(); }} className="relative">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索内容" className="h-9 w-full rounded-md border border-transparent bg-muted pl-8 pr-3 text-xs outline-none focus:border-primary/40 focus:bg-card" />
+      <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="搜索内容" className="h-9 w-full rounded-md border border-transparent bg-muted pl-8 pr-3 text-sm max-md:text-base outline-none focus:border-primary/40 focus:bg-card" />
     </form>
   );
   if (query.isLoading && !booted.current) {
@@ -91,7 +97,7 @@ export function ContentListPage({
           <Skeleton className="h-6 w-14 rounded-md" />
         </div>
         <div className="card-surface mb-4 p-3 lg:hidden"><Skeleton className="h-9 w-full" /></div>
-        <div className={cn('grid gap-4', sideBlocks.length && 'lg:grid-cols-[minmax(0,1fr)_280px]')}>
+        <div ref={listRef} className={cn('grid scroll-mt-16 gap-4', sideBlocks.length && 'lg:grid-cols-[minmax(0,1fr)_280px]')}>
           <div className="min-w-0">
             <div className="card-surface mb-4 flex items-center gap-5 px-3 py-3">
               <Skeleton className="h-4 w-10" />
@@ -121,7 +127,7 @@ export function ContentListPage({
         </div>
       </div>
       <div className="card-surface mb-4 p-3 lg:hidden">{searchBox}</div>
-      <div className={cn('grid gap-4', sideBlocks.length && 'lg:grid-cols-[minmax(0,1fr)_280px]')}>
+      <div ref={listRef} className={cn('grid scroll-mt-16 gap-4', sideBlocks.length && 'lg:grid-cols-[minmax(0,1fr)_280px]')}>
         <div className="min-w-0">
           <div className="card-surface mb-4 flex items-center px-3">
             <div className="tab-row flex-1 border-b-0">
@@ -129,28 +135,22 @@ export function ContentListPage({
               {showTabs && categories.map((cat) => <button key={cat.id} onClick={() => { setCategory(cat.slug); setPage(1); }} className={cn('tab-item text-sm', category === cat.slug && 'tab-item-active')}>{cat.name}</button>)}
             </div>
             <div className="ml-2 flex shrink-0 items-center gap-1 pl-2 text-xs text-muted-foreground">
-              <button onClick={() => setSort('latest')} className={cn('rounded-sm px-2 py-1', sort === 'latest' && 'font-medium text-primary')}>最新</button>
-              <button onClick={() => setSort('hot')} className={cn('rounded-sm px-2 py-1', sort === 'hot' && 'font-medium text-primary')}>最热</button>
-              <button onClick={() => setSort('liked')} className={cn('hidden rounded-sm px-2 py-1 sm:block', sort === 'liked' && 'font-medium text-primary')}>最多喜欢</button>
+              <button onClick={() => { setSort('latest'); setPage(1); }} className={cn('min-h-11 rounded-sm px-2 py-1', sort === 'latest' && 'font-medium text-primary')}>最新</button>
+              <button onClick={() => { setSort('hot'); setPage(1); }} className={cn('min-h-11 rounded-sm px-2 py-1', sort === 'hot' && 'font-medium text-primary')}>最热</button>
+              <button onClick={() => { setSort('liked'); setPage(1); }} className={cn('hidden min-h-11 rounded-sm px-2 py-1 sm:block', sort === 'liked' && 'font-medium text-primary')}>最多喜欢</button>
             </div>
           </div>
           <MainBlocks page={blockPage} ctx={widgetCtx} className="mb-4" />
           {query.isLoading ? (
             mode === 'grid' ? <WorkMasonrySkeleton /> : mode === 'video' ? <VideoGridSkeleton /> : <PostListSkeleton count={3} />
-          ) : items.length ? (
+          ) : query.isError ? <ListRetry retry={() => void query.refetch()} /> : items.length ? (
             mode === 'grid' ? (
               <div className="columns-2 gap-4 sm:columns-3 xl:columns-4 [&>*]:mb-4 [&>*]:break-inside-avoid">{items.map((item) => <WorkCard key={item.id} content={item} />)}</div>
             ) : mode === 'video' ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{items.map((item) => <VideoCard key={item.id} content={item} />)}</div>
             ) : <div className="space-y-4">{items.map((item) => <PostCard key={item.id} content={item} />)}</div>
-          ) : <div className="card-surface"><EmptyState text="暂无内容" /></div>}
-          {pagination && pagination.totalPages > 1 ? (
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs">
-              <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="card-surface rounded-md p-1.5 disabled:opacity-40" aria-label="上一页"><ChevronLeft className="size-4" /></button>
-              <span className="stat-num">{page} / {pagination.totalPages}</span>
-              <button disabled={page >= pagination.totalPages} onClick={() => setPage((p) => p + 1)} className="card-surface rounded-md p-1.5 disabled:opacity-40" aria-label="下一页"><ChevronRight className="size-4" /></button>
-            </div>
-          ) : null}
+          ) : <div className="card-surface"><EmptyState text={q.trim() ? '没有匹配的内容，试试其他关键词' : category ? '当前分类下暂无内容' : mode === 'video' ? '暂无视频' : '暂无内容'} /></div>}
+          <ListPagination page={page} total={pagination?.totalPages || 0} onChange={changePage} />
         </div>
         {sideBlocks.length ? (
           <StickySide className="hidden space-y-4 lg:sticky lg:block lg:self-start">
@@ -170,7 +170,7 @@ export function WorkCard({ content }: { content: Content }) {
         {cover ? <MediaImage src={cover} alt={content.title || ''} loading="lazy" sizes="(max-width: 640px) 46vw, 220px" className="w-full object-cover transition-opacity group-hover:opacity-90" fallbackClassName="aspect-[4/5]" /> : <div className="grid aspect-[4/5] w-full place-items-center text-3xl text-muted-foreground/40">{content.title?.slice(0, 1)}</div>}
       </div>
       <div className="p-2.5">
-        <p className="line-clamp-2 text-sm font-medium leading-5">{content.title}</p>
+        <p className="line-clamp-2 text-sm font-medium leading-5 [overflow-wrap:anywhere]">{content.title}</p>
         <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           <UserAvatar user={content.author} size={16} />
           <span className="truncate">{content.author?.nickname}</span>
@@ -193,7 +193,7 @@ export function VideoCard({ content }: { content: Content }) {
         <span className="stat-num absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-xs leading-4 text-white"><Play className="size-3 fill-current" />{formatCount(content.view_count)}</span>
       </div>
       <div className="p-2.5">
-        <p className="line-clamp-2 text-sm font-medium leading-5 group-hover:text-primary">{content.title}</p>
+        <p className="line-clamp-2 text-sm font-medium leading-5 [overflow-wrap:anywhere] group-hover:text-primary">{content.title}</p>
         <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           <UserAvatar user={content.author} size={16} />
           <span className="truncate">{content.author?.nickname}</span>
