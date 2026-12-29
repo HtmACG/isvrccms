@@ -19,7 +19,7 @@ export const STICKERS = [
   { key: 'melon', name: '吃瓜' },
 ] as const;
 
-export function stickerSrc(key: string) { return `/brand/stickers/${key}.png`; }
+export function stickerSrc(key: string) { return `/brand/small/stickers/${key}.webp`; }
 export function biliSrc(file: string) { return `/emoji/${file}`; }
 
 // [sticker:key] 看板娘表情 · [at:fur_id:昵称] @成员 · [name] 迁移的哔哩哔哩表情

@@ -236,7 +236,7 @@ export function Header() {
                   <span className="flex-1 truncate">{h}</span>
                   <button type="button" aria-label={`删除历史 ${h}`} onClick={(e) => { e.stopPropagation(); writeHistory(history.filter((x) => x !== h)); }} className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-rose-500 group-hover:opacity-100 max-md:opacity-100"><X className="size-3" /></button>
                 </div>
-              )) : <div className="px-3 py-4 text-center"><img src="/brand/mascot-head.png" alt="" className="mx-auto mb-1 h-8 w-auto" /><p className="text-[11px] text-muted-foreground">暂无搜索历史</p></div>}
+              )) : <div className="px-3 py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-8 w-auto" /><p className="text-[11px] text-muted-foreground">暂无搜索历史</p></div>}
             </div>
           ) : null}
         </form>

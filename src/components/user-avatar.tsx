@@ -5,7 +5,7 @@ import { AVATAR_WIDTHS, thumbSrcSet } from '@/lib/thumb';
 import type { User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-const DEFAULT_AVATAR = '/brand/mascot-head.png';
+const DEFAULT_AVATAR = '/brand/small/mascot-head.webp';
 
 export function UserAvatar({ user, size = 32, link = false, badges = false }: { user?: Partial<User> | null; size?: number; link?: boolean; badges?: boolean }) {
   const src = user?.avatar || DEFAULT_AVATAR;

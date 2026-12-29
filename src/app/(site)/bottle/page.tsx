@@ -22,7 +22,7 @@ const NOTE_COLORS = ['#ffffff', '#fdf6c3', '#ffd9e8', '#d7f4f7'];
 function Mascot({ size = 40 }: { size?: number }) {
   return (
     <img
-      src="/brand/mascot-head.png"
+      src="/brand/small/mascot-head.webp"
       alt=""
       width={size}
       height={size}

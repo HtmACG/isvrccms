@@ -57,7 +57,7 @@ export function MentionPicker({ onPick, onClose, place = 'up', query = '' }: { o
             <span className="stat-num shrink-0 text-[9px] text-muted-foreground/70">UID {u.fur_id}</span>
           </button>
         )) : (
-          <div className="py-6 text-center"><img src={kw.trim() ? '/brand/stickers/yiwen.png' : tab === 'following' ? '/brand/welcome.png' : '/brand/stickers/ku.png'} alt="" className="mx-auto mb-1.5 h-14 w-auto" /><p className="text-[11px] text-muted-foreground/70">{kw.trim() ? '没有匹配的成员' : tab === 'following' ? '还没有关注的人，去发现一些创作者吧' : '还没有粉丝，多发内容试试'}</p></div>
+          <div className="py-6 text-center"><img src={kw.trim() ? '/brand/small/stickers/yiwen.webp' : tab === 'following' ? '/brand/welcome.png' : '/brand/small/stickers/ku.webp'} alt="" className="mx-auto mb-1.5 h-14 w-auto" /><p className="text-[11px] text-muted-foreground/70">{kw.trim() ? '没有匹配的成员' : tab === 'following' ? '还没有关注的人，去发现一些创作者吧' : '还没有粉丝，多发内容试试'}</p></div>
         )}
       </div>
     </div>

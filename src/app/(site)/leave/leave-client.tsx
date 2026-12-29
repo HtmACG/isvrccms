@@ -37,7 +37,7 @@ export function LeaveClient() {
     <div className="page-wrap flex min-h-[60dvh] flex-col items-center justify-center py-10 text-center">
       {url ? (
         <div className="flex w-full max-w-lg flex-col items-center">
-          <img src="/brand/stickers/guard.png" alt="" className="h-40 w-auto select-none md:h-48" draggable={false} />
+          <img src="/brand/small/stickers/guard.webp" alt="" className="h-40 w-auto select-none md:h-48" draggable={false} />
           <h1 className="mt-3 text-xl font-bold">即将离开{siteName}</h1>
           <p className="mt-1.5 text-[13px] text-muted-foreground">接下来要去的是外部网站，临走前看一眼去向</p>
 

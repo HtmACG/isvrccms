@@ -297,7 +297,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                       <p className="mt-2 text-[10px] text-muted-foreground">{formatDate(item.created_at)}</p>
                     </div>
                   )) : (
-                    <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground"><img src="/brand/stickers/ok.png" alt="" className="h-16 w-auto" /><span className="text-xs">你还没有提交过举报</span><span className="text-[10px]">在作品或评论的更多菜单中可发起举报</span></div>
+                    <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground"><img src="/brand/small/stickers/ok.webp" alt="" className="h-16 w-auto" /><span className="text-xs">你还没有提交过举报</span><span className="text-[10px]">在作品或评论的更多菜单中可发起举报</span></div>
                   ))}
                   </div>
                 </div>

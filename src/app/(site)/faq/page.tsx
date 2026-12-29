@@ -23,7 +23,7 @@ export default function FaqPage() {
           </div>
         ))}
       </div>
-      <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground"><img src="/brand/stickers/yiwen.png" alt="" className="h-8 w-auto" />没有找到答案？<Link href="/chat" className="text-primary">联系站内反馈</Link>或查阅<Link href="/settings/agreement" className="text-primary">服务协议与社区规则</Link>。</p>
+      <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground"><img src="/brand/small/stickers/yiwen.webp" alt="" className="h-8 w-auto" />没有找到答案？<Link href="/chat" className="text-primary">联系站内反馈</Link>或查阅<Link href="/settings/agreement" className="text-primary">服务协议与社区规则</Link>。</p>
     </div>
   );
 }

@@ -140,7 +140,7 @@ function SearchInner() {
         /* 初始态：搜索历史 + 热门标签 */
         <div className="card-surface mt-4 p-6 max-md:p-4">
           <div className="text-center">
-            <img src="/brand/mascot-head.png" alt="" className="mx-auto h-16 w-auto" />
+            <img src="/brand/small/mascot-head.webp" alt="" className="mx-auto h-16 w-auto" />
             <p className="mt-3 text-sm font-medium max-md:text-base">输入关键词，搜索全站内容、用户与词条</p>
           </div>
           {history.length ? (
@@ -203,7 +203,7 @@ function SearchInner() {
                   </Link>
                 ))}
               </div>
-            ) : <EmptyResult img="/brand/stickers/yiwen.png" text="没有找到相关用户" q={q} />
+            ) : <EmptyResult img="/brand/small/stickers/yiwen.webp" text="没有找到相关用户" q={q} />
           ) : null}
           {tab === 'tags' ? (
             tags.length ? (
@@ -218,7 +218,7 @@ function SearchInner() {
                   </Link>
                 ))}
               </div>
-            ) : <EmptyResult img="/brand/stickers/yiwen.png" text="没有找到相关词条" q={q} />
+            ) : <EmptyResult img="/brand/small/stickers/yiwen.webp" text="没有找到相关词条" q={q} />
           ) : null}
         </>
       )}

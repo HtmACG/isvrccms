@@ -201,7 +201,7 @@ function HotArticlesWidget({ block }: { block: BlockItem }) {
           <span className="min-w-0 flex-1 truncate text-[13px] hover:text-primary">{item.title}</span>
           {showTime ? <span className="shrink-0 text-xs text-muted-foreground/70">{timeAgo(item.published_at || item.created_at)}</span> : null}
         </Link>
-      )) : <div className="py-2.5 text-center"><img src="/brand/mascot-head.png" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无内容</p></div>}
+      )) : <div className="py-2.5 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无内容</p></div>}
     </Shell>
   );
 }
@@ -239,7 +239,7 @@ function HotPostsWidget({ block }: { block: BlockItem }) {
             </li>
           ))}
         </ol>
-      ) : <div className="py-2.5 text-center"><img src="/brand/mascot-head.png" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无内容</p></div>}
+      ) : <div className="py-2.5 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无内容</p></div>}
     </Shell>
   );
 }
@@ -326,7 +326,7 @@ function TagsWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
           ) : (
             <Link key={t.id} href={`/tag/${t.id}`} className="rounded-sm border border-border bg-muted px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary">{showHash ? '# ' : ''}{t.name}</Link>
           )
-        )) : <p className="flex items-center gap-1.5 py-1 text-xs text-muted-foreground/70"><img src="/brand/mascot-head.png" alt="" className="h-6 w-auto" />暂无标签</p>}
+        )) : <p className="flex items-center gap-1.5 py-1 text-xs text-muted-foreground/70"><img src="/brand/small/mascot-head.webp" alt="" className="h-6 w-auto" />暂无标签</p>}
       </div>
     </Shell>
   );
@@ -458,7 +458,7 @@ function LiveWidget({ block }: { block: BlockItem }) {
               : <Link key={i} href={`/furid/${it.actor?.fur_id}`} className="flex gap-2.5 hover:opacity-80">{inner}</Link>;
           })}
         </div>
-      ) : <div className="py-4 text-center"><img src="/brand/mascot-head.png" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-[11px] text-muted-foreground">暂无动态</p></div>}
+      ) : <div className="py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-[11px] text-muted-foreground">暂无动态</p></div>}
     </Shell>
   );
 }
@@ -497,7 +497,7 @@ function RandomWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
             </Link>
           ))}
         </div>
-      ) : <div className="py-4 text-center"><img src="/brand/mascot-head.png" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-[11px] text-muted-foreground">暂无内容</p></div>}
+      ) : <div className="py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-[11px] text-muted-foreground">暂无内容</p></div>}
     </Shell>
   );
 }
