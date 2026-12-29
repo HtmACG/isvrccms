@@ -10,6 +10,17 @@ try {
   });
   page.setDefaultTimeout(12000);
   await page.addInitScript(() => localStorage.setItem('isvrc_agreement_v1', '1'));
+  await page.goto('/');
+  const menu = page.getByRole('button', {name:'打开菜单'});
+  await menu.tap();
+  const theme = page.getByRole('switch', {name:'夜间模式'});
+  await theme.tap();
+  await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+  await page.reload();
+  await menu.tap();
+  assert.equal(await theme.getAttribute('aria-checked'), 'true');
+  await theme.tap();
+  await page.waitForFunction(() => !document.documentElement.classList.contains('dark'));
   await page.goto('/videos');
   const videos = page.locator('main a[href^="/video/"]');
   await videos.nth(7).waitFor();
@@ -29,7 +40,7 @@ try {
   await player.waitFor();
   await player.evaluate(video => { video.muted = true; return video.play(); });
   await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.7);
-  console.log('视频频道、四个分类、播放进度通过');
+  console.log('主题切换与刷新、视频频道、四个分类、播放进度通过');
 } finally {
   await browser.close();
 }

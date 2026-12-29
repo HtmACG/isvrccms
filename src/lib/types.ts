@@ -16,7 +16,6 @@ export interface User {
   admin_role_id: number | null;
   status?: number;
   gender?: number;
-  realname_status?: number;
   email?: string | null;
   phone?: string | null;
   created_at?: string;

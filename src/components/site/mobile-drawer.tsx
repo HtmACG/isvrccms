@@ -1,4 +1,6 @@
 'use client';
+import { Switch } from '@/components/ui/switch';
+import { useDarkMode } from '@/components/site/use-dark-mode';
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -99,14 +101,7 @@ export function MobileMenu() {
   const navItems = pages.nav;
   // 消息中心与私信合并后的统一未读徽标
   const { total: unread } = useMessageUnread();
-  const [dark, setDark] = React.useState(false);
-  React.useEffect(() => { setDark(document.documentElement.classList.contains('dark')); }, [open]);
-  const toggleDark = () => {
-    const on = !dark;
-    setDark(on);
-    document.documentElement.classList.toggle('dark', on);
-    localStorage.setItem('isvrc_theme', on ? 'dark' : 'light');
-  };
+  const [dark, toggleDark] = useDarkMode();
   const close = () => setOpen(false);
   const copyUid = async () => {
     try { if (await copyText(String(user?.fur_id || ''))) toast.success('UID 已复制'); else toast.error('复制失败'); } catch { toast.error('复制失败'); }
@@ -163,11 +158,11 @@ export function MobileMenu() {
                 <Link href={pages.href('chat')} onClick={close} className={row}><span className={iconBox}><MessageSquareText className="size-4" /></span><span className="flex-1">消息</span>{unread > 0 ? <span className="stat-num grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] leading-4 text-white">{unread > 99 ? '99+' : unread}</span> : null}</Link>
                 <Link href="/blackhouse" onClick={close} className={row}><span className={iconBox}><ShieldBan className="size-4" /></span><span className="flex-1">小黑屋</span></Link>
                 <button onClick={() => { close(); router.push(pages.href('settings')); }} className={row}><span className={iconBox}><Settings className="size-4" /></span><span className="flex-1">账号设置</span></button>
-                <button onClick={toggleDark} className={row}>
+                <label className={cn(row, 'cursor-pointer')}>
                   <span className={iconBox}>{dark ? <Sun className="size-4" /> : <Moon className="size-4" />}</span>
-                  <span className="flex-1">{dark ? '浅色模式' : '深色模式'}</span>
-                  <span className={cn('relative h-4 w-7 shrink-0 rounded-full transition-colors', dark ? 'bg-primary' : 'bg-muted-foreground/30')}><i className={cn('absolute top-0.5 size-3 rounded-full bg-white shadow-sm transition-all', dark ? 'left-3.5' : 'left-0.5')} /></span>
-                </button>
+                  <span className="flex-1">夜间模式</span>
+                  <Switch aria-label="夜间模式" checked={dark} onCheckedChange={toggleDark} />
+                </label>
                 {user && (['super', 'admin'].includes(user.role) || user.admin_role_id) ? (
                   <Link href="/admin" onClick={close} className={row}><span className="grid size-7 shrink-0 place-items-center rounded-md bg-admin-soft text-admin"><Shield className="size-4" /></span><span className="flex-1">管理后台</span></Link>
                 ) : null}

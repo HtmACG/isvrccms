@@ -116,7 +116,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
   };
   const qqConfigured = Boolean(oauthQuery.data?.configured ?? site?.features.oauthQq);
   const qqBound = Boolean(oauthQuery.data?.bound);
-  const realnameStatus = Number((user as any)?.realname_status || 0);
+  const verified = user?.realnameVerified;
   const fieldLabel = 'mb-1.5 flex items-center justify-between text-sm font-medium';
   const rowBtnCls = 'shrink-0';
   return (
@@ -211,13 +211,13 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                       <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted"><ShieldCheck aria-hidden className="size-5" /></span>
                       <div className="min-w-0 flex-1">
                         <p className="flex items-center gap-2 text-sm">实名认证
-                          <span className={`chip ${realnameStatus === 2 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400' : realnameStatus === 1 ? 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400' : realnameStatus === 3 ? 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400' : 'bg-muted text-muted-foreground'}`}>
-                            {realnameStatus === 2 ? '已实名' : realnameStatus === 1 ? '审核中' : realnameStatus === 3 ? '已驳回' : '未开启'}
+                          <span className="chip bg-muted text-secondary-foreground">
+                            {verified ? '已实名' : site?.features.realname ? '未实名' : '未开启'}
                           </span>
                         </p>
-                        <span className="text-xs text-muted-foreground">认证后可解锁全部功能，信息仅用于审核</span>
+                        <span className="text-xs text-muted-foreground">身份信息仅用于认证审核</span>
                       </div>
-                      {realnameStatus === 2 ? null : <Button asChild variant="secondary" size="sm" className={rowBtnCls}><Link href="/settings/realname" onClick={close}>去认证</Link></Button>}
+                      {verified || !site?.features.realname ? null : <Button asChild variant="secondary" size="sm" className={rowBtnCls}><Link href="/settings/realname" onClick={close}>查看进度</Link></Button>}
                     </div>
                     <p className="text-sm font-medium">社交账号绑定</p>
                     <div className="flex items-center gap-3.5 py-1.5">

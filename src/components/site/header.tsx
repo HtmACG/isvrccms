@@ -1,4 +1,5 @@
 'use client';
+import { useDarkMode } from '@/components/site/use-dark-mode';
 import { Switch } from '@/components/ui/switch';
 import * as React from 'react';
 import Link from 'next/link';
@@ -177,14 +178,7 @@ export function Header() {
   }, []);
   const writeHistory = (list: string[]) => { setHistory(list); try { localStorage.setItem('isvrc.search.history', JSON.stringify(list)); } catch {} };
   const pushHistory = (term: string) => writeHistory([term, ...history.filter((x) => x !== term)].slice(0, 8));
-  const [dark, setDark] = React.useState(false);
-  React.useEffect(() => { setDark(document.documentElement.classList.contains('dark')); }, []);
-  const toggleDark = () => {
-    const on = !dark;
-    setDark(on);
-    document.documentElement.classList.toggle('dark', on);
-    localStorage.setItem('isvrc_theme', on ? 'dark' : 'light');
-  };
+  const [dark, toggleDark] = useDarkMode();
   /* 消息中心与私信已合并：徽标 = 通知未读 + 私信未读（与移动端底栏共用同一口径，全站去重）；
      完整列表仅在面板打开时由 MessagePanel 拉取 */
   const { total: unread } = useMessageUnread();

@@ -1,4 +1,5 @@
 'use client';
+import { useDarkMode } from '@/components/site/use-dark-mode';
 import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import Link from 'next/link';
@@ -41,12 +42,10 @@ export default function SettingsPage() {
   const [emailOpen, setEmailOpen] = React.useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false);
   const [coverDriveOpen, setCoverDriveOpen] = React.useState(false);
-  const [dark, setDark] = React.useState(false);
+  const [dark, toggleDark] = useDarkMode();
   const coverInput = React.useRef<HTMLInputElement>(null);
   const site = useSite();
   const maxMb = site?.upload?.imageMaxSize ?? 10;
-  React.useEffect(() => { const on = document.documentElement.classList.contains('dark'); setDark(on); }, []);
-  const toggleDark = (on: boolean) => { setDark(on); document.documentElement.classList.toggle('dark', on); localStorage.setItem('isvrc_theme', on ? 'dark' : 'light'); };
   const { openLogin } = useLoginDialog();
   // 需登录页面：未登录直接唤起登录弹窗（每次进入只弹一次，关闭后不立即重弹）
   const askedLogin = React.useRef(false);
@@ -185,7 +184,7 @@ export default function SettingsPage() {
             <Arrow />
           </Cell>
           <Cell label="密码" value="修改登录密码" onClick={() => setPwdOpen(true)}><Arrow /></Cell>
-          <Cell label="实名认证" value={['未开启', '审核中', '已实名', '已驳回'][Number(user.realname_status)] || '未开启'} href="/settings/realname"><Arrow /></Cell>
+          <Cell label="实名认证" value={user.realnameVerified ? '已实名' : site?.features.realname ? '查看进度' : '未开启'} href="/settings/realname"><Arrow /></Cell>
         </div>
       </section>
 
