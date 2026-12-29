@@ -161,7 +161,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
             </div>
             {!isVideo ? (
               <>
-                <h1 className="mt-4 text-[22px] font-bold leading-8 sm:text-[24px]">{content.title}</h1>
+                <h1 className="mt-3 text-[22px] font-semibold leading-8 [overflow-wrap:anywhere] sm:text-[24px]">{content.title}</h1>
                 {content.summary && (type === 'work' || content.summary !== content.content?.replace(/<[^>]*>/g, '').trim()) ? <p className="mt-2 text-sm leading-6 text-muted-foreground max-md:text-[15px] max-md:leading-7 max-md:text-secondary-foreground/85">{content.summary}</p> : null}
                 {type === 'work' && gallery.length ? (
                   <div className="mt-4 space-y-2">
@@ -185,11 +185,11 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 ) : (
                   <>
                     <TocCollapse toc={toc} />
-                    <RichContent html={content.content || ''} className="rich-text mt-4" onToc={setToc} />
+                    <RichContent html={content.content || ''} className="rich-text detail-copy mt-3" onToc={setToc} />
                     {type === 'post' && gallery.length > 0 && !/<img\b/i.test(content.content || '') ? (
-                      <div className="mt-3 space-y-2">
+                      <div className="mt-4 space-y-3">
                         {gallery.map((src, i) => (
-                          <button type="button" key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="mx-auto block max-w-full cursor-zoom-in">
+                          <button type="button" key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="mx-auto block max-w-full cursor-zoom-in overflow-hidden rounded-lg">
                             <MediaImage src={src} alt="" loading="lazy" sizes="(max-width: 900px) 100vw, 804px" className="mx-auto block h-auto max-h-[75vh] max-w-full object-contain" />
                           </button>
                         ))}
@@ -207,7 +207,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 {content.tags?.map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="chip px-2 py-1 hover:text-primary max-md:px-2.5 max-md:py-1.5">#{tag.name}</Link>)}
               </div>
             ) : null}
-            <div className="detail-actions mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <div className="detail-actions mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
               {(site?.features.like !== false || content.liked) && <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />}
               {(site?.features.favorite !== false || content.favorited) && <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />}
               <ActionButton icon={<MessageCircle className="size-4" />} count={content.comment_count} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
@@ -218,16 +218,16 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
           {/* 文章页脚：上一篇 / 下一篇（评论区上方），按发布时间相邻的公开文章 */}
           {type === 'article' && (detail.data?.prev || detail.data?.next) ? (
             <nav aria-label="上一篇下一篇" data-reading-hide className="card-surface mt-4 grid grid-cols-1 divide-y divide-border text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-              <div className="flex min-w-0 items-center gap-1.5 px-4 py-3.5 sm:px-5">
-                <span className="shrink-0 text-muted-foreground">上一篇:</span>
+              <div className="flex min-w-0 flex-col justify-start gap-1 px-4 py-3 sm:px-5">
+                <span className="shrink-0 text-muted-foreground">上一篇</span>
                 {detail.data?.prev ? (
-                  <Link href={`/article/${detail.data.prev.slug}`} className="truncate text-foreground/90 transition-colors hover:text-primary">{detail.data.prev.title || '无标题'}</Link>
+                  <Link href={`/article/${detail.data.prev.slug}`} className="sidebar-title transition-colors hover:text-primary-ink">{detail.data.prev.title || '无标题'}</Link>
                 ) : <span className="truncate text-muted-foreground/70">已经是第一篇</span>}
               </div>
-              <div className="flex min-w-0 items-center gap-1.5 px-4 py-3.5 sm:px-5">
-                <span className="shrink-0 text-muted-foreground">下一篇:</span>
+              <div className="flex min-w-0 flex-col justify-start gap-1 px-4 py-3 sm:px-5">
+                <span className="shrink-0 text-muted-foreground">下一篇</span>
                 {detail.data?.next ? (
-                  <Link href={`/article/${detail.data.next.slug}`} className="truncate text-foreground/90 transition-colors hover:text-primary">{detail.data.next.title || '无标题'}</Link>
+                  <Link href={`/article/${detail.data.next.slug}`} className="sidebar-title transition-colors hover:text-primary-ink">{detail.data.next.title || '无标题'}</Link>
                 ) : <span className="truncate text-muted-foreground/70">已经是最后一篇</span>}
               </div>
             </nav>
@@ -257,7 +257,7 @@ function contentHref(content: Content) {
 
 function ActionButton({ icon, count, label, active, onClick }: { icon: React.ReactNode; count: number; label: string; active?: boolean; onClick: () => void }) {
   return (
-    <button aria-label={label} aria-pressed={active} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-sm max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
+    <button aria-label={label} aria-pressed={active} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 min-h-9 rounded-md px-2.5 text-sm text-secondary-foreground transition-colors hover:bg-muted hover:text-primary-ink max-md:min-h-9 max-md:px-3.5 max-md:text-sm max-md:active:bg-muted/50', active && 'bg-accent text-primary-ink')}>
       {icon}{formatCount(count)}<span className="hidden sm:inline">{label}</span>
     </button>
   );
@@ -282,7 +282,7 @@ function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
   return (
     <div className="card-surface mt-4 p-4">
       <h3 className="text-sm font-semibold">{vote.question}</h3>
-      <div className="mt-3 space-y-2">
+      <div className="mt-4 space-y-3">
         {vote.options.map((option: any) => {
           const percent = total ? Math.round((option.vote_count / total) * 100) : 0;
           return (
@@ -420,7 +420,7 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
                 <button type="button" aria-label="艾特成员" aria-expanded={mention} title="@ 粉丝或关注的人" onClick={(e) => { mentionInput.current = false; setMentionQuery(''); setMentionPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setMention((v) => !v); setPicker(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', mention && 'bg-accent text-primary')}><AtSign className="size-4" /></button>
                 {picker ? <EmojiPicker onPick={insert} onClose={() => setPicker(false)} place={pickerPlace} /> : null}
                 {mention ? <MentionPicker onPick={pickMention} onClose={() => { setMention(false); mentionInput.current = false; }} place={mentionPlace} query={mentionQuery} /> : null}
-                <span className="stat-num ml-auto whitespace-nowrap text-[10px] text-muted-foreground/80">{value.length}/2000</span>
+                <span className="stat-num ml-auto shrink-0 text-xs text-muted-foreground/80">{value.length}/2000</span>
                 <Button size="sm" className="h-7 px-3 max-md:h-9 max-md:px-4" disabled={sending || !value.trim()} onClick={submit}><Send className="size-3.5" />{sending ? '发送中' : '发送'}</Button>
               </div>
             </div>
@@ -441,7 +441,7 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
         ) : q.isError ? (
           <button onClick={() => q.refetch()} className="w-full py-4 text-sm text-primary">评论加载失败，点击重试</button>
         ) : q.data?.items.length ? (
-          <div className="space-y-4">{q.data.items.map((comment, i) => <CommentItem key={comment.id} comment={comment} floor={i + 1} onReply={enabled ? reply : undefined} />)}</div>
+          <div className="space-y-3">{q.data.items.map((comment, i) => <CommentItem key={comment.id} comment={comment} floor={i + 1} onReply={enabled ? reply : undefined} />)}</div>
         ) : (
           <div className="py-8 text-center"><img src={enabled ? '/brand/sofa.png' : '/brand/empty.png'} alt="" className="mx-auto h-24 w-auto" /><p className="mt-2 text-xs text-muted-foreground">{enabled ? '还没有评论，快来抢沙发' : '作者已关闭评论'}</p></div>
         )}
@@ -473,20 +473,22 @@ function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment;
         <UserAvatar user={comment.user} size={depth > 0 ? 24 : 32} link badges />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className={cn('min-w-0 truncate font-medium', depth > 0 ? 'text-xs' : 'text-xs')}>{comment.user?.nickname}</span>
+            <span className="min-w-0 truncate text-sm font-medium" title={comment.user?.nickname}>{comment.user?.nickname}</span>
             {comment.is_author ? <span title="作者" aria-label="作者" className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground"><PenLine className="size-3" /></span> : null}
-            {floor ? <span className="stat-num ml-auto whitespace-nowrap text-[10px] text-muted-foreground">#{floor}</span> : null}
+            {floor ? <span className="stat-num ml-auto shrink-0 text-xs text-muted-foreground">#{floor}</span> : null}
           </div>
-          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 text-primary">回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 inline-block max-w-full truncate align-top text-primary-ink" title={comment.reply_to}>回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
+          <div className="comment-meta flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span className="stat-num">{timeAgo(comment.created_at)}</span>
             {comment.ip_location ? <span>IP属地：{comment.ip_location}</span> : null}
-            {(site?.features.like !== false || liked) && <button aria-pressed={!!liked} disabled={liking} onClick={like} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1', liked && 'text-primary')}><Heart className={cn('size-3', liked && 'fill-current')} />{count || '赞'}</button>}
-            {onReply && <button onClick={() => onReply(comment)} className="inline-flex items-center gap-1 hover:text-primary max-md:py-1"><MessageCircle className="size-3" />回复</button>}
+            <span className="ml-auto inline-flex items-center gap-1">
+              {(site?.features.like !== false || liked) && <button aria-pressed={!!liked} disabled={liking} onClick={like} className={cn('stat-num inline-flex items-center justify-center gap-1 rounded-md hover:bg-muted hover:text-primary-ink', liked && 'text-primary')}><Heart className={cn('size-3.5', liked && 'fill-current')} />{count || '赞'}</button>}
+              {onReply && <button onClick={() => onReply(comment)} className="inline-flex items-center justify-center gap-1 rounded-md hover:bg-muted hover:text-primary-ink"><MessageCircle className="size-3.5" />回复</button>}
+            </span>
           </div>
         </div>
       </div>
-      {comment.replies?.length ? <div className={cn('mt-2.5 space-y-3 rounded-md', depth === 0 && 'ml-[42px] bg-muted/60 p-3 max-sm:ml-4')}>{comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} depth={depth + 1} />)}</div> : null}
+      {comment.replies?.length ? <div className={cn('mt-1 space-y-1 rounded-lg', depth === 0 && 'bg-muted/60 px-3 pb-1 pt-3 sm:ml-[42px]')}>{comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} depth={depth + 1} />)}</div> : null}
     </div>
   );
 }

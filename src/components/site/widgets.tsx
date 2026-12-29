@@ -2,7 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Activity, ChartNoAxesColumn, Compass, Flame, MessageCircle, RefreshCw, Search } from 'lucide-react';
 import { useSite } from '@/components/site-provider';
 import { UserAvatar } from '@/components/user-avatar';
@@ -68,9 +68,9 @@ export function MainBlocks({ page, ctx, className }: { page: string; ctx?: Widge
 function Widget({ block, siblings, ctx }: { block: BlockItem; siblings: BlockItem[]; ctx?: WidgetCtx }) {
   switch (block.type) {
     case 'search': return <SearchWidget block={block} ctx={ctx} />;
-    case 'hot-articles': return <Deferred><HotArticlesWidget block={block} /></Deferred>;
+    case 'hot-articles': return <Deferred><MediaRanking block={block} type="article" /></Deferred>;
     case 'hot-posts': return <Deferred><HotPostsWidget block={block} siblings={siblings} /></Deferred>;
-    case 'videos': return <Deferred><VideosWidget block={block} /></Deferred>;
+    case 'videos': return <Deferred><MediaRanking block={block} type="video" /></Deferred>;
     case 'recent-comments': return <Deferred><RecentCommentsWidget block={block} /></Deferred>;
     case 'tags': return <Deferred><TagsWidget block={block} ctx={ctx} /></Deferred>;
     case 'toc': return <TocWidget block={block} ctx={ctx} />;
@@ -117,12 +117,6 @@ function Shell({ title, icon, extra, children, className, bodyClassName, loading
       <div className={bodyClassName}>{children}</div>
     </div>
   );
-}
-
-function RankMark({ n }: { n: number }) {
-  return n <= 3
-    ? <img src={`/old/rank-${n}.svg`} alt={`第${n}名`} className="h-5 w-[18px] shrink-0" />
-    : <span className="stat-num grid size-5 shrink-0 place-items-center rounded-[5px] bg-muted text-xs font-semibold text-muted-foreground">{n}</span>;
 }
 
 function contentHref(item: Content) {
@@ -181,30 +175,6 @@ function listTitle(block: BlockItem, base: string) {
   return `热门${base}`;
 }
 
-function HotArticlesWidget({ block }: { block: BlockItem }) {
-  const limit = block.limit || 6;
-  const sort = block.sort || 'hot';
-  const showRank = blockOption(block, 'showRank', true);
-  const showTime = blockOption(block, 'showTime', true);
-  const q = useQuery({
-    queryKey: ['widget-hot-articles', sort, limit],
-    queryFn: () => api<{ items: Content[] }>(`/contents?type=article&sort=${sort}&page=1&limit=${limit}`),
-    staleTime: 60_000,
-  });
-  const rows = q.data?.items || [];
-  return (
-    <Shell title={listTitle(block, '文章')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-xs font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
-      {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="rank" /> : rows.length ? rows.map((item, i) => (
-        <Link key={item.id} href={`/article/${item.slug || item.id}`} className="flex items-center gap-2 py-1.5">
-          {showRank ? <RankMark n={i + 1} /> : null}
-          <span className="min-w-0 flex-1 truncate text-sm hover:text-primary">{item.title}</span>
-          {showTime ? <span className="shrink-0 text-xs text-muted-foreground/70">{timeAgo(item.published_at || item.created_at)}</span> : null}
-        </Link>
-      )) : <div className="py-2.5 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无内容</p></div>}
-    </Shell>
-  );
-}
-
 // 两张卡片共用同一页查询。榜单只取前 N 条，其余条目留给推荐，换批无需再次请求。
 function postListQuery(ranking: BlockItem | undefined, siblings: BlockItem[]) {
   const reserve = Math.max(0, ...siblings.filter(b => b.type === 'random').map(b =>
@@ -219,14 +189,15 @@ function postListQuery(ranking: BlockItem | undefined, siblings: BlockItem[]) {
   };
 }
 
-function PostMeta({ item, author = true, comments = true, time = false }: {
-  item: Content; author?: boolean; comments?: boolean; time?: boolean;
+function PostMeta({ item, author = true, comments = true, time = false, views = false }: {
+  item: Content; author?: boolean; comments?: boolean; time?: boolean; views?: boolean;
 }) {
-  if (!author && !comments && !time) return null;
+  if (!author && !comments && !time && !views) return null;
   return (
     <span className="mt-1 flex min-w-0 items-center gap-2 text-xs leading-4 text-muted-foreground">
       {author && <span className="truncate">{item.author?.nickname || '匿名'}</span>}
       {time && <span className="shrink-0">{timeAgo(item.published_at || item.created_at)}</span>}
+      {views && <span className="stat-num shrink-0">{formatCount(item.view_count)} {item.type === 'video' ? '播放' : '浏览'}</span>}
       {comments && <span className="stat-num ml-auto inline-flex shrink-0 items-center gap-1">
         <MessageCircle aria-hidden className="size-3" />{formatCount(item.comment_count)}<span className="sr-only"> 条评论</span>
       </span>}
@@ -234,18 +205,35 @@ function PostMeta({ item, author = true, comments = true, time = false }: {
   );
 }
 
+function MediaRanking({ block, type }: { block: BlockItem; type: 'article' | 'video' }) {
+  const limit = block.limit || 6;
+  const sort = block.sort || 'hot';
+  const query = useQuery({
+    queryKey: [type === 'article' ? 'widget-hot-articles' : 'widget-videos', sort, limit],
+    queryFn: () => api<{ items: Content[] }>(`/contents?type=${type}&sort=${sort}&page=1&limit=${limit}`),
+    staleTime: 60_000,
+  });
+  return <StoryRanking block={block} label={type === 'article' ? '文章' : '视频'} limit={limit} query={query} />;
+}
+
 function HotPostsWidget({ block, siblings }: { block: BlockItem; siblings: BlockItem[] }) {
-  const limit = block.limit || 5;
+  const query = useQuery(postListQuery(block, siblings));
+  return <StoryRanking block={block} label="帖子" limit={block.limit || 5} query={query} />;
+}
+
+function StoryRanking({ block, label, limit, query }: {
+  block: BlockItem; label: string; limit: number;
+  query: Pick<UseQueryResult<{ items: Content[] }>, 'data' | 'isLoading' | 'isError' | 'refetch'>;
+}) {
+  const rows = query.data?.items.slice(0, limit) || [];
   const showRank = blockOption(block, 'showRank', true);
-  const showAuthor = blockOption(block, 'showAuthor', true);
-  const showComments = blockOption(block, 'showComments', true);
-  const showTime = blockOption(block, 'showTime', true);
-  const q = useQuery(postListQuery(block, siblings));
-  const rows = q.data?.items.slice(0, limit) || [];
+  const time = blockOption(block, 'showTime', true);
+  const views = block.type === 'videos' && blockOption(block, 'showViews', true);
+  const post = block.type === 'hot-posts';
   return (
-    <Shell title={listTitle(block, '帖子')} loading={q.isLoading} className="sidebar-stories"
+    <Shell title={listTitle(block, label)} loading={query.isLoading} className="sidebar-stories"
       icon={(!block.sort || block.sort === 'hot') && <Flame aria-hidden className="size-4 shrink-0 text-orange-500" />}>
-      {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
+      {query.isLoading ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
         <ol className="space-y-2.5">
           {rows.map((item, i) => (
             <li key={item.id}>
@@ -254,37 +242,16 @@ function HotPostsWidget({ block, siblings }: { block: BlockItem; siblings: Block
                   i < 3 ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground')}>{i + 1}</span>}
                 <span className="min-w-0 flex-1">
                   <span className="sidebar-title">{item.title || item.summary || '无标题'}</span>
-                  <PostMeta item={item} author={showAuthor} comments={showComments} time={showTime} />
+                  <PostMeta item={item} author={post && blockOption(block, 'showAuthor', true)}
+                    comments={post && blockOption(block, 'showComments', true)} time={block.type !== 'videos' && time} views={views} />
                 </span>
               </Link>
             </li>
           ))}
         </ol>
-      ) : <p className="text-sm text-muted-foreground">{q.isError ? '帖子暂时无法加载' : '暂无帖子'}</p>}
-    </Shell>
-  );
-}
-
-function VideosWidget({ block }: { block: BlockItem }) {
-  const limit = block.limit || 6;
-  const sort = block.sort || 'hot';
-  const showRank = blockOption(block, 'showRank', true);
-  const showViews = blockOption(block, 'showViews', true);
-  const q = useQuery({
-    queryKey: ['widget-videos', sort, limit],
-    queryFn: () => api<{ items: Content[] }>(`/contents?type=video&sort=${sort}&page=1&limit=${limit}`),
-    staleTime: 60_000,
-  });
-  const rows = q.data?.items || [];
-  return (
-    <Shell title={listTitle(block, '视频')} loading={q.isLoading} extra={<span className="flex items-center gap-0.5 text-xs font-semibold text-primary"><Flame className="size-3 fill-current" />HOT</span>}>
-      {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="rank" /> : rows.length ? rows.map((item, i) => (
-        <Link key={item.id} href={`/video/${item.id}`} className="flex items-center gap-2 py-1.5">
-          {showRank ? <RankMark n={i + 1} /> : null}
-          <span className="min-w-0 flex-1 truncate text-sm hover:text-primary">{item.title || '未命名视频'}</span>
-          {showViews ? <span className="stat-num shrink-0 text-xs text-muted-foreground/70">{formatCount(item.view_count)} 播放</span> : null}
-        </Link>
-      )) : <div className="py-2.5 text-center"><img src="/brand/clapper.png" alt="" className="mx-auto mb-1 h-10 w-auto" /><p className="text-xs text-muted-foreground/70">暂无视频</p></div>}
+      ) : query.isError ? (
+        <button type="button" className="min-h-11 w-full text-sm text-primary-ink" onClick={() => void query.refetch()}>加载失败，点击重试</button>
+      ) : <p className="py-3 text-center text-sm text-muted-foreground">暂无{label}</p>}
     </Shell>
   );
 }
@@ -306,26 +273,23 @@ function RecentCommentsWidget({ block }: { block: BlockItem }) {
   if (!rows.length) return null;
   const href = (c: { content_type: string; content_id: number; content_slug: string | null }) =>
     c.content_type === 'article' ? `/article/${c.content_slug || c.content_id}` : c.content_type === 'work' ? `/work/${c.content_id}` : c.content_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
-  /* 参考样式：头像+昵称+右对齐日期 一行，下方整宽软蓝圆角气泡，
-     气泡顶部左上倒三角尾巴尖端向上对正头像；表情按行内小图真实渲染。
-     头像 / 用户名 / 时间 / 内容 / 来源均可在后台「设置」弹窗里单独开关 */
   return (
     <Shell title={block.title || '最近评论'} extra={<MessageCircle className="size-3.5 text-muted-foreground" />}>
       {rows.map((c) => (
-        <Link key={c.id} href={href(c)} className="block border-b border-border/60 py-3.5 last:border-0">
+        <Link key={c.id} href={href(c)} className="group block py-2.5 first:pt-0 last:pb-0">
           {showAvatar || showName || showTime ? (
             <span className="flex items-center gap-2">
-              {showAvatar ? <UserAvatar user={c.author} size={32} /> : null}
+              {showAvatar ? <UserAvatar user={c.author} size={24} /> : null}
               {showName ? <b className="min-w-0 flex-1 truncate text-sm font-medium">{c.author?.nickname || '匿名用户'}</b> : <span className="flex-1" />}
-              {showTime ? <span className="shrink-0 text-xs text-muted-foreground/70">{formatDate(c.created_at)}</span> : null}
+              {showTime ? <span className="shrink-0 text-xs text-muted-foreground">{formatDate(c.created_at)}</span> : null}
             </span>
           ) : null}
           {showContent ? (
-            <span className="comment-bubble mt-2 text-xs leading-5 text-foreground/80">
-              <span className="line-clamp-2 block">{renderCommentContent(c.content, 'sm', { plainMention: true, inlineSticker: true })}</span>
+            <span className="mt-1.5 line-clamp-2 text-sm leading-5 text-secondary-foreground [overflow-wrap:anywhere] group-hover:text-primary-ink">
+              {renderCommentContent(c.content, 'sm', { plainMention: true, inlineSticker: true })}
             </span>
           ) : null}
-          {showSource ? <span className="mt-1.5 line-clamp-1 block text-xs text-muted-foreground/70">评论于《{c.content_title || '未命名内容'}》</span> : null}
+          {showSource ? <span className="mt-1 block truncate text-xs text-muted-foreground">评论于《{c.content_title || '未命名内容'}》</span> : null}
         </Link>
       ))}
     </Shell>
@@ -395,14 +359,16 @@ function AuthorWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
           <h4 className="mb-2 text-xs font-semibold text-muted-foreground">最近发布</h4>
           <div className="space-y-2">
             {recent.map((w) => (
-              <Link key={w.id} href={contentHref(w)} className="group flex items-center gap-2">
+              <Link key={w.id} href={contentHref(w)} className="sidebar-story group items-center">
                 {w.cover || w.images?.[0] ? (
                   <span className="h-9 w-12 shrink-0 overflow-hidden rounded-sm bg-muted">
                     <MediaImage src={w.cover || w.images[0]} alt="" loading="lazy" compact sizes="48px" className="size-full object-cover" />
                   </span>
                 ) : null}
-                <span className="min-w-0 flex-1 truncate text-xs group-hover:text-primary">{w.title}</span>
-                <span className="stat-num shrink-0 text-xs text-muted-foreground/70">{formatCount(w.view_count)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="sidebar-title">{w.title || '无标题'}</span>
+                  <PostMeta item={w} author={false} comments={false} views />
+                </span>
               </Link>
             ))}
           </div>
@@ -421,15 +387,11 @@ function RelatedWidget({ block, ctx }: { block: BlockItem; ctx?: WidgetCtx }) {
     <Shell title={block.title || '相关推荐'}>
       <div className="space-y-3">
         {rows.map((item) => (
-          <Link key={item.id} href={contentHref(item)} className="block">
-            <p className="line-clamp-2 text-xs leading-5 hover:text-primary">{item.title}</p>
-            {showAuthor || showViews ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {showAuthor ? item.author?.nickname : null}
-                {showAuthor && showViews ? ' · ' : null}
-                {showViews ? `${formatCount(item.view_count)} 浏览` : null}
-              </p>
-            ) : null}
+          <Link key={item.id} href={contentHref(item)} className="sidebar-story">
+            <span className="min-w-0 flex-1">
+              <span className="sidebar-title">{item.title || item.summary || '无标题'}</span>
+              <PostMeta item={item} author={showAuthor} comments={false} views={showViews} />
+            </span>
           </Link>
         ))}
       </div>

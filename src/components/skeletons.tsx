@@ -36,30 +36,21 @@ export function PostListSkeleton({ count = 3, className }: { count?: number; cla
   return <div className={cn('space-y-3', className)}>{Array.from({ length: count }, (_, i) => <PostCardSkeleton key={i} />)}</div>;
 }
 
-/** 文章列表行骨架：左图右文，行高与真实文章行一致（桌面 173px / 移动 117px） */
+/** 文章行占位和内容共用布局，窄屏时封面在右侧 */
 export function ArticleRowSkeleton() {
   return (
-    <div className="flex gap-4 border-b border-border px-5 py-4 last:border-0 max-md:gap-3 max-md:px-3.5 max-md:py-3">
-      <Skeleton className="h-[140px] w-[200px] shrink-0 rounded-md max-md:h-[84px] max-md:w-[112px] max-md:rounded-lg" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* 标题：桌面单行 24px，移动固定两行 42px，与真实标题区同高 */}
-        <div className="flex h-6 items-center max-md:h-[42px] max-md:flex-col max-md:items-start max-md:justify-center max-md:gap-[7px]">
-          <Skeleton className="h-4 w-2/3 max-md:w-11/12" />
-          <Skeleton className="hidden h-4 w-3/5 max-md:block" />
-        </div>
-        <div className="mb-2.5 mt-2 space-y-[7px] max-md:hidden">
-          <Skeleton className="h-[13px] w-full" />
-          <Skeleton className="h-[13px] w-4/5" />
-        </div>
-        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2">
-          <span className="flex items-center gap-1.5 max-md:h-5 max-md:basis-full">
-            <Skeleton className="size-[22px] shrink-0 rounded-full max-md:size-[18px]" />
-            <Skeleton className="h-3 w-16" />
-          </span>
-          <Skeleton className="h-3 w-20 max-md:hidden" />
-          <Skeleton className="ml-auto h-3 w-24 max-md:hidden" />
-          <Skeleton className="hidden h-4 w-32 max-md:block" />
-        </div>
+    <div className="article-row" aria-hidden>
+      <Skeleton className="article-cover" />
+      <div className="min-w-0 space-y-2">
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-5 w-4/5" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-full max-md:hidden" />
+      </div>
+      <div className="article-byline max-md:h-11">
+        <Skeleton className="size-5 rounded-full" />
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="ml-auto h-3 w-12" />
       </div>
     </div>
   );
@@ -145,14 +136,14 @@ export function WidgetRowsSkeleton({ rows = 4, variant = 'plain', avatar = false
             {v === 'random' && <Skeleton className="size-11 shrink-0 rounded-lg" />}
           </div>
         ) : v === 'comment' ? (
-          <div key={i} className="flex gap-2.5 border-b border-border/60 py-2.5 last:border-0">
-            <Skeleton className="size-[30px] shrink-0 rounded-full" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5"><Skeleton className="h-3 w-16" /><Skeleton className="h-2.5 w-9" /></div>
-              <Skeleton className="mt-1 h-3 w-full" />
-              <Skeleton className="mt-1 h-3 w-4/5" />
-              <Skeleton className="mt-1 h-2.5 w-1/2" />
+          <div key={i} className="py-2.5 first:pt-0 last:pb-0">
+            <div className="flex items-center gap-2">
+              <Skeleton className="size-6 rounded-full" />
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="ml-auto h-3 w-16" />
             </div>
+            <Skeleton className="mt-2 h-4 w-4/5" />
+            <Skeleton className="mt-2 h-3 w-2/3" />
           </div>
         ) : v === 'avatar' ? (
           <div key={i} className="flex items-center gap-2.5">
@@ -287,6 +278,8 @@ export function BlockSkeleton({ block }: { block: BlockItem }) {
       );
     case 'recent-comments':
       return <SideWidgetSkeleton rows={rows} variant="comment" />;
+    case 'hot-articles':
+    case 'videos':
     case 'hot-posts':
     case 'random':
       return <SideWidgetSkeleton rows={rows} variant={block.type === 'random' ? 'random' : 'post'} />;
@@ -312,14 +305,14 @@ export function ArticlesPageSkeleton({ sideBlocks, mainBlocks }: { sideBlocks?: 
   const side = sideBlocks ?? def.side;
   const main = mainBlocks ?? def.main;
   return (
-    <div className="page-wrap py-4">
+    <div className="page-wrap article-channel py-4" aria-busy="true">
       <div className="card-surface mb-4 p-3 min-[961px]:hidden">
         <div className="flex gap-2">
           <Skeleton className="h-9 min-w-0 flex-1" />
           <Skeleton className="h-9 w-[60px] shrink-0" />
         </div>
       </div>
-      <div className={cn('grid gap-4', side.length && 'min-[961px]:grid-cols-[minmax(0,1fr)_300px]')}>
+      <div className={cn('grid gap-4', side.length && 'min-[961px]:grid-cols-[minmax(0,1fr)_324px]')}>
         <div className="min-w-0">
           <div className="mb-4"><BannerGridSkeleton /></div>
           {main.length ? <div className="mb-4 space-y-3">{main.map((b) => <BlockSkeleton key={b.id} block={b} />)}</div> : null}

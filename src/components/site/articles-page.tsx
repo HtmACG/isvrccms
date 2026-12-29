@@ -3,7 +3,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, ChevronLeft, ChevronRight, Eye, Flag, Heart, Image as ImageIcon, MessageCircle, MoreHorizontal, Search, Share2, X } from 'lucide-react';
+import { Bookmark, Eye, Flag, Heart, MessageCircle, MoreHorizontal, Search, Share2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
 import { useLoginDialog } from '@/components/site/login-dialog';
@@ -15,7 +15,8 @@ import { api, post } from '@/lib/client';
 import type { Content } from '@/lib/types';
 import { cn, formatDate, formatCount, timeAgo } from '@/lib/utils';
 import { useShareSheet } from '@/components/site/share-sheet';
-import { EmptyState, ListEnd } from '@/components/empty-state';
+import { ListPagination } from '@/components/list-pagination';
+import { EmptyState, ListRetry } from '@/components/empty-state';
 import { PageBanners } from '@/components/site/banners';
 import { MainBlocks, WidgetList, useMainBlocks, useSideBlocks } from '@/components/site/widgets';
 import { StickySide } from '@/components/site/sticky-side';
@@ -23,24 +24,11 @@ import { ArticleRowSkeleton, ArticlesPageSkeleton } from '@/components/skeletons
 import { MediaImage } from '@/components/media-image';
 import { MobileSheet } from './sheet-handle';
 
-/* 旧版文章列表页：分类卡 + 活跃用户条 + 左图右文列表 + 方形分页；侧栏推荐文章/热门文章/标签 */
 const FEEDS = [
   { key: '', label: '全部', sort: 'hot' },
   { key: 'new', label: '最新', sort: 'latest' },
   { key: 'like', label: '点赞量', sort: 'liked' },
 ];
-
-
-function pageWindow(page: number, total: number): (number | 'gap')[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const nums = [...new Set([1, total, page - 1, page, page + 1].filter((n) => n >= 1 && n <= total))].sort((a, b) => a - b);
-  const out: (number | 'gap')[] = [];
-  nums.forEach((n, i) => {
-    if (i > 0 && n - (nums[i - 1] as number) > 1) out.push('gap');
-    out.push(n);
-  });
-  return out;
-}
 
 export function ArticlesPage() {
   const site = useSite();
@@ -50,6 +38,12 @@ export function ArticlesPage() {
   const [feed, setFeed] = React.useState('');
   const [tag, setTag] = React.useState('');
   const [page, setPage] = React.useState(1);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const changePage = (next: number) => {
+    if (next === page) return;
+    setPage(next);
+    listRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
   const [sheetId, setSheetId] = React.useState<number | null>(null);
   const [reportId, setReportId] = React.useState<number | null>(null);
   const { share: openShare } = useShareSheet();
@@ -97,13 +91,13 @@ export function ArticlesPage() {
   return (
     <div className="page-wrap article-channel py-4">
       <div className="card-surface mb-4 p-3 min-[961px]:hidden">{searchCard}</div>
-      <div className={cn('grid gap-4', sideBlocks.length && 'min-[961px]:grid-cols-[minmax(0,1fr)_300px]')}>
+      <div className={cn('grid gap-4', sideBlocks.length && 'min-[961px]:grid-cols-[minmax(0,1fr)_324px]')}>
         <div className="min-w-0">
           {/* 轮播置于左列：侧栏小工具与轮播顶对齐（同论坛页排布） */}
           <div className="mb-4"><PageBanners page="articles" fallback={items} loading={query.isLoading} /></div>
           <MainBlocks page="articles" ctx={widgetCtx} className="mb-4" />
           {/* 列表 */}
-          <div className="card-surface overflow-hidden">
+          <div ref={listRef} className="card-surface scroll-mt-16 overflow-hidden">
             <div className="flex items-center gap-1.5 px-5 py-3.5 max-md:overflow-x-auto max-md:px-3.5 max-md:py-2.5">
               <div className="seg-tabs">
                 {FEEDS.map((f) => (
@@ -120,53 +114,44 @@ export function ArticlesPage() {
             {query.isLoading ? (
               <div className="space-y-0">{Array.from({ length: 10 }, (_, i) => <ArticleRowSkeleton key={i} />)}</div>
             ) : query.isError ? (
-              <button className="min-h-11 w-full" onClick={() => void query.refetch()}>加载失败，点击重试</button>
+              <ListRetry retry={() => void query.refetch()} />
             ) : items.length ? items.map((a) => (
-              <article key={a.id} onClick={() => router.push(`/article/${a.slug || a.id}`)} className="group relative flex cursor-pointer gap-4 px-5 py-4 last:border-0 max-md:gap-3 max-md:border-b max-md:px-3.5 max-md:py-3.5 max-md:pr-10 max-md:active:bg-muted/40">
-                <div className="h-[140px] w-[200px] shrink-0 overflow-hidden rounded-md bg-muted max-md:h-[84px] max-md:w-[112px] max-md:rounded-lg max-[359px]:h-[76px] max-[359px]:w-[100px]">
-                  {a.cover || a.images?.[0] ? <MediaImage src={a.cover || a.images[0]} alt="" loading="lazy" sizes="(max-width: 768px) 112px, 200px" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-muted-foreground/40"><ImageIcon className="size-8 max-md:size-6" /></span>}
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col max-md:min-h-[84px] max-[359px]:min-h-[76px]">
+              <article key={a.id} className="article-row group relative">
+                {(a.cover || a.images?.[0]) && (
+                  <div className="article-cover">
+                    <MediaImage src={a.cover || a.images[0]} alt="" loading="lazy" sizes="(max-width: 768px) 92px, 176px" className="size-full object-cover" />
+                  </div>
+                )}
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 text-xs leading-5">
                     {a.is_pinned ? <span className="shrink-0 rounded-[3px] bg-primary px-1.5 text-xs font-semibold leading-4 text-white">置顶</span> : null}
                     {a.is_official ? <span className="shrink-0 rounded-[3px] bg-admin px-1.5 text-xs font-semibold leading-4 text-white">官方</span> : null}
-                    {a.category ? <span className="truncate font-medium text-amber-600 dark:text-amber-400">{a.category.name}</span> : null}
-                    {a.tags?.[0] ? <span className="truncate text-sky-600 dark:text-sky-400">{a.tags[0].name}</span> : null}
+                    {a.category ? <span className="truncate font-medium text-amber-800 dark:text-amber-400">{a.category.name}</span> : null}
+                    {a.tags?.[0] ? <span className="truncate text-sky-800 dark:text-sky-400">{a.tags[0].name}</span> : null}
                   </div>
-                  <h2 className="mt-1 truncate text-[17px] font-semibold leading-7 group-hover:text-primary max-md:line-clamp-2 max-md:whitespace-normal max-md:h-[45px] max-md:text-base max-md:leading-[1.4]">
-                    <span className="truncate max-md:whitespace-normal">{a.title}</span>
+                  <h2 className="mt-1 text-[17px] font-semibold leading-6 group-hover:text-primary-ink max-md:text-base">
+                    <Link href={`/article/${a.slug || a.id}`} className="after:absolute after:inset-0">
+                      <span className="line-clamp-2">{a.title || '无标题'}</span>
+                    </Link>
                   </h2>
-                  {a.summary ? <p className="mb-2.5 mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground max-md:hidden">{a.summary}</p> : null}
-                  <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 text-xs text-muted-foreground max-md:text-secondary-foreground/80">
-                    <button onClick={(e) => { e.stopPropagation(); router.push(`/furid/${a.author?.fur_id || ''}`); }} className="flex items-center gap-1.5 hover:text-primary max-md:min-h-7 max-md:basis-full max-md:py-0.5">
-                      <span className="md:hidden"><UserAvatar user={a.author} size={18} /></span>
-                      <span className="hidden md:inline-flex"><UserAvatar user={a.author} size={22} /></span>
-                      <span className="truncate max-md:text-sm">{a.author?.nickname || '匿名'}</span>
-                    </button>
-                    <span className="ml-auto hidden items-center gap-3 md:flex">
-                      <span>{formatDate(a.published_at || a.created_at)}</span>
-                      <span className={cn('flex items-center gap-1', a.liked && 'text-primary')}><Heart className={cn('size-3.5', a.liked && 'fill-current')} />{formatCount(a.like_count)}</span>
-                      <span className="flex items-center gap-1"><MessageCircle className="size-3.5" />{formatCount(a.comment_count)}</span>
-                      <span className="flex items-center gap-1"><Eye className="size-3.5" />{formatCount(a.view_count)}</span>
-                    </span>
-                    <span className="flex items-center gap-1 md:hidden"><Eye className="size-3.5" />{formatCount(a.view_count)}</span>
-                    <span className="md:hidden">· {timeAgo(a.published_at || a.created_at)}</span>
-                  </div>
+                  {a.summary && a.summary !== a.title && <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-secondary-foreground max-md:hidden">{a.summary}</p>}
                 </div>
-                <button aria-label="更多操作" onClick={(e) => { e.stopPropagation(); setSheetId(a.id); }} className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-secondary-foreground/70 active:bg-muted/50 md:hidden"><MoreHorizontal className="size-[18px]" /></button>
+                <div className="article-byline">
+                  <Link href={`/furid/${a.author?.fur_id || ''}`} className="relative flex min-w-0 items-center gap-1.5 hover:text-primary-ink max-md:min-h-11">
+                    <UserAvatar user={a.author} size={20} />
+                    <span className="truncate">{a.author?.nickname || '匿名'}</span>
+                  </Link>
+                  <span className="shrink-0 max-md:hidden">{formatDate(a.published_at || a.created_at)}</span>
+                  <span className="shrink-0 md:hidden">{timeAgo(a.published_at || a.created_at)}</span>
+                  <span className={cn('ml-auto flex items-center gap-1 max-md:hidden', a.liked && 'text-primary')}><Heart className={cn('size-3.5', a.liked && 'fill-current')} />{formatCount(a.like_count)}</span>
+                  <span className="flex items-center gap-1 max-md:hidden"><MessageCircle className="size-3.5" />{formatCount(a.comment_count)}</span>
+                  <span className="flex shrink-0 items-center gap-1 max-md:ml-auto"><Eye className="size-3.5" />{formatCount(a.view_count)}</span>
+                  <button aria-label="更多操作" onClick={() => setSheetId(a.id)} className="relative -mr-2.5 grid size-11 shrink-0 place-items-center rounded-lg active:bg-muted md:hidden"><MoreHorizontal className="size-[18px]" /></button>
+                </div>
               </article>
-            )) : <EmptyState text="暂无文章" />}
-            {pagination && pagination.totalPages > 1 ? (
-              <div className="article-pagination flex items-center justify-center gap-1.5 py-3.5">
-                <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label="上一页" className="grid size-8 place-items-center rounded-md border border-border bg-card disabled:opacity-40"><ChevronLeft className="size-4" /></button>
-                {pageWindow(page, pagination.totalPages).map((n, i) => n === 'gap' ? <span key={`g${i}`} className="px-1 text-xs text-muted-foreground">…</span> : (
-                  <button key={n} aria-current={n === page ? 'page' : undefined} onClick={() => setPage(n)} className={cn('stat-num grid size-8 place-items-center rounded-md border text-xs', n === page ? 'border-primary bg-primary font-semibold text-white' : 'border-border bg-card hover:border-primary')}>{n}</button>
-                ))}
-                <button disabled={page >= pagination.totalPages} onClick={() => setPage((p) => p + 1)} aria-label="下一页" className="grid size-8 place-items-center rounded-md border border-border bg-card disabled:opacity-40"><ChevronRight className="size-4" /></button>
-              </div>
-            ) : null}
+            )) : <EmptyState text={tag ? '当前标签下暂无文章' : '暂无文章'} />}
+            <ListPagination page={page} total={pagination?.totalPages || 0} onChange={changePage} />
           </div>
-          {!query.isLoading && items.length ? <ListEnd /> : null}
         </div>
         {/* 侧栏小工具：由后台「内容模块化」配置 */}
         {sideBlocks.length ? (
