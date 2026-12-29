@@ -97,7 +97,7 @@ async function pageRouteMap() {
 
 const nextConfig = {
   // Docker 部署：输出自包含的 .next/standalone（含精简 node_modules）
-  output: 'standalone',
+  output: process.env.CMS_STANDALONE === '1' ? 'standalone' : undefined,
   allowedDevOrigins: devOrigins,
   serverExternalPackages: ['mysql2', 'bcryptjs', 'nodemailer', 'svg-captcha', 'sharp'],
   poweredByHeader: false,

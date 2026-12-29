@@ -1,17 +1,12 @@
-# IsvrcCMS 生产编排
-# - 应用容器化；MySQL 使用宿主机原生实例（172.17.0.1:3306），不进容器
-# - Redis 用独立容器（不映射到宿主机端口，仅 compose 内部网络可访问）
-# - Redis 密码从项目 .env 的 REDIS_PASSWORD 读取（未设置时为空，仅适用于本地临时测试）
-# - 构建期用 host 网络，保证 Next 构建阶段需要读库时能连上宿主 MySQL
+# 使用 docker compose --env-file .env -f deploy/docker-compose.yml，DB_HOST 需从容器可达。
 name: isvrcms
 
 services:
   redis:
     image: redis:7-alpine
-    container_name: isvrcms-redis
     restart: unless-stopped
-    env_file:
-      - .env
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD via --env-file}
     command:
       - /bin/sh
       - -c
@@ -41,22 +36,21 @@ services:
 
   web:
     build:
-      context: .
-      dockerfile: Dockerfile
-      network: host
+      context: ..
+      dockerfile: deploy/Dockerfile
     image: isvrcms:2.0.0
-    container_name: isvrcms-web
     restart: unless-stopped
     env_file:
-      - .env
+      - ${CMS_ENV_FILE:-../.env}
     environment:
       # 覆盖 .env 里的 REDIS_HOST=127.0.0.1：容器内要连编排里的 redis 服务
+      DB_HOST: ${DB_HOST:-host.docker.internal}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PREFIX: "isvrcms:"
       REDIS_AUTOSTART: "0"
     ports:
-      - "4300:4300"
+      - "${CMS_BIND:-127.0.0.1}:${CMS_PORT:-4300}:4300"
     depends_on:
       redis:
         condition: service_healthy

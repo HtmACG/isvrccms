@@ -1,43 +1,28 @@
-# IsvrcCMS 生产镜像：Next.js standalone 两阶段构建
-# 说明：合并原 deps/builder 为单阶段，避免跨阶段复制 node_modules 产生的超大 layer
-#      （在慢盘机器上该 COPY 会耗时极久甚至卡死）
-ARG NODE_IMAGE=node:22-bookworm-slim
-
-# 1) 构建阶段（依赖 + 编译在同一层）
-FROM ${NODE_IMAGE} AS builder
-ARG NPM_REGISTRY=https://registry.npmmirror.com
+ARG NODE_IMAGE=node:24-bookworm-slim
+FROM ${NODE_IMAGE} AS deps
+ARG NPM_REGISTRY=https://registry.npmjs.org
+ENV NEXT_TELEMETRY_DISABLED=1 CI=1 npm_config_replace_registry_host=always
 WORKDIR /app
-
-ENV NEXT_TELEMETRY_DISABLED=1 \
-    NODE_OPTIONS=--max-old-space-size=2048 \
-    CI=1
-
 COPY package.json package-lock.json ./
-RUN npm config set registry "$NPM_REGISTRY" \
-    && (npm ci --include=optional || npm install)
+RUN npm ci --registry="$NPM_REGISTRY" --no-fund --no-audit
+COPY geeker-admin/package.json geeker-admin/package-lock.json ./geeker-admin/
+RUN cd geeker-admin && npm ci --registry="$NPM_REGISTRY" --ignore-scripts --no-fund --no-audit
 
+FROM deps AS builder
+COPY geeker-admin ./geeker-admin
+RUN cd geeker-admin && npm run build:cms
 COPY . .
-RUN npm run build
+RUN CMS_STANDALONE=1 npm run build
 
-# 2) 运行时（非 root）
 FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
-
-ENV NODE_ENV=production \
-    PORT=4300 \
-    HOSTNAME=0.0.0.0 \
-    NEXT_TELEMETRY_DISABLED=1 \
-    TZ=Asia/Shanghai
-
+ENV NODE_ENV=production PORT=4300 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 TZ=Asia/Shanghai
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
-# 初始化/运维脚本（docker exec 里用得到）
 COPY --from=builder --chown=node:node /app/db ./db
 COPY --from=builder --chown=node:node /app/scripts ./scripts
-
-RUN mkdir -p /app/public/uploads && chown -R node:node /app/public/uploads
-
+RUN mkdir -p /app/public/uploads && chown node:node /app/public/uploads
 USER node
 EXPOSE 4300
-CMD ["node", "server.js"]
+CMD ["node", "--require", "./scripts/server-wrap.cjs", "server.js"]
