@@ -38,6 +38,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
   const logout = async () => {
     await post('/auth/logout');
+    try {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith('isvrc-editor:')) sessionStorage.removeItem(key);
+      }
+    } catch { /* 浏览器禁用会话存储时仍可退出 */ }
     qc.setQueryData(['auth'], null);
     qc.clear();
   };

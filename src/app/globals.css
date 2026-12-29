@@ -926,3 +926,32 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
   .article-channel article h2 { overflow-wrap: anywhere; }
   .post-actions, .detail-actions { font-variant-numeric: tabular-nums; }
 }
+
+/* 投稿工具只占一行，长代码和宽表格在正文内部滚动。 */
+.publish-editor .rich-text[contenteditable] {
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 5rem;
+}
+.publish-editor .editor-tools > * { flex-shrink: 0; }
+@media (max-width: 1023px) {
+  .publish-editor .editor-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
+  }
+  .publish-editor .editor-tools > :is(button, label) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    height: 42px;
+  }
+  .publish-editor .rich-text[contenteditable] { min-height: clamp(160px, 30dvh, 300px); }
+  .publish-editor input:not([type=file], [type=color]),
+  .publish-editor textarea, #comments textarea { font-size: 16px; }
+  .publish-editor aside { min-width: 0; }
+  .publish-editor input[type=datetime-local] { display: block; max-width: 100%; }
+}
