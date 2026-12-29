@@ -31,8 +31,7 @@ export async function POST(request: NextRequest) {
     const email = String(body.email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, '请输入正确的邮箱地址', 'bad_request');
     const user = await one<any>('SELECT * FROM users WHERE email=? LIMIT 1', [email]);
-    // N-06：devCode 回显显式开关（默认保持 dev 演示行为；dev 对局域网/公网开放时设 DEV_CODE_ECHO=0）
-    const devAllowed = process.env.NODE_ENV !== 'production' && process.env.DEV_CODE_ECHO !== '0';
+    const devAllowed = process.env.NODE_ENV !== 'production' && process.env.DEV_CODE_ECHO === '1';
     const banMsg = user ? await banBlockMessage(user) : null;
     if (banMsg) throw new ApiError(403, banMsg, 'banned');
     if (user && user.status !== 1) throw new ApiError(403, '账号已被停用或待管理员审核', 'forbidden');
@@ -46,7 +45,7 @@ export async function POST(request: NextRequest) {
         await execute('UPDATE email_codes SET attempts=attempts+1 WHERE id=?', [record.id]);
         throw new ApiError(400, '验证码不正确或已过期', 'bad_request');
       }
-      await execute('UPDATE email_codes SET used=1 WHERE id=?', [record.id]);
+      if (!(await execute('UPDATE email_codes SET used=1 WHERE id=? AND used=0 AND expires_at>NOW() AND attempts<5', [record.id])).affectedRows) throw new ApiError(400, '验证码已使用或已过期');
       await ensureQqEmailAvatar(user);
       const token = await signToken(user);
       const response = NextResponse.json({ code: 200, message: '登录成功', data: { user: publicUser(user, true) } });
@@ -67,8 +66,6 @@ export async function POST(request: NextRequest) {
     purgeExpiredAuthRows();
     const mail = await sendMail(email, purpose === 'register' ? '注册验证码' : '登录验证码', `<p>你的${purpose === 'register' ? '注册' : '登录'}验证码是：<b style="font-size:20px">${code}</b>，5 分钟内有效。如非本人操作请忽略。</p>`);
     if (!mail.sent && !devAllowed) throw new ApiError(503, '邮件服务未配置，请联系管理员', 'mail_unconfigured');
-    // 邮件未配置时验证码同步打印到服务端控制台：即使关闭回显（DEV_CODE_ECHO=0）本地仍可调试
-    if (!mail.sent && process.env.NODE_ENV !== 'production') console.info(`[auth] ${purpose} 验证码 ${email}: ${code}`);
     return ok({ sent: mail.sent, devCode: mail.sent || !devAllowed ? undefined : code }, mail.sent ? '验证码已发送' : '邮件服务未配置，验证码已显示');
   } catch (error) { return fail(error); }
 }

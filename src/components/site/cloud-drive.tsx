@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Trash2, Upload } from 'lucide-react';
@@ -72,7 +73,7 @@ export function CloudDrivePanel() {
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/me/media', { method: 'POST', credentials: 'include', body: fd });
+      const res = await apiFetch('/api/me/media', { method: 'POST', credentials: 'include', body: fd });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.data?.url) throw new Error(json?.message || '上传失败，请重试');
       toast.success('已上传到云盘');

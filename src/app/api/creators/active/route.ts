@@ -1,3 +1,4 @@
+import { visibilityWhere } from '@/lib/content';
 import { query } from '@/lib/db';
 import { fail, ok } from '@/lib/http';
 
@@ -8,7 +9,7 @@ export async function GET() {
   try {
     const base = `SELECT u.id, u.fur_id, u.nickname, u.avatar, u.role, COUNT(c.id) post_count
        FROM contents c JOIN users u ON u.id=c.user_id
-       WHERE c.type='post' AND c.status='published' AND c.deleted_at IS NULL AND u.status=1`;
+       WHERE c.type='post' AND c.status='published' AND c.deleted_at IS NULL AND u.status=1 AND ${visibilityWhere(null).sql}`;
     const recent = await query<any>(
       `${base} AND c.published_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) GROUP BY u.id, u.fur_id, u.nickname, u.avatar, u.role ORDER BY post_count DESC, u.id ASC LIMIT 5`,
     );

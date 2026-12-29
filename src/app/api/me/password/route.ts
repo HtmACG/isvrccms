@@ -1,3 +1,4 @@
+import { resetPassword } from '@/lib/reset-password';
 import type { NextRequest } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
@@ -30,8 +31,7 @@ export async function PATCH(request: NextRequest) {
     }
     const next = String(body.newPassword || '');
     assertPasswordPolicy(next, await getSettings(), '新密码');
-    await execute('UPDATE users SET password=?, token_version=token_version+1 WHERE id=?', [await bcrypt.hash(next, 10), viewer.id]);
-    await execute('UPDATE email_codes SET used=1 WHERE id=?', [record.id]);
+    await resetPassword(viewer.id, email, await bcrypt.hash(next, 10), { codeId: record.id });
     const user = await one<any>('SELECT * FROM users WHERE id=?', [viewer.id]);
     const response = NextResponse.json({ code: 200, message: '密码已修改', data: null });
     response.cookies.set(COOKIE_NAME, await signToken(user), cookieOptions());

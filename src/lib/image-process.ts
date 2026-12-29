@@ -88,7 +88,7 @@ export async function processImage(s: RawSettings, input: Buffer, ext: string): 
     if (truthy(s.watermark_enable, false)) buf = await addWatermark(s, buf, ext);
     return buf;
   } catch (e) {
-    console.error('image process failed, fallback to original:', e);
+    console.error('image process failed, fallback to original');
     return input;
   }
 }

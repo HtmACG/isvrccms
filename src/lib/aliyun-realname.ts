@@ -51,11 +51,11 @@ export async function aliyunVerifyIdCard(realName: string, idNo: string): Promis
   // 1) 默认产品：respCode '0000' 表示一致
   if (data.respCode !== undefined) {
     const pass = String(data.respCode) === '0000';
-    return { pass, message: pass ? '姓名与身份证号一致' : String(data.respMessage || '姓名与身份证号不一致') };
+    return { pass, message: pass ? '姓名与身份证号一致' : '姓名与身份证号不一致' };
   }
   // 2) error_code + result.res：1 一致 2 不一致（聚合风格）
   if (data.error_code !== undefined) {
-    if (Number(data.error_code) !== 0) throw new ApiError(502, `阿里云认证接口错误：${data.reason || data.error_code}`, 'aliyun_error');
+    if (Number(data.error_code) !== 0) throw new ApiError(502, '阿里云认证接口错误', 'aliyun_error');
     const r = Number(data.result?.res ?? data.result?.status ?? NaN);
     if (r === 1) return { pass: true, message: '姓名与身份证号一致' };
     if (r === 2) return { pass: false, message: '姓名与身份证号不一致' };
@@ -64,13 +64,13 @@ export async function aliyunVerifyIdCard(realName: string, idNo: string): Promis
   const inner = data.data ?? data.result ?? data;
   if (inner && typeof inner === 'object') {
     if (inner.pass === true || inner.passed === true || inner.bizCode === '0000') return { pass: true, message: '姓名与身份证号一致' };
-    if (inner.pass === false || inner.passed === false) return { pass: false, message: String(inner.message || '姓名与身份证号不一致') };
+    if (inner.pass === false || inner.passed === false) return { pass: false, message: '姓名与身份证号不一致' };
     const r = inner.result ?? inner.state ?? inner.status;
     if (r !== undefined && ['0', '1'].includes(String(r))) {
       // result=0 一致（常见）；state=1 一致（部分产品用 1 表示匹配）
       const pass = inner.result !== undefined ? String(r) === '0' : String(r) === '1';
-      return { pass, message: pass ? '姓名与身份证号一致' : String(inner.message || inner.msg || '姓名与身份证号不一致') };
+      return { pass, message: pass ? '姓名与身份证号一致' : '姓名与身份证号不一致' };
     }
   }
-  throw new ApiError(502, `阿里云认证接口返回无法识别：${JSON.stringify(data).slice(0, 160)}`, 'aliyun_unknown_format');
+  throw new ApiError(502, '阿里云认证接口返回无法识别', 'aliyun_unknown_format');
 }

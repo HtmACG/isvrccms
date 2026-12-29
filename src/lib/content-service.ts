@@ -129,7 +129,7 @@ export async function deleteContent(request: NextRequest, viewer: SessionUser, i
   const byId = /^\d+$/.test(idOrSlug);
   const row = await one<any>(`SELECT * FROM contents WHERE ${byId ? 'id=?' : 'slug=?'} LIMIT 1`, [byId ? Number(idOrSlug) : idOrSlug]);
   if (!row || row.deleted_at) throw new ApiError(404, '内容不存在或已删除', 'not_found');
-  const privileged = await hasPerm(viewer, 'content:delete');
+  const privileged = source === 'web' && await hasPerm(viewer, 'content:delete');
   if (row.user_id !== viewer.id && !privileged) throw new ApiError(403, '没有权限删除该内容', 'forbidden');
   if (!privileged && !truthy((await getSettings()).post_delete_enable, true)) throw new ApiError(403, '平台已关闭作者自行删除内容', 'forbidden');
   await execute("UPDATE contents SET deleted_at=NOW(), status='offline' WHERE id=?", [row.id]);

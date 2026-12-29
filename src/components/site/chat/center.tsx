@@ -5,6 +5,7 @@
  * 图片/语音上传发送、路由 ?conv/?user/?tab/?cat 同步、手机端单栏切换。
  * 外观与 DOM 结构以旧版为准（chat.css 为旧 scoped 样式转译）。
  */
+import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,7 +32,7 @@ import './chat.css';
 const groupOfKey = (key: string) => NOTICE_GROUPS.find((g) => g.key === key) || NOTICE_GROUPS[0];
 
 async function uploadMedia(fd: FormData): Promise<{ url: string }> {
-  const res = await fetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
+  const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
   const payload = await res.json().catch(() => null);
   if (!res.ok) throw new Error(payload?.message || `上传失败（${res.status}）`);
   return payload.data;

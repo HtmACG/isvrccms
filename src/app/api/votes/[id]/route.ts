@@ -1,3 +1,4 @@
+import { canViewContent } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { one, withTransaction } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
@@ -9,6 +10,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const id = Number((await params).id);
     const vote = await one<any>('SELECT * FROM votes WHERE id=?', [id]);
     if (!vote) throw new ApiError(404, '投票不存在', 'not_found');
+    const parent = await one<{ user_id: number; visibility: string }>("SELECT user_id,visibility FROM contents WHERE id=? AND status='published' AND deleted_at IS NULL", [vote.content_id]);
+    if (!parent || !(await canViewContent(parent, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
     if (vote.deadline && new Date(vote.deadline).getTime() < Date.now()) throw new ApiError(400, '投票已结束', 'bad_request');
     const body = await request.json();
     // 去重 + 过滤非法值：重复选项不再触发唯一键 500，也不产生半截投票

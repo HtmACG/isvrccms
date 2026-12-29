@@ -159,7 +159,7 @@ export function apiFail(request: NextRequest, error: unknown) {
       { status: error.status, headers: CORS_HEADERS },
     );
   }
-  console.error(error);
+  console.error('[api] 请求处理失败');
   return NextResponse.json(
     { code: 500, message: '服务器内部错误', data: null, error: 'server_error', skill: apiMeta(request) },
     { status: 500, headers: CORS_HEADERS },

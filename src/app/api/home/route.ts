@@ -1,15 +1,13 @@
+import { visibilityWhere } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, ok, fail } from '@/lib/http';
 import { getSettings, siteInfo, footerInfo, featureInfo } from '@/lib/settings';
 import { mapBanner, mapCategory, mapTag, publicUser } from '@/lib/serialize';
 import { contentFromRow, contentSelect, hydrateTags } from '@/lib/content';
-import { cacheWrap } from '@/lib/cache';
 
 export const dynamic = 'force-dynamic';
 
-/** 首页聚合了 10 条查询 + 5 次标签回填，是公开端最重的接口：整体缓存 20s */
-const HOME_TTL = Number(process.env.CACHE_HOME_TTL || 20);
 
 /** 与登录态无关的公共数据；viewer 在缓存之外单独拼，避免串号 */
 async function loadHome() {
@@ -24,7 +22,7 @@ async function loadHome() {
     query<any>(`${contentSelect} WHERE c.status='published' AND c.deleted_at IS NULL AND (c.visibility IS NULL OR c.visibility='' OR c.visibility='public') AND c.type='article' ORDER BY c.published_at DESC LIMIT 4`),
     query<any>(`${contentSelect} WHERE c.status='published' AND c.deleted_at IS NULL AND (c.visibility IS NULL OR c.visibility='' OR c.visibility='public') ORDER BY c.view_count DESC, c.like_count DESC LIMIT 5`),
     query<any>('SELECT id,username,nickname,avatar,fur_id,role,bio,last_active_at FROM users WHERE status=1 ORDER BY last_active_at DESC, id ASC LIMIT 5'),
-    one<any>(`SELECT (SELECT COUNT(*) FROM users WHERE status=1) users, (SELECT COUNT(*) FROM contents WHERE status='published' AND deleted_at IS NULL) contents, (SELECT COUNT(*) FROM comments WHERE status='visible') comments`),
+    one<any>(`SELECT (SELECT COUNT(*) FROM users WHERE status=1) users, (SELECT COUNT(*) FROM contents c WHERE ${visibilityWhere(null).sql} AND status='published' AND deleted_at IS NULL) contents, (SELECT COUNT(*) FROM comments cm JOIN contents c ON c.id=cm.content_id WHERE cm.status='visible' AND c.status='published' AND c.deleted_at IS NULL AND ${visibilityWhere(null).sql}) comments`),
   ]);
   const [featured, feed, works, articles, hot] = await Promise.all([
     hydrateTags(featuredRows.map(contentFromRow)),
@@ -46,7 +44,7 @@ export async function GET(request: NextRequest) {
   try {
     const [viewer, payload] = await Promise.all([
       currentUser(request),
-      cacheWrap('home:payload', HOME_TTL, loadHome, ['home', 'content', 'settings', 'taxonomy']),
+      loadHome(),
     ]);
     return ok({ ...payload, viewer: publicUser(viewer, true) });
   } catch (error) { return fail(error); }

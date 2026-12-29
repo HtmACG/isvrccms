@@ -16,7 +16,7 @@
       <el-tab-pane label="匿名墙" name="bottle" lazy>
         <Bottle />
       </el-tab-pane>
-      <el-tab-pane label="私信会话" name="message" lazy>
+      <el-tab-pane v-if="canReadMessages" label="私信会话" name="message" lazy>
         <Message />
       </el-tab-pane>
       <el-tab-pane label="分类" name="category" lazy>
@@ -30,7 +30,9 @@
 </template>
 
 <script setup lang="ts" name="contentBoard">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useUserStore } from "@/stores/modules/user";
+const canReadMessages = computed(() => (useUserStore().userInfo.permissions || []).some((p: string) => ["*", "message"].includes(p)));
 
 import ContentList from "@/views/content/list.vue";
 import Bottle from "@/views/operate/bottle.vue";

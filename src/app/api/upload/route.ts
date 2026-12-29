@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
         url = bed.url;
         driver = 'lsky';
       } catch (e) {
-        console.warn('[upload] 图床上传失败，回退本地:', e instanceof Error ? e.message : e);
+        console.warn('[upload] 图床上传失败，回退本地');
       }
     }
     if (!url) {

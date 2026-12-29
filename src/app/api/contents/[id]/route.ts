@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     await hydrateTags([item]);
     if (item.author) {
       item.author.stats = await one<any>(
-        `SELECT (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='published' AND deleted_at IS NULL) posts,
+        `SELECT (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='published' AND deleted_at IS NULL AND (visibility='public' OR visibility='' OR visibility IS NULL)) posts,
           (SELECT COUNT(*) FROM follows WHERE target_type='user' AND target_id=?) followers,
           (SELECT COUNT(*) FROM follows WHERE follower_id=? AND target_type='user') following`,
         [item.author.id, item.author.id, item.author.id],
@@ -69,9 +69,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const { id } = await params;
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
-    const row = await one<any>('SELECT * FROM contents WHERE id=?', [id]);
+    const row = await one<any>('SELECT * FROM contents WHERE id=? AND deleted_at IS NULL', [id]);
     if (!row) throw new ApiError(404, '内容不存在', 'not_found');
-    const privileged = await hasPerm(viewer, ['content:edit', 'content:review']);
+    const privileged = await hasPerm(viewer, 'content:edit');
     if (row.user_id !== viewer.id && !privileged) throw new ApiError(403, '没有权限', 'forbidden');
     const settings = await getSettings();
     // 作者编辑开关与时限（分钟，0 表示不限时）；管理员不受限
@@ -93,14 +93,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
     }
     await execute(
-      'UPDATE contents SET title=?, summary=?, content=?, cover=?, images=?, status=?, allow_comment=?, visibility=?, location=?, declaration=?, declaration_note=?, board_id=?, updated_at=NOW() WHERE id=?',
+      'UPDATE contents SET title=?, summary=?, content=?, cover=?, images=?, allow_comment=?, visibility=?, location=?, declaration=?, declaration_note=?, board_id=?, updated_at=NOW() WHERE id=? AND deleted_at IS NULL',
       [
         body.title !== undefined ? String(body.title).slice(0, 255) : row.title,
         body.summary !== undefined ? String(body.summary).slice(0, 500) : row.summary,
         body.content !== undefined ? cleanHtml(String(body.content)) : row.content,
         body.cover !== undefined ? safeUrl(body.cover) : row.cover,
         body.images !== undefined ? JSON.stringify((Array.isArray(body.images) ? body.images : []).map(safeUrl).filter(Boolean).slice(0, Math.min(18, Math.max(1, numeric(settings.upload_image_max_count, 9))))) : row.images,
-        body.status && ['super', 'admin'].includes(viewer.role) ? body.status : row.status,
         body.allowComment !== undefined ? (body.allowComment ? 1 : 0) : row.allow_comment,
         body.visibility && ['public', 'followers', 'private'].includes(body.visibility) ? body.visibility : row.visibility, body.location || row.location, body.declaration || row.declaration,
         body.declarationNote || row.declaration_note, boardId, row.id,

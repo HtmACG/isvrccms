@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -182,7 +183,7 @@ export function PublishEditor({ kind }: { kind: Kind }) {
         const meta = await probeVideoMeta(file);
         if (meta) { fd.append('width', String(meta.width)); fd.append('height', String(meta.height)); fd.append('duration', String(meta.duration)); }
       }
-      const res = await fetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
+      const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message);
       if (target === 'image') setImages((list) => [...list, json.data.url].slice(0, maxImages));

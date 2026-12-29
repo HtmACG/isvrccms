@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { Check, ChevronLeft, ChevronRight, Loader2, Upload } from 'lucide-react';
@@ -37,7 +38,7 @@ export function CloudDrivePicker({ open, onClose, onInsert, single = false }: { 
     try {
       for (const f of files) {
         const fd = new FormData(); fd.append('file', f);
-        const res = await fetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
+        const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
         const json = await res.json();
         if (!res.ok) throw new Error(json.message);
       }

@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import { ImagePlus, RefreshCcw, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -215,7 +216,7 @@ export function AvatarPickerDialog({
       const fd = new FormData();
       fd.append('file', new File([blob], 'avatar.png', { type: 'image/png' }));
       // 头像专用上传：服务端校验正方形后无损转存 PNG，不做二次有损压缩
-      const res = await fetch('/api/me/avatar', { method: 'POST', credentials: 'include', body: fd });
+      const res = await apiFetch('/api/me/avatar', { method: 'POST', credentials: 'include', body: fd });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.data?.url) throw new Error(json?.message || '上传失败，请重试');
       onSelect(json.data.url, 'custom');

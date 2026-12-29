@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
     await mkdir(CACHE_DIR, { recursive: true }).then(() => writeFile(cacheFile, out)).catch(() => undefined);
     return new Response(new Uint8Array(out), { headers: { 'Content-Type': 'image/webp', 'Cache-Control': IMMUTABLE } });
   } catch (error) {
-    console.warn('[thumb] fallback to original:', error instanceof Error ? error.message : error);
+    console.warn('[thumb] fallback to original');
     const buf = await readFile(target).catch(() => null);
     if (!buf) return bad('not found', 404);
     return new Response(new Uint8Array(buf), { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' } });

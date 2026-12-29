@@ -173,7 +173,7 @@
         },
         {
           "component": "/comment/messages",
-          "meta": { "icon": "Inbox", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "comment", "title": "私信监控" },
+          "meta": { "icon": "Inbox", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "message", "title": "私信监控" },
           "name": "commentMessages",
           "path": "/comment/messages"
         }
@@ -199,7 +199,7 @@
         },
         {
           "component": "/operate/notice",
-          "meta": { "icon": "Bell", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "overview", "title": "通知记录" },
+          "meta": { "icon": "Bell", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "notify", "title": "通知记录" },
           "name": "operateNotice",
           "path": "/operate/notice"
         }

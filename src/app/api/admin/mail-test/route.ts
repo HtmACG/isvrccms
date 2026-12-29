@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     try {
       result = await sendMail(email, '【测试】邮件服务连通性验证', '<p>这是一封来自后台「邮件设置」的测试邮件，收到即说明 SMTP 配置正确。</p>');
     } catch (e) {
-      throw new ApiError(502, `SMTP 发送失败：${e instanceof Error ? e.message.slice(0, 200) : '未知错误'}`, 'mail_error');
+      throw new ApiError(502, 'SMTP 发送失败', 'mail_error');
     }
     await audit(request, admin.id, 'settings.mail_test', 'settings', undefined, { email, ok: result.sent });
     if (!result.sent) throw new ApiError(503, 'SMTP 未配置或发送失败，请检查主机 / 端口 / 账号 / 密码', 'mail_unconfigured');

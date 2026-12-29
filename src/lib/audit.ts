@@ -1,11 +1,12 @@
 import type { NextRequest } from 'next/server';
 import { execute, one } from './db';
+import { auditDetail } from './audit-detail';
 import { clientIp } from './http';
 
 export async function audit(request: NextRequest, actorId: number | null, action: string, targetType?: string, targetId?: number | bigint, detail?: unknown) {
   await execute(
     'INSERT INTO audit_logs (actor_id, action, target_type, target_id, detail, ip, user_agent) VALUES (?,?,?,?,?,?,?)',
-    [actorId, action, targetType || null, targetId || null, detail ? JSON.stringify(detail) : null, clientIp(request), request.headers.get('user-agent')?.slice(0, 255) || ''],
+    [actorId, action, targetType || null, targetId || null, auditDetail(action, detail), clientIp(request), ''],
   );
 }
 

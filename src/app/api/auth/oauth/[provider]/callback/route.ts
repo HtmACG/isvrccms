@@ -128,6 +128,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     await notifyLogin(user.id, request, '第三方登录（QQ）');
     return response;
   } catch (error) {
-    return back((error as Error).message || '第三方登录失败');
+    return back('第三方登录失败');
   }
 }

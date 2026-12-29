@@ -1,3 +1,4 @@
+import { visibilityWhere } from '@/lib/content';
 import type { MetadataRoute } from 'next';
 import { query } from '@/lib/db';
 import { getSettings } from '@/lib/settings';
@@ -30,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
   try {
     const rows = await query<{ id: number; type: string; slug: string; updated_at: string }>(
-      "SELECT id,type,slug,updated_at FROM contents WHERE status='published' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 500",
+      `SELECT id,type,slug,updated_at FROM contents c WHERE c.status='published' AND c.deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY updated_at DESC LIMIT 500`,
     );
     const path = (r: { id: number; type: string; slug: string }) =>
       r.type === 'work' ? `/work/${r.id}` : r.type === 'video' ? `/video/${r.id}` : r.type === 'article' ? `/article/${r.slug || r.id}` : `/detail/${r.id}`;

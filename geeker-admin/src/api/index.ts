@@ -25,6 +25,20 @@ const config = {
   withCredentials: true
 };
 
+let csrf: Promise<string> | undefined;
+function csrfToken() {
+  return csrf ??= fetch("/api/auth/csrf", { credentials: "same-origin", cache: "no-store" })
+    .then(async response => {
+      const { token } = await response.json();
+      if (!response.ok || !/^[a-f0-9]{64}$/.test(token)) throw new Error("请求验证失败");
+      return token as string;
+    })
+    .catch(error => {
+      csrf = undefined;
+      throw error;
+    });
+}
+
 const axiosCanceler = new AxiosCanceler();
 
 class RequestHttp {
@@ -39,7 +53,10 @@ class RequestHttp {
      * token校验(JWT) : 接受服务器返回的 token,存储到 vuex/pinia/本地储存当中
      */
     this.service.interceptors.request.use(
-      (config: CustomAxiosRequestConfig) => {
+      async (config: CustomAxiosRequestConfig) => {
+        if (!/^(get|head|options)$/i.test(config.method || "get")) {
+          config.headers.set("X-CSRF-Token", await csrfToken());
+        }
         // 重复请求不需要取消，在 api 服务中通过指定的第三个参数: { cancel: false } 来控制
         config.cancel ??= true;
         if (config.cancel) axiosCanceler.addPending(config);
@@ -83,6 +100,7 @@ class RequestHttp {
         return data;
       },
       async (error: AxiosError) => {
+        if (error.response?.status === 403) csrf = undefined;
         const { response } = error;
         tryHideFullScreenLoading();
         // 请求超时 && 网络错误单独判断，没有 response

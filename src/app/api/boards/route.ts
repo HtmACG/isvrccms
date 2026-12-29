@@ -1,3 +1,4 @@
+import { visibilityWhere } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { currentUser, fail, ok } from '@/lib/http';
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
     const base = await cacheWrap('boards:list', 120, async () => {
       const rows = await query<any>(
         `SELECT b.id, b.name, b.slug, b.icon, b.description, b.sort,
-          (SELECT COUNT(*) FROM contents x WHERE x.board_id=b.id AND x.deleted_at IS NULL AND x.status='published') post_count,
+          (SELECT COUNT(*) FROM contents x WHERE ${visibilityWhere(null, false, 'x').sql} AND x.board_id=b.id AND x.deleted_at IS NULL AND x.status='published') post_count,
           (SELECT COUNT(*) FROM follows f WHERE f.target_type='board' AND f.target_id=b.id) sub_count
          FROM forum_boards b WHERE b.status=1 ORDER BY b.sort, b.id`,
       );

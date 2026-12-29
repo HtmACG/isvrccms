@@ -4,12 +4,9 @@ import { currentUser, fail, ok, pageParams, ApiError, hasPerm } from '@/lib/http
 import { contentFromRow, contentSelect, hydrateTags, visibilityWhere } from '@/lib/content';
 import { publishContent } from '@/lib/content-service';
 import { escapeLike } from '@/lib/sanitize';
-import { cacheWrap } from '@/lib/cache';
 
 export const dynamic = 'force-dynamic';
 
-/** 列表缓存 TTL：内容有变动时由 cacheBump('content') 立即失效，这里只是兜底上限 */
-const LIST_TTL = Number(process.env.CACHE_LIST_TTL || 15);
 
 export async function GET(request: NextRequest) {
   try {
@@ -65,12 +62,7 @@ export async function GET(request: NextRequest) {
       const items = await hydrateTags(rows.map(contentFromRow));
       return { items, total: count?.c || 0 };
     };
-    // 登录态带 liked/favorited 个性化字段，不能共享；匿名访问按「全部查询参数」作为缓存键
-    const cacheKey = `contents:list:${[...url.searchParams.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => `${k}=${v}`)
-      .join('&')}`;
-    const data = viewer ? await load() : await cacheWrap(cacheKey, LIST_TTL, load, ['content']);
+    const data = await load();
     const total = data.total;
     return ok({ items: data.items, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)), hasMore: page * limit < total } });
   } catch (error) { return fail(error); }

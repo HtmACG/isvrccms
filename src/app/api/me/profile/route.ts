@@ -51,7 +51,7 @@ export async function PATCH(request: NextRequest) {
         }
         const taken = await one('SELECT id FROM users WHERE LOWER(email)=? AND id<>? LIMIT 1', [nextEmail, viewer.id]);
         if (taken) throw new ApiError(409, '该邮箱已被其他账号使用', 'conflict');
-        await execute('UPDATE email_codes SET used=1 WHERE id=?', [record.id]);
+        if (!(await execute('UPDATE email_codes SET used=1 WHERE id=? AND used=0 AND expires_at>NOW() AND attempts<5', [record.id])).affectedRows) throw new ApiError(400, '验证码已使用或已过期');
         email = nextEmail;
       }
     }

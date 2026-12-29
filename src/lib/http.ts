@@ -46,7 +46,7 @@ export function fail(error: unknown) {
   if (error instanceof SyntaxError) {
     return NextResponse.json({ code: 400, message: '请求体不是合法的 JSON', data: null }, { status: 400, headers });
   }
-  console.error(error);
+  console.error('[api] 请求处理失败');
   return NextResponse.json({ code: 500, message: '服务器内部错误', data: null }, { status: 500, headers });
 }
 
@@ -66,6 +66,9 @@ export async function currentUser(request: NextRequest): Promise<SessionUser | n
       [payload.id],
     );
     if (!user || user.status !== 1 || user.token_version !== payload.tv) continue;
+    if (['super', 'admin'].includes(user.role) || user.admin_role_id) {
+      user.adminPending = await isAdmin2FAPending(request, user);
+    }
     // 在线心跳：60s 节流刷新 last_active_at，供消息中心在线状态判定；失败不影响鉴权
     execute('UPDATE users SET last_active_at=NOW() WHERE id=? AND (last_active_at IS NULL OR last_active_at < NOW() - INTERVAL 60 SECOND)', [user.id]).catch(() => {});
     return user;
@@ -84,7 +87,8 @@ export async function requireAdmin(request: NextRequest, perm?: string | string[
   if (!(['super', 'admin'].includes(user.role) || user.admin_role_id)) throw forbidden();
   // 后台二步验证：全局开关开启或本人已绑定身份验证器时，会话必须先通过动态码校验
   // （仅个人资料、二步验证自身的状态/绑定接口以 skip2fa 放行，供后台前端引导绑定或验证）
-  if (!opts?.skip2fa && (await isAdmin2FAPending(request, user))) throw new ApiError(428, '需要完成二步验证', 'two_factor_required');
+  if (!['super', 'admin'].includes(user.role) && !await one('SELECT id FROM admin_roles WHERE id=? AND status=1', [user.admin_role_id])) throw forbidden();
+  if (!opts?.skip2fa && user.adminPending) throw new ApiError(428, '需要完成二步验证', 'two_factor_required');
   // 功能级权限：自定义 admin_role 按 permissions 校验；overview 为所有后台角色基线
   if (perm && perm !== 'overview' && !(await hasPerm(user, perm))) throw forbidden('当前角色无该操作权限');
   return user;
@@ -167,7 +171,7 @@ function grantCovers(requested: string, grant: string): boolean {
 /** 功能级权限判断（与 requireAdmin 同口径）：super/admin 直通；自定义 admin_role 按细粒度权限码匹配。
  *  支持传入数组（任一命中）；旧调用点传人模块名时按该模块的 view 权限判断。 */
 export async function hasPerm(user: SessionUser | null, perm: string | string[]): Promise<boolean> {
-  if (!user) return false;
+  if (!user || user.adminPending) return false;
   if (['super', 'admin'].includes(user.role)) return true;
   if (!user.admin_role_id) return false;
   const role = await one<{ permissions: unknown }>('SELECT permissions FROM admin_roles WHERE id=? AND status=1', [user.admin_role_id]);
@@ -177,8 +181,16 @@ export async function hasPerm(user: SessionUser | null, perm: string | string[])
   return wanted.some((req) => granted.some((grant) => grantCovers(req, grant)));
 }
 
+export async function menuPermissions(user: SessionUser, modules: string[]) {
+  if (user.adminPending) return [];
+  if (['super', 'admin'].includes(user.role)) return ['*'];
+  const role = await one<{ permissions: unknown }>('SELECT permissions FROM admin_roles WHERE id=? AND status=1', [user.admin_role_id]);
+  const grants = normalizePermissionList(role?.permissions).flatMap(expandGrant);
+  return [...new Set(['overview', ...modules.filter(m => grants.some(g => grantCovers(m + ':view', g)))])];
+}
+
 export async function requireSuper(request: NextRequest) {
-  const user = await requireUser(request);
+  const user = await requireAdmin(request);
   if (user.role !== 'super') throw forbidden('仅超级管理员可操作');
   return user;
 }
@@ -199,8 +211,9 @@ export function clientIp(request: NextRequest) {
   });
 }
 
-/** 浏览器可达的源：优先转发头/Host 头，避免 -H 0.0.0.0 启动时 nextUrl.origin 落到绑定地址 */
+/** 登录和回调优先使用部署配置的站点地址。 */
 export function requestOrigin(request: NextRequest) {
+  if (process.env.SITE_URL) return new URL(process.env.SITE_URL).origin;
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || request.nextUrl.host;
   const proto = (request.headers.get('x-forwarded-proto') || request.nextUrl.protocol.replace(':', '') || 'http').split(',')[0].trim();
   return `${proto}://${host}`;

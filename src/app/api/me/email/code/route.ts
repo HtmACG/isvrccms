@@ -26,13 +26,12 @@ export async function POST(request: NextRequest) {
     await consumeImageCaptcha(body.captchaId, body.captchaCode);
     const recent = await one<any>("SELECT id FROM email_codes WHERE email=? AND purpose='change_email' AND created_at > DATE_SUB(NOW(), INTERVAL 60 SECOND) ORDER BY id DESC LIMIT 1", [email]);
     if (recent) throw new ApiError(429, '发送过于频繁，请 60 秒后再试', 'too_many_requests');
-    const devAllowed = process.env.NODE_ENV !== 'production' && process.env.DEV_CODE_ECHO !== '0';
+    const devAllowed = process.env.NODE_ENV !== 'production' && process.env.DEV_CODE_ECHO === '1';
     const code = String(randomInt(100000, 999999));
     await execute("INSERT INTO email_codes (email,code,purpose,expires_at) VALUES (?,?,'change_email',DATE_ADD(NOW(), INTERVAL 10 MINUTE))", [email, code]);
     purgeExpiredAuthRows();
     const mail = await sendMail(email, '修改邮箱验证码', `<p>你的修改邮箱验证码是：<b style="font-size:20px">${code}</b>，10 分钟内有效。如非本人操作，请忽略此邮件并及时检查账号安全。</p>`);
     if (!mail.sent && !devAllowed) throw new ApiError(503, '邮件服务未配置，请联系管理员', 'mail_unconfigured');
-    if (!mail.sent && process.env.NODE_ENV !== 'production') console.info(`[me] 修改邮箱验证码 ${email}: ${code}`);
     return ok({ sent: mail.sent, devCode: mail.sent || !devAllowed ? undefined : code }, mail.sent ? '验证码已发送' : '邮件服务未配置，验证码已显示');
   } catch (error) { return fail(error); }
 }

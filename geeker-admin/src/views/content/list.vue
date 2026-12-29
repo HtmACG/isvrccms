@@ -25,7 +25,7 @@
         <el-button v-if="scope.row.status === 'pending'" type="success" link @click="review(scope.row, 'published')">通过</el-button>
         <el-button v-if="scope.row.status === 'pending'" type="warning" link @click="review(scope.row, 'rejected')">驳回</el-button>
         <el-button v-if="scope.row.status === 'published'" type="info" link @click="review(scope.row, 'offline')">下架</el-button>
-        <el-button v-if="scope.row.status === 'offline' || scope.row.status === 'rejected'" type="success" link @click="review(scope.row, 'published')">
+        <el-button v-if="scope.row.status === 'offline'" type="success" link @click="review(scope.row, 'published')">
           上架
         </el-button>
         <el-button type="primary" link @click="togglePin(scope.row)">{{ scope.row.is_pinned ? "取消置顶" : "置顶" }}</el-button>

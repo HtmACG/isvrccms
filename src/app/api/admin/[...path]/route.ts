@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { query, one, execute } from '@/lib/db';
 import bcrypt from 'bcryptjs';
-import { requireAdmin, requireSuper, hasPerm, fail, ok, ApiError, pageParams, clientIp } from '@/lib/http';
+import { requireAdmin, requireSuper, hasPerm, menuPermissions, fail, ok, ApiError, pageParams, clientIp } from '@/lib/http';
 import { contentFromRow, contentSelect, hydrateTags } from '@/lib/content';
 import { audit, notify } from '@/lib/audit';
 import { grantCreatorBenefits } from '@/lib/creator';
@@ -29,7 +29,7 @@ const blockedSetting = /^(feature_points|sign_|task_|promo_|coin_|makeup_|max_si
 const PERM: Record<string, string> = {
   overview: 'overview', profile: 'overview',
   contents: 'content', recycle: 'content', categories: 'content', tags: 'content', banners: 'content', sensitive: 'content', boards: 'content',
-  media: 'media', comments: 'comment', messages: 'comment', conversations: 'comment',
+  media: 'media', comments: 'comment', messages: 'message', conversations: 'message',
   reports: 'report', bottle: 'bottle', votes: 'vote', links: 'link',
   users: 'user', roles: 'role', settings: 'setting', realname: 'realname', certs: 'cert', 'cert-templates': 'cert',
   logs: 'log', announcements: 'notify', broadcast: 'notify',
@@ -93,9 +93,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         (SELECT COUNT(*) FROM secret_walls WHERE status=1) walls`);
       const trend = await query<any>(`SELECT DATE(created_at) day, COUNT(*) count FROM contents WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) AND deleted_at IS NULL GROUP BY DATE(created_at) ORDER BY day`);
       const types = await query<any>(`SELECT type, COUNT(*) count FROM contents WHERE deleted_at IS NULL GROUP BY type`);
-      const recent = await hydrateTags((await query<any>(`${contentSelect} WHERE c.deleted_at IS NULL ORDER BY c.created_at DESC LIMIT 6`)).map(contentFromRow));
-      const recentUsers = await query('SELECT id,username,nickname,avatar,role,status,created_at FROM users ORDER BY id DESC LIMIT 6');
-      const recentReports = await query('SELECT r.*,u.nickname reporter FROM reports r JOIN users u ON u.id=r.reporter_id WHERE r.status=0 ORDER BY r.created_at DESC LIMIT 5');
+      const recent = !(await hasPerm(admin, 'content:view')) ? [] : await hydrateTags((await query<any>(`${contentSelect} WHERE c.deleted_at IS NULL ORDER BY c.created_at DESC LIMIT 6`)).map(contentFromRow));
+      const recentUsers = !(await hasPerm(admin, 'user:view')) ? [] : await query('SELECT id,username,nickname,avatar,role,status,created_at FROM users ORDER BY id DESC LIMIT 6');
+      const recentReports = !(await hasPerm(admin, 'report:view')) ? [] : await query('SELECT r.*,u.nickname reporter FROM reports r JOIN users u ON u.id=r.reporter_id WHERE r.status=0 ORDER BY r.created_at DESC LIMIT 5');
       return ok({ stats, trend, types, recent, recentUsers, recentReports });
     }
     if (resource === 'contents' || resource === 'recycle') {
@@ -175,6 +175,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       const count = await one<{ c: number }>(`SELECT COUNT(*) c FROM secret_walls b WHERE ${where.join(' AND ')}`, args);
       return ok({ items: rows, pagination: { page, limit, total: count?.c || 0, totalPages: Math.max(1, Math.ceil((count?.c || 0) / limit)) } });
     }
+    if (['messages', 'conversations', 'realname'].includes(resource)) await audit(request, admin.id, resource + '.read');
     if (resource === 'messages') {
       // 私信记录监控：仅返回最新 50 条
       const rows = await query<any>(`SELECT m.id, m.conversation_id, m.content, m.msg_type, m.created_at,
@@ -206,7 +207,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === 'roles') return ok(await query('SELECT r.*, (SELECT COUNT(*) FROM users u WHERE u.admin_role_id=r.id) user_count FROM admin_roles r ORDER BY r.sort,r.id'));
     if (resource === 'logs') {
       const { page, limit, offset } = pageParams(url, 20);
-      const rows = await query<any>('SELECT l.*, u.nickname, u.username FROM audit_logs l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT ? OFFSET ?', [limit, offset]);
+      const rows = await query<any>('SELECT l.id,l.actor_id,l.action,l.target_type,l.target_id,l.ip,l.created_at, u.nickname, u.username FROM audit_logs l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT ? OFFSET ?', [limit, offset]);
       const count = await one<{ c: number }>('SELECT COUNT(*) c FROM audit_logs');
       return ok({ items: rows, pagination: { page, limit, total: count?.c || 0, totalPages: Math.max(1, Math.ceil((count?.c || 0) / limit)) } });
     }
@@ -214,7 +215,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       const settings = await getSettings();
       return ok(settingsForAdmin(settings, admin.role === 'super'));
     }
-    if (resource === 'realname') return ok(await query('SELECT r.*, u.nickname, u.username, u.avatar FROM realname_applications r JOIN users u ON u.id=r.user_id ORDER BY r.created_at DESC'));
+    if (resource === 'realname') return ok(await query('SELECT r.id,r.user_id,r.type,CONCAT(LEFT(r.real_name,1),\'**\') real_name,r.id_no_masked,r.status,r.reject_reason,r.created_at,r.reviewed_at,r.verified_at,u.nickname,u.username,u.avatar FROM realname_applications r JOIN users u ON u.id=r.user_id ORDER BY r.created_at DESC'));
     if (resource === 'certs') return ok(await query('SELECT c.*, u.nickname, u.username FROM cert_applications c JOIN users u ON u.id=c.user_id ORDER BY c.created_at DESC'));
     if (resource === 'cert-templates') return ok(await query('SELECT * FROM cert_templates ORDER BY sort,id'));
     if (resource === 'media') {
@@ -229,7 +230,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === 'announcements') return ok(await query('SELECT * FROM announcements ORDER BY id DESC'));
     if (resource === 'profile') {
       const profile = publicUser(await one('SELECT * FROM users WHERE id=?', [admin.id]), true);
-      return ok({ ...profile, twoFactor: await admin2FAProfileState(request, admin) });
+      return ok({ ...profile, permissions: await menuPermissions(admin, [...Object.values(PERM), 'cache']), twoFactor: await admin2FAProfileState(request, admin) });
     }
     throw new ApiError(404, '接口不存在', 'not_found');
   } catch (error) { return fail(error); }
@@ -317,9 +318,11 @@ async function handlePost(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (resource === 'recycle') {
       const id = Number(body.id);
-      if (body.action === 'restore') await execute("UPDATE contents SET deleted_at=NULL,status='published' WHERE id=?", [id]);
-      else await execute('DELETE FROM contents WHERE id=?', [id]);
-      return ok({ id }, '操作成功');
+      if (body.action !== 'restore' || !Number.isSafeInteger(id) || id <= 0) throw new ApiError(400, '回收站操作无效');
+      const restored = await execute("UPDATE contents SET deleted_at=NULL,status='draft',scheduled_at=NULL,published_at=NULL,is_pinned=0,is_featured=0 WHERE id=? AND deleted_at IS NOT NULL", [id]);
+      if (!restored.affectedRows) throw new ApiError(409, '内容不在回收站');
+      await audit(request, admin.id, 'content.restore', 'content', id);
+      return ok({ id }, '已恢复为草稿');
     }
     if (resource === 'sensitive') {
       const words = Array.isArray(body.words) ? body.words : String(body.words || body.word || '').split(/[,，\n]/);
@@ -356,10 +359,13 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
     const [resource, id] = path;
     const admin = await requireAdmin(request);
     const body = await request.json();
-    // 细粒度动作权限：内容审核允许 content:edit / content:review；用户封禁单独校验 user:ban
+    // 细粒度动作权限：内容审核与普通编辑分开；用户封禁单独校验 user:ban
     if (resource === 'contents' && id) {
-      if (!(await hasPerm(admin, ['content:edit', 'content:review']))) throw new ApiError(403, '当前角色无该操作权限', 'forbidden');
+      const review = ['published', 'rejected'].includes(body.status);
+      if (review && Object.keys(body).some(k => k !== 'status')) throw new ApiError(400, '审核不可同时修改其他属性');
+      if (!(await hasPerm(admin, review ? 'content:review' : 'content:edit'))) throw new ApiError(403, '当前角色无该操作权限', 'forbidden');
     } else if (resource === 'users' && id) {
+      if (body.ban !== undefined && (typeof body.ban !== 'boolean' || Object.keys(body).some(k => !['ban', 'ban_reason', 'ban_until'].includes(k)))) throw new ApiError(400, '无效的封禁操作');
       const needed = body.ban !== undefined ? 'user:ban' : 'user:edit';
       if (!(await hasPerm(admin, needed))) throw new ApiError(403, '当前角色无该操作权限', 'forbidden');
     } else {
@@ -367,10 +373,18 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       if (needed !== 'overview' && !(await hasPerm(admin, needed))) throw new ApiError(403, '当前角色无该操作权限', 'forbidden');
     }
     if (resource === 'contents' && id) {
-      const row = await one<any>('SELECT * FROM contents WHERE id=?', [id]);
+      if (!/^[1-9]\d*$/.test(id)) throw new ApiError(400, '无效编号');
+      const row = await one<any>('SELECT * FROM contents WHERE id=? AND deleted_at IS NULL', [id]);
       if (!row) throw new ApiError(404, '内容不存在', 'not_found');
-      const status = body.status || row.status;
-      await execute('UPDATE contents SET status=?, is_pinned=?, is_featured=?, updated_at=NOW() WHERE id=?', [status, body.is_pinned ?? row.is_pinned, body.is_featured ?? row.is_featured, id]);
+      const status = body.status ?? row.status;
+      if (body.status !== undefined && !['pending:published', 'pending:rejected', 'published:offline', 'offline:published'].includes(row.status + ':' + status)) {
+        throw new ApiError(409, '当前状态不支持此操作');
+      }
+      if (status === 'published' && row.scheduled_at && new Date(row.scheduled_at).getTime() > Date.now()) throw new ApiError(409, '尚未到计划发布时间');
+      const updated = await execute(
+        "UPDATE contents SET status=?, is_pinned=?, is_featured=?, published_at=IF(?='published',COALESCE(published_at,NOW()),published_at),updated_at=NOW() WHERE id=? AND status=? AND deleted_at IS NULL",
+        [status, body.is_pinned ?? row.is_pinned, body.is_featured ?? row.is_featured, status, id, row.status]);
+      if (!updated.affectedRows) throw new ApiError(409, '内容状态已变化');
       if (body.status === 'published') await notify({ userId: row.user_id, category: 'system', title: '内容已通过审核', content: `你的《${row.title}》已通过审核`, targetType: 'content', targetId: row.id });
       if (body.status === 'rejected') await notify({ userId: row.user_id, category: 'system', title: '内容未通过审核', content: `你的《${row.title}》未通过审核`, targetType: 'content', targetId: row.id });
       await audit(request, admin.id, 'content.review', 'content', Number(id), { status });
@@ -381,7 +395,8 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       if (!row) throw new ApiError(404, '用户不存在', 'not_found');
       // 提权防护：角色/管理员角色/重置密码/强制下线 仅 super；super 目标的任何写操作仅 super
       const sensitive = body.role !== undefined || body.admin_role_id !== undefined || body.newPassword !== undefined || body.forceLogout !== undefined;
-      if ((row.role === 'super' || sensitive) && admin.role !== 'super') throw new ApiError(403, '仅超级管理员可执行该操作', 'forbidden');
+      if ((['super', 'admin'].includes(row.role) || row.admin_role_id || sensitive) && admin.role !== 'super') throw new ApiError(403, '仅超级管理员可执行该操作', 'forbidden');
+      if (body.status !== undefined && body.status !== row.status && !(await hasPerm(admin, 'user:ban'))) throw new ApiError(403, '无权修改账号状态');
       if (body.newPassword) {
         assertPasswordPolicy(String(body.newPassword), await getSettings(), '新密码');
         await execute('UPDATE users SET password=?, token_version=token_version+1 WHERE id=?', [await bcrypt.hash(String(body.newPassword), 10), id]);
@@ -414,8 +429,8 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
         await execute('UPDATE users SET nickname=?, email=? WHERE id=?', [nickname, email, id]);
       }
       const nextStatus = body.status ?? row.status;
-      await execute('UPDATE users SET status=?, role=?, admin_role_id=?, ban_reason=IF(?=2, ban_reason, NULL), banned_at=IF(?=2, COALESCE(banned_at, NOW()), NULL), ban_until=IF(?=2, ban_until, NULL) WHERE id=?', [nextStatus, body.role || row.role, body.admin_role_id !== undefined ? (body.admin_role_id || null) : row.admin_role_id, nextStatus, nextStatus, nextStatus, id]);
-      await audit(request, admin.id, 'user.update', 'user', Number(id), body);
+      await execute('UPDATE users SET token_version=token_version+?, status=?, role=?, admin_role_id=?, ban_reason=IF(?=2, ban_reason, NULL), banned_at=IF(?=2, COALESCE(banned_at, NOW()), NULL), ban_until=IF(?=2, ban_until, NULL) WHERE id=?', [Number(nextStatus !== row.status || body.role !== undefined || body.admin_role_id !== undefined || body.email !== undefined), nextStatus, body.role || row.role, body.admin_role_id !== undefined ? (body.admin_role_id || null) : row.admin_role_id, nextStatus, nextStatus, nextStatus, id]);
+      await audit(request, admin.id, 'user.update', 'user', Number(id), { fields: Object.keys(body) });
       return ok({ id: Number(id) }, '已更新');
     }
     if (resource === 'comments' && id) {
@@ -629,7 +644,19 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
     if (resource === 'votes' && id) { await execute('DELETE FROM vote_records WHERE vote_id=?', [id]); await execute('DELETE FROM vote_options WHERE vote_id=?', [id]); await execute('DELETE FROM votes WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'announcements' && id) { await execute('DELETE FROM announcements WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'cert-templates' && id) { await execute('DELETE FROM cert_templates WHERE id=?', [id]); return ok({ id }, '已删除'); }
-    if (resource === 'recycle' && id) { await execute('DELETE FROM contents WHERE id=?', [id]); return ok({ id }, '已彻底删除'); }
+    if (resource === 'recycle' && id) {
+      if (!/^[1-9][0-9]*$/.test(id)) throw new ApiError(400, '无效编号');
+      const deleted = await execute(`DELETE FROM contents WHERE id=? AND deleted_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM comments WHERE content_id=contents.id)
+        AND NOT EXISTS (SELECT 1 FROM votes WHERE content_id=contents.id)
+        AND NOT EXISTS (SELECT 1 FROM favorites WHERE content_id=contents.id)
+        AND NOT EXISTS (SELECT 1 FROM content_tags WHERE content_id=contents.id)
+        AND NOT EXISTS (SELECT 1 FROM view_history WHERE content_id=contents.id)
+        AND NOT EXISTS (SELECT 1 FROM likes WHERE target_type='content' AND target_id=contents.id)`, [id]);
+      if (!deleted.affectedRows) throw new ApiError(409, '内容不在回收站或仍有关联记录');
+      await audit(request, admin.id, 'content.purge', 'content', Number(id));
+      return ok({ id }, '已彻底删除');
+    }
     throw new ApiError(404, '接口不存在', 'not_found');
   } catch (error) { return fail(error); }
 }
@@ -763,7 +790,7 @@ async function handleTwoFactor(request: NextRequest, action: string | undefined,
     const account = admin.username || `uid-${admin.id}`;
     const secret = generateTotpSecret();
     await execute(
-      'INSERT INTO admin_2fa (user_id, secret, enabled, last_used_step, enabled_at, created_at) VALUES (?,?,0,NULL,NULL,NOW()) ON DUPLICATE KEY UPDATE secret=VALUES(secret), enabled=0, last_used_step=NULL, enabled_at=NULL, created_at=NOW()',
+      'INSERT INTO admin_2fa (user_id, secret, enabled, last_used_step, enabled_at, created_at) VALUES (?,?,0,NULL,NULL,NOW()) ON DUPLICATE KEY UPDATE secret=IF(enabled=0,VALUES(secret),secret)',
       [admin.id, secret]
     );
     const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`;
@@ -777,7 +804,8 @@ async function handleTwoFactor(request: NextRequest, action: string | undefined,
     if (row.enabled) throw new ApiError(400, '二步验证已绑定，无需重复绑定', 'bad_request');
     const step = verifyTotp(row.secret, code);
     if (step === null) throw new ApiError(400, '验证码错误，请核对身份验证器显示的 6 位动态码', 'bad_request');
-    await execute('UPDATE admin_2fa SET enabled=1, enabled_at=NOW(), last_used_step=? WHERE user_id=?', [step, admin.id]);
+    const changed = await execute('UPDATE admin_2fa SET enabled=1, enabled_at=NOW(), last_used_step=? WHERE user_id=? AND secret=? AND enabled=0', [step, admin.id, row.secret]);
+    if (!changed.affectedRows) throw new ApiError(409, '动态码已使用或绑定状态已变化');
     await audit(request, admin.id, 'admin.2fa.bind', 'admin_2fa', admin.id);
     const res = ok({ bound: true }, '二步验证已开启');
     await markAdmin2FAVerified(res, admin);
@@ -789,7 +817,8 @@ async function handleTwoFactor(request: NextRequest, action: string | undefined,
     const step = verifyTotp(row.secret, code);
     if (step === null) throw new ApiError(400, '验证码错误，请重新输入', 'bad_request');
     if (row.last_used_step !== null && step <= Number(row.last_used_step)) throw new ApiError(400, '该验证码已使用，请等待下一个动态码', 'bad_request');
-    await execute('UPDATE admin_2fa SET last_used_step=? WHERE user_id=?', [step, admin.id]);
+    const changed = await execute('UPDATE admin_2fa SET last_used_step=? WHERE user_id=? AND secret=? AND enabled=1 AND (last_used_step IS NULL OR last_used_step<?)', [step, admin.id, row.secret, step]);
+    if (!changed.affectedRows) throw new ApiError(409, '动态码已使用或绑定状态已变化');
     const res = ok({ verified: true }, '二步验证通过');
     await markAdmin2FAVerified(res, admin);
     return res;
@@ -801,7 +830,8 @@ async function handleTwoFactor(request: NextRequest, action: string | undefined,
     if (step === null) throw new ApiError(400, '验证码错误，请重新输入', 'bad_request');
     // 与 verify 同口径：已用过的 TOTP（step <= last_used_step）在 30s 窗口内不得重放解绑
     if (row.last_used_step !== null && step <= Number(row.last_used_step)) throw new ApiError(400, '该验证码已使用，请等待下一个动态码', 'bad_request');
-    await execute('DELETE FROM admin_2fa WHERE user_id=?', [admin.id]);
+    const changed = await execute('DELETE FROM admin_2fa WHERE user_id=? AND secret=? AND enabled=1 AND (last_used_step IS NULL OR last_used_step<?)', [admin.id, row.secret, step]);
+    if (!changed.affectedRows) throw new ApiError(409, '动态码已使用或绑定状态已变化');
     await audit(request, admin.id, 'admin.2fa.unbind', 'admin_2fa', admin.id);
     return ok({ bound: false }, '已解除二步验证绑定');
   }

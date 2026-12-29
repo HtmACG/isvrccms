@@ -79,11 +79,9 @@ import { ElMessage } from "element-plus";
 import { useRouter } from "vue-router";
 import http from "@/api";
 import { logoutApi } from "@/api/modules/login";
-import { useUserStore } from "@/stores/modules/user";
-import { exitToSiteLogin } from "@/utils/session";
+import { exitToSiteLogin, restoreSession } from "@/utils/session";
 
 const router = useRouter();
-const userStore = useUserStore();
 
 interface TwoFactorStatus {
   bound: boolean;
@@ -132,10 +130,9 @@ const nextUrl = () => {
 };
 
 /** 校验通过后把内存里的二步验证状态置为已通过，再进入原目标页（路由守卫据此放行并初始化动态菜单） */
-const enterAdmin = () => {
+const enterAdmin = async () => {
   const target = nextUrl();
-  const info: any = userStore.userInfo || {};
-  userStore.setUserInfo({ ...info, twoFactor: { ...(info.twoFactor || {}), enforced: true, bound: true, verified: true, required: false } });
+  if (!(await restoreSession())) return exitToSiteLogin();
   let routePath = "/home/index";
   const hashIdx = target.indexOf("#");
   if (hashIdx >= 0) routePath = target.slice(hashIdx + 1) || "/home/index";

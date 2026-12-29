@@ -3,23 +3,9 @@ import { Login } from "@/api/interface/index";
 import authMenuList from "@/assets/json/authMenuList.json";
 import { useUserStore } from "@/stores/modules/user";
 
-/**
- * @description 前端推导菜单权限码（后端零改动）：
- * super/admin 全量放行；自定义后台角色尝试读取角色表解析 permissions；
- * 无角色读取权限时回退全量菜单（后端接口自身仍逐资源鉴权，安全不受影响）
- */
 export const resolvePermissions = async (user: Login.ResProfile): Promise<string[]> => {
-  if (["super", "admin"].includes(user.role)) return ["*"];
-  if (!user.admin_role_id) return [];
-  try {
-    const { data } = await http.get<any[]>(`/admin/roles`, {}, { loading: false });
-    const role = (data || []).find((r: any) => r.id === user.admin_role_id);
-    const raw = role?.permissions;
-    const list = Array.isArray(raw) ? raw : JSON.parse(raw || "[]");
-    return Array.isArray(list) ? list : ["*"];
-  } catch {
-    return ["*"];
-  }
+  const permissions = (user as Login.ResProfile & { permissions?: unknown }).permissions;
+  return Array.isArray(permissions) && permissions.every(p => typeof p === "string") ? permissions : [];
 };
 
 /**
@@ -28,7 +14,7 @@ export const resolvePermissions = async (user: Login.ResProfile): Promise<string
  */
 export const getAuthMenuListApi = async (): Promise<{ code: number; data: Menu.MenuOptions[]; msg: string }> => {
   const userStore = useUserStore();
-  const perms: string[] = (userStore.userInfo as any).permissions || ["*"];
+  const perms: string[] = (userStore.userInfo as any).permissions || [];
   const allow = (item: any) => perms.includes("*") || !item.meta?.perm || perms.includes(item.meta.perm);
   const walk = (list: any[]): any[] =>
     list

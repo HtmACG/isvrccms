@@ -20,6 +20,7 @@ export interface SessionUser {
   admin_role_id: number | null;
   status: number;
   token_version: number;
+  adminPending?: boolean;
 }
 
 export async function signToken(user: Pick<SessionUser, 'id' | 'role' | 'token_version'>) {

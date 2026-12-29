@@ -45,7 +45,7 @@ export function maskSecrets<T extends Record<string, unknown>>(s: T): T {
   const out = { ...s };
   for (const k of SECRET_SETTING_KEYS) {
     const v = String((out as Record<string, unknown>)[k] || '');
-    if (v) (out as Record<string, unknown>)[k] = v.slice(0, 6) + SECRET_MASK;
+    if (v) (out as Record<string, unknown>)[k] = SECRET_MASK;
   }
   return out;
 }

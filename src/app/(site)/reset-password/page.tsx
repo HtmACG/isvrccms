@@ -1,14 +1,13 @@
 'use client';
 import * as React from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, post } from '@/lib/client';
+import { post } from '@/lib/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-/* 邮箱重置链接落地页：/reset-password?token=... 预检令牌后设置新密码 */
+/* 邮箱重置链接落地页：/reset-password#token=... 预检令牌后设置新密码 */
 export default function ResetPasswordPage() {
   return (
     <React.Suspense fallback={<div className="page-wrap max-w-md py-8"><div className="card-surface p-6 text-xs text-muted-foreground">加载中…</div></div>}>
@@ -18,7 +17,7 @@ export default function ResetPasswordPage() {
 }
 
 function ResetPasswordInner() {
-  const token = useSearchParams().get('token') || '';
+  const [token, setToken] = React.useState('');
   const [state, setState] = React.useState<'checking' | 'ok' | 'bad' | 'done'>('checking');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -26,11 +25,13 @@ function ResetPasswordInner() {
   const [loading, setLoading] = React.useState(false);
 
   React.useEffect(() => {
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('token');
     if (!token) { setState('bad'); return; }
-    api<{ valid: boolean; email: string }>(`/auth/reset-link?token=${encodeURIComponent(token)}`)
+    setToken(token);
+    post<{ valid: boolean; email: string }>('/auth/reset-link', { token, check: true })
       .then((d) => { setEmail(d.email || ''); setState('ok'); })
       .catch(() => setState('bad'));
-  }, [token]);
+  }, []);
 
   const submit = async () => {
     if (!password) return toast.error('请输入新密码');

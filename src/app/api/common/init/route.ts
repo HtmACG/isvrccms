@@ -1,3 +1,4 @@
+import { visibilityWhere } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, ok, fail } from '@/lib/http';
@@ -20,10 +21,10 @@ async function loadInit() {
     one<{ users: number; posts: number; works: number; articles: number; videos: number }>(
       `SELECT
         (SELECT COUNT(*) FROM users WHERE status=1) users,
-        (SELECT COUNT(*) FROM contents WHERE type='post' AND status='published' AND deleted_at IS NULL) posts,
-        (SELECT COUNT(*) FROM contents WHERE type='work' AND status='published' AND deleted_at IS NULL) works,
-        (SELECT COUNT(*) FROM contents WHERE type='article' AND status='published' AND deleted_at IS NULL) articles,
-        (SELECT COUNT(*) FROM contents WHERE type='video' AND status='published' AND deleted_at IS NULL) videos`,
+        (SELECT COUNT(*) FROM contents c WHERE ${visibilityWhere(null).sql} AND type='post' AND status='published' AND deleted_at IS NULL) posts,
+        (SELECT COUNT(*) FROM contents c WHERE ${visibilityWhere(null).sql} AND type='work' AND status='published' AND deleted_at IS NULL) works,
+        (SELECT COUNT(*) FROM contents c WHERE ${visibilityWhere(null).sql} AND type='article' AND status='published' AND deleted_at IS NULL) articles,
+        (SELECT COUNT(*) FROM contents c WHERE ${visibilityWhere(null).sql} AND type='video' AND status='published' AND deleted_at IS NULL) videos`,
     ),
   ]);
   return {

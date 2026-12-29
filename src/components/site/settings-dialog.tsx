@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Bell, Camera, EyeOff, Flag, HardDrive, PenLine, ShieldCheck, UserRound, X } from 'lucide-react';
@@ -126,7 +127,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
     if (file.size > maxMb * 1024 * 1024) { toast.error(`图片不能超过 ${maxMb}MB（跟随后台媒体设置）`); return; }
     const fd = new FormData(); fd.append('file', file);
     try {
-      const res = await fetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
+      const res = await apiFetch('/api/upload', { method: 'POST', credentials: 'include', body: fd });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message);
       set(key, json.data.url); toast.success(key === 'avatar' ? '头像已上传，请保存' : '封面已上传，请保存');

@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { audit } from '@/lib/audit';
 import { query } from '@/lib/db';
 import { requireAdmin, ok, fail } from '@/lib/http';
 
@@ -6,7 +7,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    await requireAdmin(request, 'comment:view');
+    const admin = await requireAdmin(request, 'message:view');
+    await audit(request, admin.id, 'messages.read');
     // 私信记录监控：仅返回最新 50 条（会话元数据见 /admin/conversations）
     const rows = await query<any>(`SELECT m.id, m.conversation_id, m.content, m.msg_type, m.mentions, m.created_at,
       su.id sender_id, su.nickname sender_nickname, su.avatar sender_avatar,

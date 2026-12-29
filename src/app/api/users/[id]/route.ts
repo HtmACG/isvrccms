@@ -12,25 +12,27 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const viewer = await currentUser(request);
     const user = await one<any>(`SELECT * FROM users WHERE ${/^\d+$/.test(id) ? '(id=? OR fur_id=?)' : '(username=? OR fur_id=?)'} LIMIT 1`, /^\d+$/.test(id) ? [id, id] : [id, id]);
     if (!user) throw new ApiError(404, '用户不存在', 'not_found');
-    const stats = await one<any>(
-      `SELECT
-        (SELECT COUNT(*) FROM contents WHERE user_id=? AND status='published' AND deleted_at IS NULL) posts,
-        (SELECT COUNT(*) FROM comments WHERE user_id=? AND status='visible') replies,
-        (SELECT COALESCE(SUM(like_count),0) FROM contents WHERE user_id=? AND deleted_at IS NULL) likes,
-        (SELECT COUNT(*) FROM follows WHERE target_type='user' AND target_id=?) followers,
-        (SELECT COUNT(*) FROM follows WHERE follower_id=? AND target_type='user') following,
-        (SELECT COUNT(*) FROM favorites WHERE user_id=?) favorites,
-        (SELECT COUNT(*) FROM cert_applications WHERE user_id=? AND status='approved') certified`,
-      [user.id, user.id, user.id, user.id, user.id, user.id, user.id],
-    );
-    const followed = viewer ? Boolean(await one("SELECT 1 FROM follows WHERE follower_id=? AND target_type='user' AND target_id=?", [viewer.id, user.id])) : false;
     const isSelf = viewer?.id === user.id;
     // 可见性：私密/仅关注者内容不出现在他人主页；持有 content 权限的后台角色可 bypass（审核）
     const staff = await hasPerm(viewer, ['content:view', 'content:review']);
     const vis = visibilityWhere(viewer?.id ?? null, staff);
-    const contents = await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
-    const works = await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.type='work' AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
-    const articles = await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.type='article' AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
+    const showPosts = isSelf || !user.hide_status;
+    const stats = await one<any>(
+      `SELECT
+        (SELECT COUNT(*) FROM contents c WHERE c.user_id=? AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql}) posts,
+        (SELECT COUNT(*) FROM comments WHERE user_id=? AND status='visible') replies,
+        (SELECT COALESCE(SUM(like_count),0) FROM contents c WHERE c.user_id=? AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql}) likes,
+        (SELECT COUNT(*) FROM follows WHERE target_type='user' AND target_id=?) followers,
+        (SELECT COUNT(*) FROM follows WHERE follower_id=? AND target_type='user') following,
+        (SELECT COUNT(*) FROM favorites WHERE user_id=?) favorites,
+        (SELECT COUNT(*) FROM cert_applications WHERE user_id=? AND status='approved') certified`,
+      [user.id, ...vis.params, user.id, user.id, ...vis.params, user.id, user.id, user.id, user.id],
+    );
+    if (!showPosts && stats) stats.posts = stats.likes = 0;
+    const followed = viewer ? Boolean(await one("SELECT 1 FROM follows WHERE follower_id=? AND target_type='user' AND target_id=?", [viewer.id, user.id])) : false;
+    const contents = !showPosts ? [] : await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
+    const works = !showPosts ? [] : await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.type='work' AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
+    const articles = !showPosts ? [] : await hydrateTags((await query<any>(`${contentSelect} WHERE c.user_id=? AND c.type='article' AND c.status='published' AND c.deleted_at IS NULL AND ${vis.sql} ORDER BY c.published_at DESC LIMIT 20`, [user.id, ...vis.params])).map(contentFromRow));
     const visCo = visibilityWhere(viewer?.id ?? null, staff, 'co');
     const replies = await query<any>(
       `SELECT c.id,c.content,c.created_at,c.content_id,co.title content_title,co.type content_type

@@ -23,12 +23,12 @@ export async function POST(request: NextRequest) {
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${base}${token ? '/api/v1/profile' : '/api/v1/strategies'}`, { headers, signal: AbortSignal.timeout(10_000) });
     const json: any = await res.json().catch(() => null);
-    if (!res.ok || json?.status === false) throw new ApiError(502, `图床返回异常（HTTP ${res.status}）：${String(json?.message || '').slice(0, 200)}`, 'imagebed_error');
+    if (!res.ok || json?.status === false) throw new ApiError(502, `图床返回异常（HTTP ${res.status}）`, 'imagebed_error');
     await audit(request, admin.id, 'settings.imagebed_test', 'settings', undefined, { mode: token ? 'token' : 'guest', ok: true });
     return ok({ mode: token ? 'token' : 'guest' }, '图床连接成功');
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') return fail(new ApiError(504, '图床响应超时（10 秒）', 'imagebed_timeout'));
     if (error instanceof ApiError) return fail(error);
-    return fail(new ApiError(502, `图床不可达：${error instanceof Error ? error.message.slice(0, 200) : '未知错误'}`, 'imagebed_unreachable'));
+    return fail(new ApiError(502, '图床不可达', 'imagebed_unreachable'));
   }
 }

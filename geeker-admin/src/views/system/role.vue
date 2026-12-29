@@ -74,6 +74,7 @@ const getTableList = () => cmsList("roles");
 const permOptions = [
   { label: "内容管理", value: "content" },
   { label: "媒体库", value: "media" },
+  { label: "私信监控", value: "message:view" },
   { label: "评论管理", value: "comment" },
   { label: "举报处理", value: "report" },
   { label: "留言墙", value: "bottle" },

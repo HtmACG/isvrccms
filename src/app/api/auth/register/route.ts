@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
         await execute('UPDATE email_codes SET attempts=attempts+1 WHERE id=?', [codeRecord.id]);
         throw new ApiError(400, '邮箱验证码不正确或已过期', 'bad_request');
       }
-      await execute('UPDATE email_codes SET used=1 WHERE id=?', [codeRecord.id]);
+      if (!(await execute('UPDATE email_codes SET used=1 WHERE id=? AND used=0 AND expires_at>NOW() AND attempts<5', [codeRecord.id])).affectedRows) throw new ApiError(400, '验证码已使用或已过期');
     }
     const exists = await one('SELECT id FROM users WHERE username = ? LIMIT 1', [username]);
     if (exists) throw new ApiError(409, '用户名已存在', 'conflict');

@@ -1,3 +1,4 @@
+import { visibilityWhere } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { currentUser, ok, fail } from '@/lib/http';
@@ -10,7 +11,7 @@ export async function GET(request: NextRequest) {
     const viewer = await currentUser(request);
     const base = await cacheWrap('categories:list', 120, async () => {
       const rows = await query<any>(
-        `SELECT c.*, (SELECT COUNT(*) FROM contents x WHERE x.category_id=c.id AND x.status='published' AND x.deleted_at IS NULL) content_count
+        `SELECT c.*, (SELECT COUNT(*) FROM contents x WHERE ${visibilityWhere(null, false, 'x').sql} AND x.category_id=c.id AND x.status='published' AND x.deleted_at IS NULL) content_count
          FROM categories c WHERE c.status=1 ORDER BY c.kind,c.sort,c.id`,
       );
       return rows.map(mapCategory);

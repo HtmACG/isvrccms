@@ -1,3 +1,4 @@
+import { visibilityWhere } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { one } from '@/lib/db';
 import { requireAdmin, ok, fail } from '@/lib/http';
@@ -21,17 +22,17 @@ export async function GET(request: NextRequest) {
     const page = new URL(request.url).searchParams.get('page') || 'home';
 
     if (page === 'article') {
-      const row = await one<{ slug: string }>("SELECT slug FROM contents WHERE type='article' AND status='published' AND deleted_at IS NULL ORDER BY is_pinned DESC, id DESC LIMIT 1");
+      const row = await one<{ slug: string }>(`SELECT slug FROM contents c WHERE type='article' AND status='published' AND deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY is_pinned DESC, id DESC LIMIT 1`);
       return ok({ url: row?.slug ? `/article/${row.slug}` : '/articles' });
     }
     if (page === 'work') {
-      const row = await one<{ id: number }>("SELECT id FROM contents WHERE type='work' AND status='published' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1");
+      const row = await one<{ id: number }>(`SELECT id FROM contents c WHERE type='work' AND status='published' AND deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY id DESC LIMIT 1`);
       return ok({ url: row ? `/work/${row.id}` : '/explore' });
     }
     if (page === 'detail') {
-      const post = await one<{ id: number }>("SELECT id FROM contents WHERE type='post' AND status='published' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1");
+      const post = await one<{ id: number }>(`SELECT id FROM contents c WHERE type='post' AND status='published' AND deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY id DESC LIMIT 1`);
       if (post) return ok({ url: `/detail/${post.id}` });
-      const video = await one<{ id: number }>("SELECT id FROM contents WHERE type='video' AND status='published' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1");
+      const video = await one<{ id: number }>(`SELECT id FROM contents c WHERE type='video' AND status='published' AND deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY id DESC LIMIT 1`);
       return ok({ url: video ? `/video/${video.id}` : '/' });
     }
     if (page === 'category') {
