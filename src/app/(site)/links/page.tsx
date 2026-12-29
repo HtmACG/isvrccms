@@ -60,8 +60,8 @@ export default function LinksPage() {
           )}
         </div>
         <aside className="card-surface h-fit p-4">
-          <h3 className="text-[13px] font-semibold">申请友链</h3>
-          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">提交后需管理员审核，通过后展示在左侧列表。请先在贵站添加本站链接。</p>
+          <h3 className="text-sm font-semibold">申请友链</h3>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">提交后需管理员审核，通过后展示在左侧列表。请先在贵站添加本站链接。</p>
           <div className="mt-3 space-y-2.5">
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="站点名称（必填）" maxLength={60} className="h-9 text-xs" />
             <Input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="站点地址 https://（必填）" maxLength={255} className="h-9 text-xs" />

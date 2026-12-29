@@ -21,7 +21,7 @@ export function AgreementDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-[380px]">
         <DialogTitle className="text-center text-lg">用户协议与隐私政策提示</DialogTitle>
-        <DialogDescription className="text-[13px] leading-7 text-foreground/80">
+        <DialogDescription className="text-sm leading-7 text-foreground/80">
           <span className="block">欢迎使用 {site?.site.name || 'InkCharmSeerPro'}。我们非常重视您的个人信息与权益保护。在您开始使用前，请认真阅读并充分理解
             <Link href="/settings/agreement" className="text-primary">《服务协议与社区规则》</Link>和
             <Link href="/settings/agreement" className="text-primary">《隐私政策》</Link>。

@@ -642,7 +642,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
                     <input type="color" defaultValue="#fff3a3" className="absolute inset-0 size-full cursor-pointer opacity-0" onChange={(e) => exec('hiliteColor', e.target.value)} />
                   </label>
                   <span className="mx-1 h-4 w-px bg-border" />
-                  {creator || kind !== 'post' ? <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] hover:bg-muted"><ImagePlus className="size-3.5" />图片<input type="file" disabled={uploading || saving} accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'image')} /></label> : null}
+                  {creator || kind !== 'post' ? <label className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs hover:bg-muted"><ImagePlus className="size-3.5" />图片<input type="file" disabled={uploading || saving} accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'image')} /></label> : null}
                   {creator ? <ToolbarButton onClick={() => { const sel = window.getSelection(); if (sel?.rangeCount && editorRef.current?.contains(sel.getRangeAt(0).startContainer)) savedRange.current = sel.getRangeAt(0).cloneRange(); setDriveOpen(true); }} icon={<HardDrive />} title="云盘图片" /> : null}
 
                 </div>
@@ -659,41 +659,41 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
               </>
             ) : null}
             {kind === 'video' || type === 'video' ? (
-              <div className="mt-3 space-y-2"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground"><VideoIcon className="size-4" />上传视频文件<input type="file" disabled={uploading || saving} accept="video/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'video')} /></label>{videoUrl ? <p className="truncate text-[11px] text-emerald-600">已上传：{videoUrl}</p> : <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="或填写视频外链地址" />}</div>
+              <div className="mt-3 space-y-2"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground"><VideoIcon className="size-4" />上传视频文件<input type="file" disabled={uploading || saving} accept="video/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'video')} /></label>{videoUrl ? <p className="truncate text-xs text-emerald-600">已上传：{videoUrl}</p> : <Input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="或填写视频外链地址" />}</div>
             ) : null}
             {kind === 'post' && !creator ? (
-              <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2.5 text-[11px] text-muted-foreground">
+              <div className="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
                 <ImagePlus className="size-3.5 shrink-0" />
-                <span>论坛发帖仅支持纯文本哦 (｡•́︿•̀｡) 想上传图片 / 视频？</span>
+                <span>论坛发帖仅支持纯文本。想上传图片或视频？</span>
                 <Link href="/settings/creator" className="ml-auto shrink-0 text-primary">去申请创作者认证</Link>
               </div>
             ) : (
               <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">{images.map((src) => <div key={src} className="group relative aspect-square overflow-hidden rounded-lg bg-muted"><img src={src} {...thumbAttrs(src, '(max-width: 640px) 30vw, 110px')} alt="" className="size-full object-cover" /><button onClick={() => setImages(images.filter((x) => x !== src))} className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white max-md:p-1.5"><X className="size-3" /></button></div>)}{images.length < maxImages ? <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border border-dashed border-border text-muted-foreground hover:border-primary/40"><Plus className="size-5" /><input type="file" disabled={uploading || saving} accept="image/*" multiple className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'image')} /></label> : null}</div>
             )}
           </div>
-          {kind === 'article' || kind === 'work' ? <div className="card-surface p-4"><label className="text-[11px] text-muted-foreground">{kind === 'work' ? '简介' : '摘要'}</label><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={500} placeholder={kind === 'work' ? '介绍一下这组图文（选填）' : '一句话介绍这篇文章（选填）'} className="mt-1 min-h-20" /></div> : null}
+          {kind === 'article' || kind === 'work' ? <div className="card-surface p-4"><label className="text-xs text-muted-foreground">{kind === 'work' ? '简介' : '摘要'}</label><Textarea value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={500} placeholder={kind === 'work' ? '介绍一下这组图文（选填）' : '一句话介绍这篇文章（选填）'} className="mt-1 min-h-20" /></div> : null}
         </div>
         <aside className="space-y-3">
           <div className="card-surface p-4">
-            <h3 className="mb-3 text-[13px] font-semibold">发布设置</h3>
-            <label className="block text-[11px] text-muted-foreground">分类</label>
+            <h3 className="mb-3 text-sm font-semibold">发布设置</h3>
+            <label className="block text-xs text-muted-foreground">分类</label>
             <SelectField label="分类" value={categoryId} onChange={setCategoryId} options={[{ value: '', label: '选择分类' }, ...categories.map(c => ({ value: String(c.id), label: c.name }))]} className="mt-1" />
             {type === 'post' && boards.length ? (<>
-              <label className="mt-3 block text-[11px] text-muted-foreground">社区板块</label>
+              <label className="mt-3 block text-xs text-muted-foreground">社区板块</label>
               <SelectField label="社区板块" value={boardId} onChange={setBoardId} options={[{ value: '', label: '不归属板块' }, ...boards.map(b => ({ value: String(b.id), label: b.name }))]} className="mt-1" />
             </>) : null}
-            <label className="mt-3 block text-[11px] text-muted-foreground">标签（逗号分隔）</label>
-            <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="插画, 日常" className="mt-1 text-[13px]" />
-            <label className="mt-3 block text-[11px] text-muted-foreground">位置</label>
-            <div className="relative mt-1"><MapPin className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="所在位置（选填）" className="pl-8 text-[13px]" /></div>
-            <label className="mt-3 block text-[11px] text-muted-foreground">可见范围</label>
+            <label className="mt-3 block text-xs text-muted-foreground">标签（逗号分隔）</label>
+            <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="插画, 日常" className="mt-1 text-sm" />
+            <label className="mt-3 block text-xs text-muted-foreground">位置</label>
+            <div className="relative mt-1"><MapPin className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="所在位置（选填）" className="pl-8 text-sm" /></div>
+            <label className="mt-3 block text-xs text-muted-foreground">可见范围</label>
             <SelectField label="可见范围" value={visibility} onChange={setVisibility} options={[{ value: 'public', label: '公开' }, { value: 'followers', label: '仅关注者' }, { value: 'private', label: '仅自己' }]} className="mt-1" />
-            <div className="mt-3 flex items-center justify-between"><span className="text-[11px] text-muted-foreground">允许评论</span><Switch aria-label="允许评论" checked={allowComment} onCheckedChange={setAllowComment} /></div>
-            <label className="mt-3 block text-[11px] text-muted-foreground">声明</label>
+            <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">允许评论</span><Switch aria-label="允许评论" checked={allowComment} onCheckedChange={setAllowComment} /></div>
+            <label className="mt-3 block text-xs text-muted-foreground">声明</label>
             <SelectField label="声明" value={declaration} onChange={setDeclaration} options={[{ value: '', label: '无声明' }, { value: 'original', label: '原创' }, { value: 'repost', label: '转载' }, { value: 'ai', label: 'AI 辅助创作' }]} className="mt-1" />
-            <label className="mt-3 block text-[11px] text-muted-foreground">定时发布</label>
-            <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 text-[13px]" />
-            {kind === 'article' ? <div className="mt-3"><label className="text-[11px] text-muted-foreground">封面图</label><div className="mt-1 flex flex-wrap items-center gap-2">{cover ? <><img src={cover} {...thumbAttrs(cover, '48px')} alt="" className="size-12 rounded object-cover" /><button onClick={() => setCover('')} className="text-[10px] text-red-500">移除</button></> : null}<label className="flex cursor-pointer items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><Upload className="size-3" />上传封面<input type="file" disabled={uploading || saving} accept="image/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'cover')} /></label>{creator ? <button type="button" onClick={() => setCoverDriveOpen(true)} className="flex items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><HardDrive className="size-3" />云盘选择</button> : null}</div></div> : null}
+            <label className="mt-3 block text-xs text-muted-foreground">定时发布</label>
+            <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 text-sm" />
+            {kind === 'article' ? <div className="mt-3"><label className="text-xs text-muted-foreground">封面图</label><div className="mt-1 flex flex-wrap items-center gap-2">{cover ? <><img src={cover} {...thumbAttrs(cover, '48px')} alt="" className="size-12 rounded object-cover" /><button onClick={() => setCover('')} className="text-[10px] text-red-500">移除</button></> : null}<label className="flex cursor-pointer items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><Upload className="size-3" />上传封面<input type="file" disabled={uploading || saving} accept="image/*" className="hidden" onChange={(e) => uploadFiles(e.currentTarget, 'cover')} /></label>{creator ? <button type="button" onClick={() => setCoverDriveOpen(true)} className="flex items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><HardDrive className="size-3" />云盘选择</button> : null}</div></div> : null}
           </div>
           <div className="card-surface p-4">
             {uploading && <p className="mb-2 text-xs text-muted-foreground">{uploadProgress}</p>}

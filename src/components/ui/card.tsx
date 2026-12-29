@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-lg border border-border bg-card shadow-pop', className)} {...props} />;
+  return <div className={cn('rounded-xl bg-card', className)} {...props} />;
 }
 
 export function Badge({
@@ -17,5 +17,5 @@ export function Badge({
     success: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400',
     warning: 'bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400',
   };
-  return <span className={cn('inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] leading-4', styles[variant], className)} {...props} />;
+  return <span className={cn('inline-flex items-center rounded-sm px-2 py-0.5 text-xs leading-4', styles[variant], className)} {...props} />;
 }

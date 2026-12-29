@@ -47,7 +47,7 @@ export function EmptyBlock({ icon: Icon, text, sub, img, imgClass }: { icon?: Re
         ) : Icon ? (
           <Icon className="mx-auto size-8 text-muted-foreground/40" strokeWidth={1.5} />
         ) : null}
-        <p className="mt-2 text-[11px] text-muted-foreground">{text}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{text}</p>
         {sub ? <p className="mt-1 text-[10px] text-muted-foreground/70">{sub}</p> : null}
       </div>
     </div>

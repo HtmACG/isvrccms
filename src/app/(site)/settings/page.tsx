@@ -1,4 +1,5 @@
 'use client';
+import { useDarkMode } from '@/components/site/use-dark-mode';
 import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import Link from 'next/link';
@@ -10,7 +11,7 @@ import { useAuth } from '@/components/auth-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
+import { PreferenceRows, PreferenceSwitch } from '@/components/site/preference-rows';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/client';
 import { useProfileForm } from '@/components/site/use-profile-form';
@@ -41,12 +42,10 @@ export default function SettingsPage() {
   const [emailOpen, setEmailOpen] = React.useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false);
   const [coverDriveOpen, setCoverDriveOpen] = React.useState(false);
-  const [dark, setDark] = React.useState(false);
+  const [dark, toggleDark] = useDarkMode();
   const coverInput = React.useRef<HTMLInputElement>(null);
   const site = useSite();
   const maxMb = site?.upload?.imageMaxSize ?? 10;
-  React.useEffect(() => { const on = document.documentElement.classList.contains('dark'); setDark(on); }, []);
-  const toggleDark = (on: boolean) => { setDark(on); document.documentElement.classList.toggle('dark', on); localStorage.setItem('isvrc_theme', on ? 'dark' : 'light'); };
   const { openLogin } = useLoginDialog();
   // 需登录页面：未登录直接唤起登录弹窗（每次进入只弹一次，关闭后不立即重弹）
   const askedLogin = React.useRef(false);
@@ -130,7 +129,6 @@ export default function SettingsPage() {
     set('avatar_source', source);
     toast.success(source === 'qq' ? '已切换为 QQ 头像，请保存' : source === 'default' ? '已切换为默认头像，请保存' : '头像已更新，请保存');
   };
-  const bound = (v: string) => v ? <span className="chip bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">已绑定</span> : <span className="chip bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">未绑定</span>;
   return (
     <>
       <div className="mobile-settings md:hidden">
@@ -143,15 +141,15 @@ export default function SettingsPage() {
 
       <div className="space-y-3 px-3 pt-3">
       <section className="card-surface overflow-hidden">
-        <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">基本资料</p>
-        <div className="divide-y divide-border">
+        <p className="px-3 pt-3 pb-1 text-base font-semibold">基本资料</p>
+        <div>
           <Cell label="头像" onClick={() => setAvatarPickerOpen(true)}><UserAvatar user={form} size={40} /><Arrow /></Cell>
           <Cell label="昵称" value={form.nickname || '未设置'} onClick={() => openEdit('nickname')}><Arrow /></Cell>
           <div className="flex items-center gap-2 px-3 py-2">
-            <span className="shrink-0 text-[13px]">性别</span>
+            <span className="shrink-0 text-sm">性别</span>
             <div className="ml-auto flex gap-1.5">
-              <GenderChip active={form.gender === 1} onClick={() => set('gender', 1)}>♂ 男</GenderChip>
-              <GenderChip active={form.gender === 2} onClick={() => set('gender', 2)}>♀ 女</GenderChip>
+              <GenderChip active={form.gender === 1} onClick={() => set('gender', 1)}>男</GenderChip>
+              <GenderChip active={form.gender === 2} onClick={() => set('gender', 2)}>女</GenderChip>
               <GenderChip active={!form.gender} onClick={() => set('gender', 0)}>保密</GenderChip>
             </div>
           </div>
@@ -168,8 +166,8 @@ export default function SettingsPage() {
       </section>
 
       <section className="card-surface overflow-hidden">
-        <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">账号信息</p>
-        <div className="divide-y divide-border">
+        <p className="px-3 pt-3 pb-1 text-base font-semibold">账号信息</p>
+        <div>
           <Cell label="账号UID" value={'#' + (form.fur_id || '')} />
           <Cell label="用户名" value={form.username || ''} />
           {isCreatorUser(user)
@@ -179,31 +177,29 @@ export default function SettingsPage() {
       </section>
 
       <section className="card-surface overflow-hidden">
-        <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">账户安全</p>
-        <div className="divide-y divide-border">
+        <p className="px-3 pt-3 pb-1 text-base font-semibold">账户安全</p>
+        <div>
           <Cell label="邮箱" value={form.email || '未绑定'} onClick={() => setEmailOpen(true)}>
-            {qqBound && !form.email ? <span className="text-xs font-medium text-primary">绑定 QQ 邮箱</span> : bound(form.email || '')}
+            {qqBound && !form.email ? <span className="text-xs font-medium text-primary">绑定 QQ 邮箱</span> : null}
             <Arrow />
           </Cell>
           <Cell label="密码" value="修改登录密码" onClick={() => setPwdOpen(true)}><Arrow /></Cell>
-          <Cell label="实名认证" value={(user as any).realname_status === 2 ? '已认证' : '未开启'} href="/settings/realname"><Arrow /></Cell>
+          <Cell label="实名认证" value={user.realnameVerified ? '已实名' : site?.features.realname ? '查看进度' : '未开启'} href="/settings/realname"><Arrow /></Cell>
         </div>
       </section>
 
       <section className="card-surface overflow-hidden">
-        <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">社交账号绑定</p>
-        <div className="divide-y divide-border">
+        <p className="px-3 pt-3 pb-1 text-base font-semibold">社交账号绑定</p>
+        <div>
           <div className="flex items-center gap-3 px-3 py-2.5">
             <span className="grid size-10 shrink-0 place-items-center rounded-md bg-[#12b7f5]"><img src="/old/qq.svg" alt="" className="size-5" /></span>
             <div className="min-w-0 flex-1">
               <p className="text-sm">QQ</p>
               <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{qqBound ? '已绑定，可使用 QQ 快捷登录' : '绑定后可使用 QQ 快捷登录'}</p>
             </div>
-            {qqBound ? (
-              <Button variant="outline" size="sm" className="max-md:h-9" disabled>已绑定</Button>
-            ) : (
+            {qqBound ? null : (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="max-md:h-9"
                 disabled={!qqConfigured || oauthQuery.isLoading}
@@ -217,36 +213,28 @@ export default function SettingsPage() {
       </section>
 
       <section className="card-surface overflow-hidden">
-        <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">隐私设置</p>
-        <div className="divide-y divide-border">
-          <Toggle label="隐藏喜欢列表" desc="开启后其他人无法看到你喜欢的内容" checked={!!form.hide_likes} onChange={(v) => set('hide_likes', v)} />
-          <Toggle label="隐藏关注列表" desc="开启后其他人无法看到你关注了谁" checked={!!form.hide_following} onChange={(v) => set('hide_following', v)} />
-          <Toggle label="隐藏粉丝列表" desc="开启后其他人无法看到你的粉丝" checked={!!form.hide_followers} onChange={(v) => set('hide_followers', v)} />
-          <Toggle label="隐藏收藏列表" desc="开启后其他人无法在你的主页看到你的收藏" checked={!!form.hide_favorites} onChange={(v) => set('hide_favorites', v)} />
-          <Toggle label="隐藏我的发布" desc="其他人无法在你的主页看到发布内容" checked={!!form.hide_status} onChange={(v) => set('hide_status', v)} />
-          <Toggle label="限制陌生人私信" desc="仅允许关注的人给你发私信" checked={!!form.limit_stranger_dm} onChange={(v) => set('limit_stranger_dm', v)} />
+        <p className="px-3 pt-3 pb-1 text-base font-semibold">隐私设置</p>
+        <div>
+          <PreferenceRows kind="privacy" form={form} onChange={set} />
         </div>
       </section>
 
       <section className="card-surface overflow-hidden">
-        <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">通知设置</p>
-        <div className="divide-y divide-border">
-          <Toggle label="私信" desc="新私信与约稿沟通" checked={form.notify_message !== 0} onChange={(v) => notifySave('notify_message', Number(v))} />
-          <Toggle label="点赞" desc="作品和动态收到新的喜欢" checked={form.notify_like !== 0} onChange={(v) => notifySave('notify_like', Number(v))} />
-          <Toggle label="评论与回复" desc="评论、回复和提及你的消息" checked={form.notify_comment !== 0} onChange={(v) => notifySave('notify_comment', Number(v))} />
-          <Toggle label="系统消息" desc="账号安全与重要站内通知" checked={form.notify_system !== 0} onChange={(v) => notifySave('notify_system', Number(v))} />
+        <p className="px-3 pt-3 pb-1 text-base font-semibold">通知设置</p>
+        <div>
+          <PreferenceRows kind="notify" form={form} onChange={notifySave} />
         </div>
       </section>
 
       <section className="card-surface overflow-hidden">
-        <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">外观设置</p>
-        <div className="divide-y divide-border">
-          <Toggle label="夜间模式" desc="深色界面，夜间浏览更省眼" checked={dark} onChange={toggleDark} />
+        <p className="px-3 pt-3 pb-1 text-base font-semibold">外观设置</p>
+        <div>
+          <PreferenceSwitch label="夜间模式" desc="使用深色背景" checked={dark} onChange={toggleDark} />
         </div>
       </section>
 
       <section className="card-surface overflow-hidden">
-        <div className="divide-y divide-border">
+        <div>
           <Cell label="我的举报" value="查看受理进度" href="/settings/reports"><Arrow /></Cell>
           <Cell label="协议与规则" value="查看" href="/settings/agreement"><Arrow /></Cell>
         </div>
@@ -271,12 +259,12 @@ export default function SettingsPage() {
               </div>
               <div className="flex gap-2">
                 <Input value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} maxLength={8} placeholder="输入标签，回车添加" className="h-8 text-xs" />
-                <Button variant="outline" size="sm" onClick={addTag}>添加</Button>
+                <Button variant="secondary" size="sm" onClick={addTag}>添加</Button>
               </div>
             </div>
           ) : null}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setEditKey(null)}>取消</Button>
+            <Button variant="secondary" onClick={() => setEditKey(null)}>取消</Button>
             <Button onClick={confirmEdit}>确定</Button>
           </div>
         </DialogContent>
@@ -303,9 +291,9 @@ function Arrow() {
 function Cell({ label, value, onClick, href, children }: { label: string; value?: string; onClick?: () => void; href?: string; children?: React.ReactNode }) {
   const inner = (
     <>
-      <span className="shrink-0 text-[13px]">{label}</span>
+      <span className="shrink-0 text-sm">{label}</span>
       <span className="ml-auto flex min-w-0 items-center gap-2">
-        {value ? <span className="min-w-0 max-w-[55vw] truncate text-[13px] text-muted-foreground md:max-w-[380px]">{value}</span> : null}
+        {value ? <span className="min-w-0 max-w-[55vw] truncate text-sm text-muted-foreground md:max-w-[380px]">{value}</span> : null}
         {children}
       </span>
     </>
@@ -318,13 +306,4 @@ function Cell({ label, value, onClick, href, children }: { label: string; value?
 
 function GenderChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" aria-pressed={active} onClick={onClick} className={cn('relative inline-flex h-7 min-w-11 items-center justify-center whitespace-nowrap rounded-md px-2 text-xs after:absolute after:inset-x-0 after:-inset-y-2 transition-colors', active ? 'bg-accent font-medium text-primary-ink' : 'bg-muted/70 text-secondary-foreground hover:bg-muted')}>{children}</button>;
-}
-
-function Toggle({ label, desc, checked, onChange }: { label: string; desc: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="flex items-center gap-3 px-3 py-2.5">
-      <div className="min-w-0 flex-1"><p className="text-sm font-medium">{label}</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{desc}</p></div>
-      <Switch aria-label={label} checked={checked} onCheckedChange={onChange} />
-    </div>
-  );
 }

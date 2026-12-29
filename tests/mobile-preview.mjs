@@ -25,7 +25,7 @@ const checkStrip = async () => {
     return Array.from(el.querySelectorAll('button')).map(button => {
       const r = button.getBoundingClientRect();
       return { left: r.left-left, right: right-r.right, height:r.height,
-        textFits: [...button.querySelectorAll('span')].every(s=>s.scrollWidth<=s.clientWidth+1) };
+        textFits: [...button.querySelectorAll('span')].every(s=>s.scrollWidth<=s.clientWidth) };
     }).filter(x=>x.left < el.clientWidth - 1 && x.right < el.clientWidth - 1);
   });
   const width = p.viewportSize().width;
@@ -115,11 +115,17 @@ try {
   await p.getByRole('button',{name:'加载更多'}).tap();
   await $('.feed-list article:nth-of-type(12)').waitFor();
   const cards = p.locator('.feed-list article');
-  // 兼容最初的 12 篇样例和扩展后的 24 篇样例。
+  // 第三页可能是尾页，也可能还有更多内容。
   if (await cards.count() === 20) {
-    await p.getByRole('button',{name:'加载更多'}).tap();
-    await $('.feed-list article:nth-of-type(24)').waitFor();
-    assert.equal(await cards.count(), 24);
+    const [response] = await Promise.all([
+      p.waitForResponse(r => r.url().includes('/api/contents?') && new URL(r.url()).searchParams.get('page') === '3'),
+      p.getByRole('button',{name:'加载更多'}).tap(),
+    ]);
+    const { data } = await response.json();
+    const count = Math.min(30, data.pagination.total);
+    await $('.feed-list article:nth-of-type(' + count + ')').waitFor();
+    assert.equal(await cards.count(), count);
+    assert.equal(new Set(data.items.map(item => item.id)).size, count - 20);
     const title = $('.post-card h2');
     for (const width of [320, 390, 430]) {
       await p.setViewportSize({width,height:844});

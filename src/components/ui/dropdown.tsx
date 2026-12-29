@@ -27,7 +27,7 @@ export const DropdownMenuItem = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
-    className={cn('flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-2 text-[13px] outline-none transition-colors focus:bg-muted data-[disabled]:opacity-50 [&_svg]:size-4', className)}
+    className={cn('flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors focus:bg-muted data-[disabled]:opacity-50 [&_svg]:size-4', className)}
     {...props}
   />
 ));

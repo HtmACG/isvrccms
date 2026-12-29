@@ -78,7 +78,7 @@ export function MobileNav() {
 }
 
 function NavItem({ href, label, icon: Icon, active, badge = 0 }: { href: string; label: string; icon: typeof Home; active: boolean; badge?: number }) {  return (
-    <Link href={href} aria-current={active ? 'page' : undefined} className={cn('relative flex h-full flex-col items-center justify-center gap-1 text-[11px] leading-none', active ? 'font-semibold text-primary-ink' : 'text-secondary-foreground')}>
+    <Link href={href} aria-current={active ? 'page' : undefined} className={cn('relative flex h-full flex-col items-center justify-center gap-1 text-xs leading-none', active ? 'font-semibold text-primary-ink' : 'text-secondary-foreground')}>
       <span className={cn('relative', active ? 'text-primary' : 'text-secondary-foreground/80')}>
         <Icon className="size-[23px]" strokeWidth={active ? 2.2 : 1.9} />
         {badge > 0 ? <span className="stat-num absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-medium leading-none text-white">{badge > 99 ? '99+' : badge}</span> : null}

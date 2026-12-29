@@ -184,7 +184,7 @@ export function VideoPlayer({ src, poster, className }: { src: string; poster?: 
           <button onClick={toggle} aria-label={playing ? '暂停' : '播放'} className={btn}>
             {playing ? <Pause className="size-4.5 fill-current" /> : <Play className="size-4.5 translate-x-px fill-current" />}
           </button>
-          <span className="stat-num shrink-0 px-1 text-[11px] text-white/85 max-md:text-[10px]">{fmt(shown)} / {fmt(duration)}</span>
+          <span className="stat-num shrink-0 px-1 text-xs text-white/85 max-md:text-[10px]">{fmt(shown)} / {fmt(duration)}</span>
           <div className="min-w-0 flex-1 py-2.5" onTouchStart={(e) => e.stopPropagation()}>
             <input
               type="range"

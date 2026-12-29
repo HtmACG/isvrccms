@@ -39,21 +39,21 @@ export function WorkGrid({ items, showAuthor = true, emptyText = '暂无内容' 
                   {item.type === 'video' ? <span className="absolute right-2 top-2 rounded-md bg-black/55 p-1 text-white"><Video className="size-3.5" /></span> : null}
                 </div>
               ) : (
-                <div className="rounded-lg border border-border bg-card p-3">
+                <div className="card-surface p-3">
                   <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground"><FileText className="size-3" />{item.type === 'article' ? '文章' : '帖子'}</span>
-                  <p className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-5 group-hover:text-primary">{item.title || '未命名'}</p>
+                  <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-5 group-hover:text-primary">{item.title || '未命名'}</p>
                   {item.summary ? <p className="mt-1.5 line-clamp-3 text-[12px] leading-5 text-muted-foreground">{item.summary}</p> : null}
                 </div>
               )}
-              {cover ? <p className="mt-2 line-clamp-2 px-0.5 text-[13px] font-medium leading-[1.45] group-hover:text-primary">{item.title || '未命名'}</p> : null}
+              {cover ? <p className="mt-2 line-clamp-2 px-0.5 text-sm font-medium leading-[1.45] group-hover:text-primary">{item.title || '未命名'}</p> : null}
               <div className="mt-1.5 flex items-center gap-1.5 px-0.5">
                 {showAuthor ? (
                   <>
                     <UserAvatar user={item.author} size={18} />
-                    <span className="min-w-0 truncate text-[11px] text-muted-foreground">{item.author?.nickname || '匿名'}</span>
+                    <span className="min-w-0 truncate text-xs text-muted-foreground">{item.author?.nickname || '匿名'}</span>
                   </>
                 ) : null}
-                <span className={cn('stat-num ml-auto flex shrink-0 items-center gap-0.5 text-[11px]', item.liked ? 'text-primary' : 'text-muted-foreground/70')}>
+                <span className={cn('stat-num ml-auto flex shrink-0 items-center gap-0.5 text-xs', item.liked ? 'text-primary' : 'text-muted-foreground/70')}>
                   <Heart className={cn('size-3.5', item.liked && 'fill-current')} />{formatCount(item.like_count)}
                 </span>
               </div>

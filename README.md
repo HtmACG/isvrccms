@@ -6,7 +6,7 @@
 <p align="center"><strong>为兴趣社区和创作者搭建的论坛与内容管理系统</strong></p>
 <p align="center">在板块里发起讨论，用图文展示作品，把经验整理成文章或视频。</p>
 <p align="center">
-  <a href="docs/v2.1.md">2.1.0 更新与实测</a> ·
+  <a href="docs/v2.1.1.md">2.1.1 更新与实测</a> ·
   <a href="#三端预览">三端预览</a> ·
   <a href="docs/ui-comparisons.md">红框对比</a> ·
   <a href="#社区功能">社区功能</a> ·
@@ -17,9 +17,9 @@
 
 ## 三端预览
 
-### 电脑端 · 1440 × 1000
+### 电脑端 · 1366 × 900
 
-首页左侧按板块浏览帖子，右侧查看活跃创作者、热门讨论和实时动态。
+首页左侧按板块浏览帖子，右侧查看活跃创作者、热门讨论和近期动态。
 
 [![电脑端首页，展示推荐作品、板块导航、帖子和创作者排行](docs/images/desktop.png)](docs/images/desktop.png)
 
@@ -28,11 +28,11 @@
 平板保留横向推荐区，折叠顶部导航。手机可以左右滑动切换推荐作品和板块，从底栏发布内容。
 
 <p align="center">
-  <a href="docs/images/tablet.png"><img src="docs/images/tablet.png" width="59%" alt="平板端首页，820 × 1180，横向推荐区与单栏帖子列表"></a>
+  <a href="docs/images/tablet.png"><img src="docs/images/tablet.png" width="59%" alt="平板端首页，820 × 1050，横向推荐区与单栏帖子列表"></a>
   <a href="docs/images/phone.png"><img src="docs/images/phone.png" width="39%" alt="手机端首页，390 × 844，滑动轮播、板块和底部导航"></a>
 </p>
 
-<p align="center"><a href="docs/images/tablet.png">查看平板原图 820 × 1180</a> · <a href="docs/images/phone.png">查看手机原图 390 × 844</a></p>
+<p align="center"><a href="docs/images/tablet.png">查看平板原图 820 × 1050</a> · <a href="docs/images/phone.png">查看手机原图 390 × 844</a></p>
 
 <details>
 <summary>查看更多手机页面 · 图文瀑布流与深色文章频道</summary>
@@ -46,7 +46,7 @@
 
 以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
-[查看 39 组完整对比图 · 左侧修改前，右侧修改后](docs/ui-comparisons.md) · [个人设置](docs/images/compare/refresh-settings.png) · [手机首页](docs/images/compare/refresh-phone.png) · [电脑首页](docs/images/compare/refresh-desktop.png)
+[查看 2.1.1 的 61 组红框对比](docs/v2.1.1.md) · [手机首页](docs/images/v2.1.1/small-home.png) · [电脑设置](docs/images/v2.1.1/desktop-settings.png) · [历次对比](docs/ui-comparisons.md)
 
 ## 社区功能
 
@@ -82,6 +82,7 @@
 | [查询与性能](docs/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
 | [手机与平板](docs/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
 | [社区界面与个人设置](docs/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/compare/refresh-settings.png) · [下拉菜单](docs/images/select-open.png) |
+| [2.1.1 界面与示例](docs/v2.1.1.md) | 统一偏好开关与日期，优化小屏排版，补齐多频道示例与互动 | [61 组实测对比](docs/v2.1.1.md#页面对比) |
 | [2.1.0 编辑与互动](docs/v2.1.md) | 个人设置按需保存、发帖暂存与恢复、窄屏回复和互动防重 | [16 组实测对比](docs/v2.1.md#实际页面对比) |
 
 <details>

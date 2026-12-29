@@ -1,4 +1,6 @@
 'use client';
+import { useDarkMode } from '@/components/site/use-dark-mode';
+import { Switch } from '@/components/ui/switch';
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -123,8 +125,8 @@ export function NotifyPanel({ close, showHeader = true, tall = false, hideFooter
     <div className={cn(fill && 'flex min-h-0 flex-1 flex-col')}>
       {showHeader ? (
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <span className="text-[13px] font-semibold">通知中心</span>
-          <button onClick={markAll} disabled={!q.data?.unread} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40">
+          <span className="text-sm font-semibold">通知中心</span>
+          <button onClick={markAll} disabled={!q.data?.unread} className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40">
             <CheckCheck className="size-3.5" />全部已读
           </button>
         </div>
@@ -176,14 +178,7 @@ export function Header() {
   }, []);
   const writeHistory = (list: string[]) => { setHistory(list); try { localStorage.setItem('isvrc.search.history', JSON.stringify(list)); } catch {} };
   const pushHistory = (term: string) => writeHistory([term, ...history.filter((x) => x !== term)].slice(0, 8));
-  const [dark, setDark] = React.useState(false);
-  React.useEffect(() => { setDark(document.documentElement.classList.contains('dark')); }, []);
-  const toggleDark = () => {
-    const on = !dark;
-    setDark(on);
-    document.documentElement.classList.toggle('dark', on);
-    localStorage.setItem('isvrc_theme', on ? 'dark' : 'light');
-  };
+  const [dark, toggleDark] = useDarkMode();
   /* 消息中心与私信已合并：徽标 = 通知未读 + 私信未读（与移动端底栏共用同一口径，全站去重）；
      完整列表仅在面板打开时由 MessagePanel 拉取 */
   const { total: unread } = useMessageUnread();
@@ -204,7 +199,7 @@ export function Header() {
     try { if (await copyText(String(user?.fur_id || ''))) toast.success('UID 已复制'); else toast.error('复制失败'); } catch { toast.error('复制失败'); }
   };
   /* 用户菜单行（参考值友下拉口径）：纯线条图标 + 文字 + 右箭头， hover 浅灰圆角，无彩色图标块 */
-  const menuRow = 'flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-[13px] transition-colors hover:bg-muted/60';
+  const menuRow = 'flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/60';
   const menuIcon = 'size-[18px] shrink-0 text-muted-foreground';
   const menuChevron = 'size-3.5 shrink-0 text-muted-foreground/60';
   return (
@@ -226,7 +221,7 @@ export function Header() {
           <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setHistOpen(true)} onKeyDown={(e) => { if (e.key === 'Escape') setHistOpen(false); }} placeholder="搜索内容、用户、话题" className="h-9 w-full rounded-md border border-transparent bg-muted pl-9 pr-3 text-xs outline-none focus:border-primary/40 focus:bg-card" />
           {histPresence.mounted ? (
             <div data-state={histPresence.state} className="pop-anim dropdown-shadow absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-md border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border/60 px-3 py-2 text-[11px] text-muted-foreground">
+              <div className="flex items-center justify-between border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
                 搜索历史
                 <button type="button" onClick={() => writeHistory([])} className="inline-flex items-center gap-1 transition-colors hover:text-primary"><Trash2 className="size-3" />清空</button>
               </div>
@@ -236,7 +231,7 @@ export function Header() {
                   <span className="flex-1 truncate">{h}</span>
                   <button type="button" aria-label={`删除历史 ${h}`} onClick={(e) => { e.stopPropagation(); writeHistory(history.filter((x) => x !== h)); }} className="p-1 text-muted-foreground opacity-0 transition-opacity hover:text-rose-500 group-hover:opacity-100 max-md:opacity-100"><X className="size-3" /></button>
                 </div>
-              )) : <div className="px-3 py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-8 w-auto" /><p className="text-[11px] text-muted-foreground">暂无搜索历史</p></div>}
+              )) : <div className="px-3 py-4 text-center"><img src="/brand/small/mascot-head.webp" alt="" className="mx-auto mb-1 h-8 w-auto" /><p className="text-xs text-muted-foreground">暂无搜索历史</p></div>}
             </div>
           ) : null}
         </form>
@@ -297,7 +292,7 @@ export function Header() {
                         <span className="truncate">{user.nickname}</span>
                         <button onClick={copyUid} title={`复制 UID ${user.fur_id}`} className="shrink-0 text-muted-foreground/70 transition-colors hover:text-primary"><Copy className="size-3" /></button>
                       </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Link href={`/furid/${user.fur_id}?tab=following`} onClick={close} className="transition-colors hover:text-primary">关注 {stats.following_count ?? stats.stats?.following ?? 0}</Link>
                         <span className="text-muted-foreground/40">|</span>
                         <Link href={`/furid/${user.fur_id}?tab=followers`} onClick={close} className="transition-colors hover:text-primary">粉丝 {stats.follower_count ?? stats.stats?.followers ?? 0}</Link>
@@ -315,11 +310,11 @@ export function Header() {
                       <span className="flex-1">内容中心</span>
                       <ChevronRight className={menuChevron} />
                     </Link>
-                    <button onClick={toggleDark} className={menuRow}>
-                      {dark ? <Sun className={menuIcon} strokeWidth={1.5} /> : <Moon className={menuIcon} strokeWidth={1.5} />}
-                      <span className="flex-1 text-left">{dark ? '浅色模式' : '深色模式'}</span>
-                      <span className={cn('relative h-4 w-7 shrink-0 rounded-full transition-colors', dark ? 'bg-primary' : 'bg-muted-foreground/30')}><i className={cn('absolute top-0.5 size-3 rounded-full bg-white shadow-sm transition-all', dark ? 'left-3.5' : 'left-0.5')} /></span>
-                    </button>
+                    <label className={cn(menuRow, 'cursor-pointer')}>
+                      {dark ? <Sun className={menuIcon} /> : <Moon className={menuIcon} />}
+                      <span className="flex-1 text-left">夜间模式</span>
+                      <Switch aria-label="夜间模式" checked={dark} onCheckedChange={toggleDark} />
+                    </label>
                     <div className="mx-3 my-1 border-t border-border/60" />
                     <button onClick={() => { close(); if (!isMobile) openSettings(); else router.push('/settings'); }} className={menuRow}>
                       <Settings className={menuIcon} strokeWidth={1.5} />
@@ -347,7 +342,7 @@ export function Header() {
             <Button
               variant="outline"
               size="sm"
-              className="h-9 px-3.5 max-md:relative max-md:h-8 max-md:px-2.5 max-md:text-[13px] max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2"
+              className="h-9 px-3.5 max-md:relative max-md:h-8 max-md:px-2.5 max-md:text-sm max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2"
               onClick={() => openLogin(pathname)}
             >
               登录

@@ -150,7 +150,7 @@ function NotePanel({ id }: { id: number }) {
         )}
         {gallery.length > 1 ? (
           <>
-            <span className="stat-num absolute right-3 top-3 rounded-md bg-black/50 px-1.5 py-0.5 text-[11px] leading-4 text-white backdrop-blur-sm">{safeIndex + 1}/{gallery.length}</span>
+            <span className="stat-num absolute right-3 top-3 rounded-md bg-black/50 px-1.5 py-0.5 text-xs leading-4 text-white backdrop-blur-sm">{safeIndex + 1}/{gallery.length}</span>
             <button onClick={prev} aria-label="上一张" className="absolute left-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-white/10 bg-black/40 text-white backdrop-blur-sm transition-opacity hover:bg-black/60 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100">
               <ChevronLeft className="size-4" />
             </button>
@@ -172,11 +172,11 @@ function NotePanel({ id }: { id: number }) {
         <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-4 py-3">
           <UserAvatar user={author} size={34} link />
           <div className="min-w-0 flex-1">
-            <Link href={`/furid/${author?.fur_id}`} className="block truncate text-[13px] font-medium hover:text-primary">{author?.nickname || '匿名'}</Link>
+            <Link href={`/furid/${author?.fur_id}`} className="block truncate text-sm font-medium hover:text-primary">{author?.nickname || '匿名'}</Link>
             {author?.certified ? <span className="text-[10px] text-admin">已认证</span> : null}
           </div>
           {author && user?.id !== author.id ? (
-            <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 rounded-full px-3.5 text-[11px]" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button>
+            <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 rounded-full px-3.5 text-xs" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button>
           ) : null}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
@@ -184,11 +184,11 @@ function NotePanel({ id }: { id: number }) {
           {content.content ? <RichContent html={content.content} className="rich-text mt-2 !text-[13.5px] !leading-7" /> : null}
           {(content.category || content.tags?.length) ? (
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {content.category ? <Link href={`/category/${content.category.slug}`} className="rounded-sm bg-accent px-1.5 py-0.5 text-[11px] leading-4 text-accent-foreground">{content.category.name}</Link> : null}
+              {content.category ? <Link href={`/category/${content.category.slug}`} className="rounded-sm bg-accent px-1.5 py-0.5 text-xs leading-4 text-accent-foreground">{content.category.name}</Link> : null}
               {content.tags?.map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="text-[12px] text-admin hover:underline">#{tag.name}</Link>)}
             </div>
           ) : null}
-          <p className="stat-num mt-3 text-[11px] text-muted-foreground">
+          <p className="stat-num mt-3 text-xs text-muted-foreground">
             {formatDate(content.published_at || content.created_at)}
             {content.ip_location ? ` · IP属地：${content.ip_location}` : ''}
             {content.location ? ` · ${content.location}` : ''}

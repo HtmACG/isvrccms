@@ -100,7 +100,7 @@ export function ChangePasswordDialog({ open, onOpenChange, email }: { open: bool
                   {sending ? <Loader2 className="size-3.5 animate-spin" /> : null}{countdown > 0 ? `${countdown}s 后重发` : '获取验证码'}
                 </Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">验证码 10 分钟内有效，将发送至账号绑定邮箱</p>
+              <p className="text-xs text-muted-foreground">验证码 10 分钟内有效，将发送至账号绑定邮箱</p>
             </>) : (
               <p className="text-xs text-rose-500">当前账号未绑定邮箱，暂时无法修改密码。</p>
             )}

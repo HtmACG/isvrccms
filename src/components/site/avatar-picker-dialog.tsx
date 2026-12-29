@@ -264,7 +264,7 @@ export function AvatarPickerDialog({
                 key={k}
                 type="button"
                 onClick={() => switchTab(k)}
-                className={`rounded-md px-3 py-1.5 text-[13px] transition-colors ${tab === k ? 'bg-muted font-medium text-primary-ink' : 'text-foreground/70 hover:bg-muted'}`}
+                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${tab === k ? 'bg-muted font-medium text-primary-ink' : 'text-foreground/70 hover:bg-muted'}`}
               >
                 {label}
               </button>
@@ -277,8 +277,8 @@ export function AvatarPickerDialog({
             <div className="flex flex-col items-center gap-3 py-3">
               <img src={qqAvatar} alt="QQ 头像" className="size-28 rounded-full border border-border object-cover" />
               <div className="text-center">
-                <p className="text-[13px] font-medium">QQ 头像</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">QQ 登录或 QQ 邮箱注册的账号默认使用 QQ 头像，可在此切换或改回默认头像</p>
+                <p className="text-sm font-medium">QQ 头像</p>
+                <p className="mt-1 text-xs text-muted-foreground">QQ 登录或 QQ 邮箱注册的账号默认使用 QQ 头像，可在此切换或改回默认头像</p>
               </div>
               <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
                 {usingQqAvatar ? (
@@ -300,8 +300,8 @@ export function AvatarPickerDialog({
                 className="flex w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/40 py-12 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
               >
                 <ImagePlus className="size-8" />
-                <span className="text-[13px]">点击选择本地图片</span>
-                <span className="text-[11px]">支持 JPG、PNG、GIF、WEBP，选择后可拖动、缩放裁切</span>
+                <span className="text-sm">点击选择本地图片</span>
+                <span className="text-xs">支持 JPG、PNG、GIF、WEBP，选择后可拖动、缩放裁切</span>
               </button>
             ) : (
               <>
@@ -358,11 +358,11 @@ export function AvatarPickerDialog({
                   </div>
                   <Button size="sm" onClick={confirmCrop} disabled={uploading}>{uploading ? '上传中…' : '确认并上传'}</Button>
                 </div>
-                <p className="mt-2 text-[11px] text-muted-foreground">在预览图上拖动调整位置，滑动缩放；裁切结果为 512×512 正方形，GIF 裁切后为静态图。</p>
+                <p className="mt-2 text-xs text-muted-foreground">在预览图上拖动调整位置，滑动缩放；裁切结果为 512×512 正方形，GIF 裁切后为静态图。</p>
               </>
             )}
             {!isCreator ? (
-              <p className="mt-3 rounded-md bg-muted/60 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+              <p className="mt-3 rounded-md bg-muted/60 px-3 py-2 text-xs leading-5 text-muted-foreground">
                 从云盘选择头像为创作者功能：在「个人设置 → 创作者认证」申请并通过后，即可使用云盘上传与选择媒体。
               </p>
             ) : null}

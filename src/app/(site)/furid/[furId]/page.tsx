@@ -64,7 +64,7 @@ export default function ProfilePage() {
   return (
     <div className="page-wrap py-4">
       {/* 资料卡：封面 + 左对齐信息 + 右侧数据 */}
-      <div className="animate-rise overflow-hidden rounded-lg border border-border bg-card">
+      <div className="card-surface overflow-hidden">
         <div className={cn('h-36 md:h-44', !user.cover && 'bg-accent')} style={coverIsColor ? { background: user.cover as string } : undefined}>
           {user.cover && !coverIsColor ? <img src={user.cover} srcSet={coverSrcSet} sizes={coverSrcSet ? '(max-width: 768px) 100vw, 720px' : undefined} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : null}
         </div>
@@ -87,18 +87,18 @@ export default function ProfilePage() {
               <span className="truncate">{user.nickname}</span>
               {user.certified ? <span className="shrink-0 rounded-sm bg-admin-soft px-1.5 text-[10px] font-normal leading-5 text-admin">认证</span> : null}
             </h1>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
               <span className="chip stat-num">UID {user.fur_id}</span>
               <span>加入于 {formatDate(user.created_at)}</span>
               {user.reg_location ? <span>注册IP属地：{user.reg_location}</span> : null}
             </p>
-            <p className={cn('mt-2 text-[13px] leading-6', user.bio ? 'text-foreground/80' : 'text-muted-foreground')}>{user.bio || '这个人很神秘，什么都没有写'}</p>
+            <p className={cn('mt-2 text-sm leading-6', user.bio ? 'text-foreground/80' : 'text-muted-foreground')}>{user.bio || '这个人很神秘，什么都没有写'}</p>
             {/* 数据看板：纯文字行（数字+标签），无底盒无分隔线，左缘与卡片内边距对齐 */}
             <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
               {([['发布', stats.posts], ['粉丝', stats.followers], ['关注', stats.following], ['获赞', stats.likes]] as [string, number][]).map(([label, value]) => (
                 <span key={label} className="inline-flex items-baseline gap-1.5">
-                  <b className="stat-num text-[15px] font-bold leading-5">{formatCount(Number(value))}</b>
-                  <span className="text-[11px] text-muted-foreground">{label}</span>
+                  <b className="stat-num text-base font-semibold leading-5">{formatCount(Number(value))}</b>
+                  <span className="text-xs text-muted-foreground">{label}</span>
                 </span>
               ))}
             </div>
@@ -109,7 +109,7 @@ export default function ProfilePage() {
       {/* 内容页签 */}
       <div className="card-surface mt-3 px-5">
         <div className="tab-row border-b-0 text-xs" role="tablist">
-          {tabs.map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key as any)} className={cn('tab-item text-[13px]', tab === key && 'tab-item-active')}>{label}</button>)}
+          {tabs.map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key as any)} className={cn('tab-item text-sm', tab === key && 'tab-item-active')}>{label}</button>)}
         </div>
       </div>
 

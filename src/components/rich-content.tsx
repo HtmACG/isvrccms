@@ -159,7 +159,7 @@ export function TocCard({ toc, title = '目录' }: { toc: TocItem[]; title?: str
   const shown = expanded ? toc : toc.slice(0, LIMIT);
   return (
     <div className="card-surface p-4">
-      <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
         {title}
         <span className="stat-num text-[10px] font-normal text-muted-foreground">{toc.length} 节</span>
       </h3>

@@ -1,1 +1,0 @@
-import{a6 as a}from"./index-BwBMvbx7.js";import{P as e}from"./servicePort-D3LIsGOm.js";const p=o=>a.post(e+"/file/upload/img",o,{cancel:!1}),s=o=>a.post(e+"/file/upload/video",o,{cancel:!1});export{s as a,p as u};

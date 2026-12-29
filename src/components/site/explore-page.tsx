@@ -7,7 +7,7 @@ import { useSite } from '@/components/site-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { api } from '@/lib/client';
 import type { Content } from '@/lib/types';
-import { cn, formatCount } from '@/lib/utils';
+import { cn, timeAgo, formatCount } from '@/lib/utils';
 import { EmptyState, ListEnd } from '@/components/empty-state';
 import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets';
 import { StickySide } from '@/components/site/sticky-side';
@@ -19,17 +19,6 @@ import { useDesktopViewport } from '@/components/image-viewer';
 
 /* 旧版图文探索页：胶囊页签 + 通栏瀑布流（图片独立圆角块，标题/作者/点赞在图下），无侧栏 */
 
-function pubDate(raw?: string | null) {
-  if (!raw) return '';
-  const d = new Date(raw);
-  if (isNaN(d.getTime())) return '';
-  const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return '刚刚';
-  if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`;
-  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}天前`;
-  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 export function ExplorePage() {
   const site = useSite();
@@ -101,7 +90,7 @@ export function ExplorePage() {
                     <div className="mt-2 flex items-center gap-1.5 px-0.5">
                       <UserAvatar user={w.author} size={20} />
                       <span className="min-w-0 truncate text-xs text-muted-foreground">{w.author?.nickname || '匿名'}</span>
-                      <span className="min-w-0 truncate text-[11px] text-muted-foreground/70">· {pubDate(w.published_at || w.created_at)}</span>
+                      <span className="min-w-0 truncate text-xs text-muted-foreground/70">· {timeAgo(w.published_at || w.created_at)}</span>
                       <span className={cn('ml-auto flex shrink-0 items-center gap-0.5 text-xs', w.liked ? 'text-primary' : 'text-muted-foreground/70')}>
                         <Heart className={cn('size-3.5', w.liked && 'fill-current')} />{formatCount(w.like_count)}
                       </span>

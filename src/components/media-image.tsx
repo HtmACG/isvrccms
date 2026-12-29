@@ -13,7 +13,7 @@ export function MediaFailure({ className, compact = false, dark = false }: { cla
     <span role="img" aria-label="媒体加载失败" className={cn('grid size-full place-items-center', dark ? 'bg-white/5 text-white/50' : 'bg-muted text-muted-foreground/60', className)}>
       <span className="flex flex-col items-center gap-1 py-2">
         <ImageOff className={compact ? 'size-4' : 'size-6'} />
-        {compact ? null : <span className="text-[11px] leading-4">媒体加载失败</span>}
+        {compact ? null : <span className="text-xs leading-4">媒体加载失败</span>}
       </span>
     </span>
   );

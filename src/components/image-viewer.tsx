@@ -118,7 +118,7 @@ export function ImageViewer({
     >
       <div className="flex box-content h-12 shrink-0 items-center gap-3 px-4 max-md:gap-1 max-md:px-2 pt-[env(safe-area-inset-top)] text-white/80">
         <span className="stat-num shrink-0 text-xs">{safeIndex + 1} / {images.length}</span>
-        <span className="truncate text-[11px] text-white/50 max-md:hidden">点击遮罩或按 Esc 关闭</span>
+        <span className="truncate text-xs text-white/50 max-md:hidden">点击遮罩或按 Esc 关闭</span>
         <span className="ml-auto flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button onClick={() => zoomTo(scale / 1.25)} aria-label="缩小" title="缩小" className="grid size-8 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 hover:text-white max-md:size-11"><ZoomOut className="size-4" /></button>
           <span className="stat-num w-12 text-center text-xs">{Math.round(scale * 100)}%</span>

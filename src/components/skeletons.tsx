@@ -469,7 +469,7 @@ export function BottleWallSkeleton({ count = 8 }: { count?: number }) {
   return (
     <div className="columns-2 gap-5 md:columns-3 lg:columns-4 [--card:#ffffff] [--muted:#ece4d4]">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="relative mb-7 break-inside-avoid rounded-sm border border-black/5 bg-white p-4 pb-9 shadow-sm dark:border-black/20">
+        <div key={i} className="relative mb-3 break-inside-avoid rounded-xl bg-card p-4 pb-9 md:mb-4">
           <Skeleton className="h-2.5 w-16" />
           <div className="mt-2.5 space-y-2">
             {Array.from({ length: 3 + (i % 3) }, (_, j) => <Skeleton key={j} className={cn('h-3', j === 2 + (i % 3) ? 'w-2/3' : 'w-full')} />)}

@@ -30,7 +30,7 @@ export default function LoginNoticePage() {
           <div className="flex gap-2"><dt className="w-20 shrink-0 text-muted-foreground">登录时间</dt><dd className="min-w-0 flex-1 break-words">{detail.time || (item ? formatDate(item.created_at) : '')}</dd></div>
           {detail.text ? <div className="flex gap-2 pt-1 text-muted-foreground"><dt className="w-20 shrink-0">附言</dt><dd className="min-w-0 flex-1 break-words">{detail.text}</dd></div> : null}
         </dl>
-        <p className="mt-4 text-[11px] leading-5 text-muted-foreground">如非本人操作，请立即修改密码并联系管理员。</p>
+        <p className="mt-4 text-xs leading-5 text-muted-foreground">如非本人操作，请立即修改密码并联系管理员。</p>
       </div>
     </div>
   );

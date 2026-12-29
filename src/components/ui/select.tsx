@@ -17,7 +17,7 @@ type Props = {
 export function SelectField({ label, value, options, onChange, className }: Props) {
   return (
     <Select.Root value={'v' + value} onValueChange={v => onChange(v.slice(1))}>
-      <Select.Trigger aria-label={label} className={cn(fieldClass, 'flex h-9 items-center justify-between gap-2 text-left text-[13px] [&>span:first-child]:truncate', className)}>
+      <Select.Trigger aria-label={label} className={cn(fieldClass, 'flex h-9 items-center justify-between gap-2 text-left text-sm [&>span:first-child]:truncate', className)}>
         <Select.Value />
         <Select.Icon asChild><ChevronDown className="size-4 shrink-0 text-muted-foreground" /></Select.Icon>
       </Select.Trigger>
@@ -27,7 +27,7 @@ export function SelectField({ label, value, options, onChange, className }: Prop
           <Select.Viewport>
             {options.map(option => (
               <Select.Item key={option.value} value={'v' + option.value}
-                className="flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-md [overflow-wrap:anywhere] px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-muted data-[state=checked]:bg-accent data-[state=checked]:text-primary-ink max-md:min-h-11">
+                className="flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-md [overflow-wrap:anywhere] px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-muted data-[state=checked]:bg-accent data-[state=checked]:text-primary-ink max-md:min-h-11">
                 <Select.ItemText>{option.label}</Select.ItemText>
                 <Select.ItemIndicator><Check className="size-4" /></Select.ItemIndicator>
               </Select.Item>

@@ -2,6 +2,7 @@
  * 消息/私信页迁移共享层 —— 旧版 views/forum/chat/index.vue <script> 的
  * 常量与纯函数原样移植（表情包、左滑宽度、语音时长、时间格式、预览清洗、本地开关）。
  */
+import { formatDate, formatDateTime, timeAgo } from '@/lib/utils';
 import type { ReactNode } from 'react';
 
 export interface Conv {
@@ -157,12 +158,13 @@ export function formatRelativeTime(t?: string | null): string {
   const yest = new Date(now); yest.setDate(now.getDate() - 1);
   if (d.toDateString() === yest.toDateString()) return '昨天';
   const days = Math.floor((now.getTime() - d.getTime()) / 86400000);
+  if (days < 0) return formatDate(d);
   if (days < 30) return `${days}天前`;
   if (days < 365) return `${Math.floor(days / 30)}个月前`;
-  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  return formatDate(d);
 }
 
-/** 旧版 getTimeGroupLabel：同日 HH:mm / 昨天 HH:mm / <7天 M月D日 HH:mm / 否则本地日期 */
+/** 同日和昨天使用简写，其他分组显示完整日期和时间。 */
 export function timeGroupLabel(t: string): string {
   const d = new Date(t);
   if (Number.isNaN(d.getTime())) return '';
@@ -171,23 +173,10 @@ export function timeGroupLabel(t: string): string {
   if (d.toDateString() === now.toDateString()) return hm;
   const yest = new Date(now); yest.setDate(now.getDate() - 1);
   if (d.toDateString() === yest.toDateString()) return `昨天 ${hm}`;
-  const days = (now.getTime() - d.getTime()) / 86400000;
-  if (days < 7) return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
-  return d.toLocaleDateString();
+  return formatDateTime(d);
 }
 
-/** 旧版 formatNoticeTime：刚刚/分钟前/小时前/天前/M月D日(跨年加年) */
-export function formatNoticeTime(t: string): string {
-  const d = new Date(t);
-  if (Number.isNaN(d.getTime())) return '';
-  const diff = Date.now() - d.getTime();
-  if (diff < 60000) return '刚刚';
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`;
-  if (diff < 7 * 86400000) return `${Math.floor(diff / 86400000)}天前`;
-  const cross = d.getFullYear() !== new Date().getFullYear();
-  return `${cross ? `${d.getFullYear()}年` : ''}${d.getMonth() + 1}月${d.getDate()}日`;
-}
+export const formatNoticeTime = timeAgo;
 
 /** 旧版 localStorage 免打扰/置顶开关（键名保持一致，老用户数据不丢） */
 export function persistentMap(key: string) {

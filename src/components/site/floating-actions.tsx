@@ -82,7 +82,7 @@ export function FloatingActions({ content, onLike, onFavorite, onShare, onReport
             {it.icon}
             <span className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap bg-[#2b2f3a] px-3.5 py-2 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100', tooltipPos)}>{it.label}</span>
           </button>
-          {it.count != null ? <span className={cn('stat-num text-[11px] leading-none text-muted-foreground', it.active && 'text-primary')}>{formatCount(it.count)}</span> : null}
+          {it.count != null ? <span className={cn('stat-num text-xs leading-none text-muted-foreground', it.active && 'text-primary')}>{formatCount(it.count)}</span> : null}
         </div>
       ))}
       {showTop && !reading ? (

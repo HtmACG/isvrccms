@@ -2,7 +2,7 @@
 import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import Link from 'next/link';
-import { BadgeCheck, Bell, Camera, EyeOff, Flag, HardDrive, ShieldCheck, UserRound, X } from 'lucide-react';
+import { BadgeCheck, Bell, Camera, KeyRound, Mail, EyeOff, Flag, HardDrive, ShieldCheck, UserRound, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth-provider';
@@ -10,7 +10,7 @@ import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
+import { PreferenceRows } from './preference-rows';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/client';
 import { CloudDrivePanel } from '@/components/site/cloud-drive';
@@ -45,20 +45,6 @@ export function SettingsDialogProvider({ children }: { children: React.ReactNode
   );
 }
 
-const PRIVACY_ROWS: [string, string, string][] = [
-  ['hide_likes', '隐藏喜欢列表', '开启后其他人无法看到你喜欢的内容'],
-  ['hide_following', '隐藏关注列表', '开启后其他人无法看到你关注了谁'],
-  ['hide_followers', '隐藏粉丝列表', '开启后其他人无法看到你的粉丝'],
-  ['hide_favorites', '隐藏收藏列表', '开启后其他人无法在你的主页看到你的收藏'],
-  ['hide_status', '隐藏我的发布', '其他人无法在你的主页看到发布内容'],
-  ['limit_stranger_dm', '限制陌生人私信', '仅允许关注的人给你发私信'],
-];
-const NOTIFY_ROWS: [string, string, string][] = [
-  ['notify_message', '私信', '新私信与约稿沟通'],
-  ['notify_like', '点赞', '作品和动态收到新的喜欢'],
-  ['notify_comment', '评论与回复', '评论、回复和提及你的消息'],
-  ['notify_system', '系统消息', '账号安全与重要站内通知'],
-];
 type MenuItem = { key: string; name: string; icon: typeof HardDrive };
 const BASE_MENU: MenuItem[] = [
   { key: 'profile', name: '基本资料', icon: UserRound },
@@ -130,8 +116,8 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
   };
   const qqConfigured = Boolean(oauthQuery.data?.configured ?? site?.features.oauthQq);
   const qqBound = Boolean(oauthQuery.data?.bound);
-  const realnameStatus = Number((user as any)?.realname_status || 0);
-  const fieldLabel = 'mb-1.5 flex items-center justify-between text-[13px] font-medium';
+  const verified = user?.realnameVerified;
+  const fieldLabel = 'mb-1.5 flex items-center justify-between text-sm font-medium';
   const rowBtnCls = 'shrink-0';
   return (
     <>
@@ -143,7 +129,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
         >
           <DialogHeader className="sr-only"><DialogTitle>个人设置</DialogTitle><DialogDescription>修改个人资料、账户安全、隐私与通知偏好</DialogDescription></DialogHeader>
           <div className="flex min-h-0 flex-1" inert={saving}>
-            <aside className="scroll-thin w-[184px] shrink-0 overflow-y-auto border-r border-border bg-muted/60 px-3 py-5">
+            <aside className="scroll-thin w-[184px] shrink-0 overflow-y-auto bg-muted/60 px-3 py-5">
               <div className="mb-5 px-3">
                 <h2 className="text-[17px] font-semibold">个人设置</h2>
                 <p className="mt-1 break-all text-xs text-muted-foreground">UID {user.fur_id}</p>
@@ -157,14 +143,14 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex min-h-0 flex-1 flex-col">
-                <h3 ref={heading} tabIndex={-1} className="flex h-14 shrink-0 items-center border-b border-border px-7 text-base font-semibold outline-none">{menuItems.find(m => m.key === activeMenu)?.name}</h3>
-                <div key={activeMenu} className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                  <div className={`px-7 pb-5 [overflow-wrap:anywhere] ${activeMenu === 'privacy' || activeMenu === 'notify' ? 'pt-1' : 'space-y-4 pt-5'}`}>
+                <h3 ref={heading} tabIndex={-1} className="flex h-14 shrink-0 items-center px-7 text-base font-semibold outline-none">{menuItems.find(m => m.key === activeMenu)?.name}</h3>
+                <div key={activeMenu} className="scroll-thin [scrollbar-gutter:stable] min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  <div className={`pb-5 [overflow-wrap:anywhere] ${activeMenu === 'privacy' || activeMenu === 'notify' ? 'px-4 pt-1' : 'space-y-4 px-7 pt-5'}`}>
                   {activeMenu === 'profile' && (<>
                     <div className="flex items-center gap-4">
                       <UserAvatar user={{ ...user, avatar: form.avatar || user.avatar }} size={60} />
                       <div>
-                        <Button variant="outline" size="sm" onClick={() => setAvatarPickerOpen(true)}><Camera />更换头像</Button>
+                        <Button variant="secondary" size="sm" onClick={() => setAvatarPickerOpen(true)}><Camera />更换头像</Button>
                         <p className="mt-1.5 text-xs text-muted-foreground">支持裁切图片，上传大小不超过 {maxMb} MB</p>
                       </div>
                     </div>
@@ -206,45 +192,43 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                     </div>
                   </>)}
                   {activeMenu === 'account' && (<>
-                    <div className="rounded-md border border-border bg-muted/50 px-4">
+                    <div className="rounded-md bg-muted/50 px-4">
                       {([['UID', user.fur_id], ['用户名', user.username]] as const).map(([k, v]) => (
-                        <div key={k} className="flex items-center justify-between border-b border-border py-2.5 text-[13px] last:border-0"><span className="text-muted-foreground">{k}</span><span className="font-medium">{v}</span></div>
+                        <div key={k} className="flex items-center justify-between py-2.5 text-sm "><span className="text-muted-foreground">{k}</span><span className="font-medium">{v}</span></div>
                       ))}
                     </div>
-                    <div className="flex items-center gap-3.5 border-b border-border py-3.5">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-blue-50 dark:bg-blue-950"><img src="/old/email.svg" alt="" className="size-5" /></span>
-                      <div className="min-w-0 flex-1"><p className="text-[13px]">邮箱</p><span className="text-xs text-muted-foreground">{form.email || (qqBound ? '使用 QQ 注册，可绑定你的 QQ 邮箱' : '绑定邮箱后可用于登录和接收通知')}</span></div>
-                      <Button variant="outline" size="sm" className={rowBtnCls} onClick={() => setEmailOpen(true)}>{form.email ? '更换' : qqBound ? '绑定 QQ 邮箱' : '绑定'}</Button>
+                    <div className="flex items-center gap-3.5 py-1.5">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted"><Mail aria-hidden className="size-5" /></span>
+                      <div className="min-w-0 flex-1"><p className="text-sm">邮箱</p><span className="text-xs text-muted-foreground">{form.email || (qqBound ? '使用 QQ 注册，可绑定你的 QQ 邮箱' : '绑定邮箱后可用于登录和接收通知')}</span></div>
+                      <Button variant="secondary" size="sm" className={rowBtnCls} onClick={() => setEmailOpen(true)}>{form.email ? '更换' : qqBound ? '绑定 QQ 邮箱' : '绑定'}</Button>
                     </div>
-                    <div className="flex items-center gap-3.5 border-b border-border py-3.5">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-amber-50 dark:bg-amber-950"><img src="/old/login-password.svg" alt="" className="size-5" /></span>
-                      <div className="min-w-0 flex-1"><p className="text-[13px]">登录密码</p><span className="text-xs text-muted-foreground">定期修改密码有助于保护账号安全</span></div>
-                      <Button variant="outline" size="sm" className={rowBtnCls} onClick={() => setPwdOpen(true)}>修改</Button>
+                    <div className="flex items-center gap-3.5 py-1.5">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted"><KeyRound aria-hidden className="size-5" /></span>
+                      <div className="min-w-0 flex-1"><p className="text-sm">登录密码</p><span className="text-xs text-muted-foreground">定期修改密码有助于保护账号安全</span></div>
+                      <Button variant="secondary" size="sm" className={rowBtnCls} onClick={() => setPwdOpen(true)}>修改</Button>
                     </div>
-                    <div className="flex items-center gap-3.5 border-b border-border py-3.5">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-violet-50 dark:bg-violet-950"><img src="/old/realname-cert.svg" alt="" className="size-5" /></span>
+                    <div className="flex items-center gap-3.5 py-1.5">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted"><ShieldCheck aria-hidden className="size-5" /></span>
                       <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-2 text-[13px]">实名认证
-                          <span className={`chip ${realnameStatus === 2 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400' : realnameStatus === 1 ? 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400' : realnameStatus === 3 ? 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400' : 'bg-muted text-muted-foreground'}`}>
-                            {realnameStatus === 2 ? '已实名' : realnameStatus === 1 ? '审核中' : realnameStatus === 3 ? '已驳回' : '未开启'}
+                        <p className="flex items-center gap-2 text-sm">实名认证
+                          <span className="chip bg-muted text-secondary-foreground">
+                            {verified ? '已实名' : site?.features.realname ? '未实名' : '未开启'}
                           </span>
                         </p>
-                        <span className="text-xs text-muted-foreground">认证后可解锁全部功能，信息仅用于审核</span>
+                        <span className="text-xs text-muted-foreground">身份信息仅用于认证审核</span>
                       </div>
-                      {realnameStatus === 2 ? <Button variant="outline" size="sm" className={rowBtnCls} disabled>已认证</Button> : <Button asChild variant="outline" size="sm" className={rowBtnCls}><Link href="/settings/realname" onClick={close}>去认证</Link></Button>}
+                      {verified || !site?.features.realname ? null : <Button asChild variant="secondary" size="sm" className={rowBtnCls}><Link href="/settings/realname" onClick={close}>查看进度</Link></Button>}
                     </div>
-                    <p className="text-[13px] font-medium">社交账号绑定</p>
-                    <div className="flex items-center gap-3.5 py-3.5">
+                    <p className="text-sm font-medium">社交账号绑定</p>
+                    <div className="flex items-center gap-3.5 py-1.5">
                       <span className="grid size-10 shrink-0 place-items-center rounded-md bg-[#12b7f5]"><img src="/old/qq.svg" alt="" className="size-5" /></span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[13px]">QQ</p>
+                        <p className="text-sm">QQ</p>
                         <span className="text-xs text-muted-foreground">{qqBound ? '已绑定，可使用 QQ 快捷登录' : '绑定后可使用 QQ 快捷登录'}</span>
                       </div>
-                      {qqBound ? (
-                        <Button variant="outline" size="sm" className={rowBtnCls} disabled>已绑定</Button>
-                      ) : (
+                      {qqBound ? null : (
                         <Button
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           className={rowBtnCls}
                           disabled={!qqConfigured || oauthQuery.isLoading}
@@ -255,24 +239,14 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                       )}
                     </div>
                   </>)}
-                  {activeMenu === 'privacy' && PRIVACY_ROWS.map(([key, label, desc]) => (
-                    <div key={key} className="flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-0">
-                      <div className="min-w-0 flex-1"><p className="text-[13px]">{label}</p><span className="text-xs text-muted-foreground">{desc}</span></div>
-                      <Switch aria-label={label} checked={Boolean(form[key])} onCheckedChange={(v) => set(key, v ? 1 : 0)} />
-                    </div>
-                  ))}
-                  {activeMenu === 'notify' && NOTIFY_ROWS.map(([key, label, desc]) => (
-                    <div key={key} className="flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-0">
-                      <div className="min-w-0 flex-1"><p className="text-[13px]">{label}</p><span className="text-xs text-muted-foreground">{desc}</span></div>
-                      <Switch aria-label={label} checked={form[key] !== 0} onCheckedChange={(v) => notifySave(key, v ? 1 : 0)} />
-                    </div>
-                  ))}
+                  {activeMenu === 'privacy' && <PreferenceRows kind="privacy" form={form} onChange={set} />}
+                  {activeMenu === 'notify' && <PreferenceRows kind="notify" form={form} onChange={notifySave} />}
                   {activeMenu === 'storage' && <CloudDrivePanel />}
                   {activeMenu === 'cert' && <CreatorCertPanel onChanged={() => { void refresh(); }} />}
                   {activeMenu === 'reports' && (reports.data?.length ? reports.data.map((item) => (
                     <div key={item.id} className="rounded-md border border-border p-3.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[13px] font-medium">{item.reason}</span>
+                        <span className="text-sm font-medium">{item.reason}</span>
                         <span className={`chip inline-flex items-center gap-1 ${item.status === 0 ? 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400' : item.status === 2 ? 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400'}`}>
                           <i className="size-1.5 rounded-full bg-current" />{item.status === 0 ? '待受理' : item.status === 2 ? '已驳回' : '已处理'}
                         </span>
@@ -287,9 +261,9 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                 </div>
               </div>
               {activeMenu === 'profile' || activeMenu === 'privacy' || dirty ? (
-                <div className="flex shrink-0 justify-end gap-2.5 border-t border-border px-7 py-3">
+                <div className="flex shrink-0 justify-end gap-2.5 px-7 py-3">
                   {dirty && <span className="mr-auto self-center text-xs text-muted-foreground">尚未保存</span>}
-                  <Button variant="outline" className="min-w-20" onClick={() => requestLeave(close)}>取消</Button>
+                  <Button variant="secondary" className="min-w-20" onClick={() => requestLeave(close)}>取消</Button>
                   <Button className="min-w-20" onClick={save} disabled={saving || !dirty}>{saving ? '保存中…' : '保存'}</Button>
                 </div>
               ) : null}

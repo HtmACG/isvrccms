@@ -39,13 +39,13 @@ export function LeaveClient() {
         <div className="flex w-full max-w-lg flex-col items-center">
           <img src="/brand/small/stickers/guard.webp" alt="" className="h-40 w-auto select-none md:h-48" draggable={false} />
           <h1 className="mt-3 text-xl font-bold">即将离开{siteName}</h1>
-          <p className="mt-1.5 text-[13px] text-muted-foreground">接下来要去的是外部网站，临走前看一眼去向</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">接下来要去的是外部网站，临走前看一眼去向</p>
 
           <div className="mt-5 flex w-full items-center justify-center gap-1.5">
             <Globe className="size-4 shrink-0 text-primary" />
-            <span className="truncate text-[15px] font-semibold">{host}</span>
+            <span className="truncate text-base font-semibold">{host}</span>
           </div>
-          <p className="mt-1.5 w-full break-all font-mono text-[11px] leading-4 text-muted-foreground">{url}</p>
+          <p className="mt-1.5 w-full break-all font-mono text-xs leading-4 text-muted-foreground">{url}</p>
 
           <p className="mt-4 text-xs leading-6 text-muted-foreground">
             该链接非 {siteName} 官方链接，请注意甄别信息，保护个人账号及财产安全：别在陌生页面输入账号密码，凡是要求转账、充值、交保证金的，都是诈骗。

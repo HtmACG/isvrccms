@@ -122,7 +122,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
         <div className="min-w-0">
           <div className={cn('card-surface p-4 sm:p-5', reading && 'reading-card')}>
             {type === 'article' ? (
-              <nav aria-label="面包屑导航" data-reading-hide className="mb-3 flex min-w-0 items-center gap-1 border-b border-border pb-3 text-[12px] leading-5 text-muted-foreground">
+              <nav aria-label="面包屑导航" data-reading-hide className="mb-3 flex min-w-0 items-center gap-1 border-b border-border pb-3 text-xs leading-5 text-muted-foreground">
                 <Link href="/" className="inline-flex shrink-0 items-center py-1.5 -my-1.5 transition-colors hover:text-primary">首页</Link>
                 <ChevronRight className="size-3.5 shrink-0 opacity-55" strokeWidth={1.8} />
                 <Link href="/articles" className="inline-flex shrink-0 items-center py-1.5 -my-1.5 transition-colors hover:text-primary">文章</Link>
@@ -140,7 +140,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
               <>
                 <VideoPlayer src={content.video_url!} poster={content.cover || undefined} className="aspect-video w-full" />
                 <h1 className="mt-4 text-[18px] font-bold leading-7 sm:text-[20px]">{content.title}</h1>
-                <p className="stat-num mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+                <p className="stat-num mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1"><Eye className="size-3.5" />{formatCount(content.view_count)} 播放</span>
                   <span>·</span><span>{formatDate(content.published_at)}</span>
                   {content.ip_location ? <><span>·</span><span>IP属地：{content.ip_location}</span></> : null}
@@ -156,7 +156,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 </div>
                 <p className="text-xs text-muted-foreground">{isVideo ? (author?.bio || '创作者') : `${formatDate(content.published_at)}${content.ip_location ? ` · IP属地：${content.ip_location}` : ''}${content.location ? ` · ${content.location}` : ''}`}</p>
               </div>
-              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:relative max-md:h-7 max-md:shrink-0 max-md:rounded-md max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 max-md:bg-accent max-md:text-xs max-md:text-primary-ink" aria-pressed={!!author.followed} onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
+              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-xs max-md:relative max-md:h-7 max-md:shrink-0 max-md:rounded-md max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 max-md:bg-accent max-md:text-xs max-md:text-primary-ink" aria-pressed={!!author.followed} onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
               <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:grid max-md:size-11 max-md:shrink-0 max-md:place-items-center max-md:p-0 max-md:active:bg-muted" onClick={() => setReportOpen(true)} aria-label="更多操作"><MoreHorizontal className="size-4" /></button>
             </div>
             {!isVideo ? (
@@ -199,7 +199,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 )}
               </>
             ) : content.content ? (
-              <RichContent html={content.content} className="rich-text mt-3 text-[14px]" />
+              <RichContent html={content.content} className="rich-text mt-3 text-sm" />
             ) : null}
             {(content.tags?.length || content.category) ? (
               <div className="mt-4 flex flex-wrap gap-2">
@@ -212,7 +212,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
               {(site?.features.favorite !== false || content.favorited) && <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />}
               <ActionButton icon={<MessageCircle className="size-4" />} count={content.comment_count} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
               {(site?.features.share !== false) && <ActionButton icon={<Share2 className="size-4" />} count={content.share_count} label="分享" onClick={share} />}
-              {!isVideo ? <span className="stat-num ml-auto inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Eye className="size-3.5" />{formatCount(content.view_count)}</span> : null}
+              {!isVideo ? <span className="stat-num ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground"><Eye className="size-3.5" />{formatCount(content.view_count)}</span> : null}
             </div>
           </div>
           {/* 文章页脚：上一篇 / 下一篇（评论区上方），按发布时间相邻的公开文章 */}
@@ -257,7 +257,7 @@ function contentHref(content: Content) {
 
 function ActionButton({ icon, count, label, active, onClick }: { icon: React.ReactNode; count: number; label: string; active?: boolean; onClick: () => void }) {
   return (
-    <button aria-label={label} aria-pressed={active} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[12px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-[13px] max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
+    <button aria-label={label} aria-pressed={active} onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-sm max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
       {icon}{formatCount(count)}<span className="hidden sm:inline">{label}</span>
     </button>
   );
@@ -293,7 +293,7 @@ function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
           );
         })}
       </div>
-      <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground"><span>{total} 人参与{vote.deadline ? ` · ${formatDate(vote.deadline)} 截止` : ''}</span>{!voted ? <Button size="sm" onClick={submit}>投票</Button> : <span>已投票</span>}</div>
+      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground"><span>{total} 人参与{vote.deadline ? ` · ${formatDate(vote.deadline)} 截止` : ''}</span>{!voted ? <Button size="sm" onClick={submit}>投票</Button> : <span>已投票</span>}</div>
     </div>
   );
 }
@@ -393,15 +393,15 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
   };
   return (
     <section ref={comments} id="comments" className={className ?? 'card-surface mt-4 p-4 sm:p-5'}>
-      <div className="flex items-center gap-4 border-b border-border pb-3 max-md:min-h-12 max-md:pb-0">
-        <h2 className="text-[15px] font-semibold">评论<span className="stat-num ml-1.5 text-xs font-normal text-muted-foreground">{q.data?.total || 0}</span></h2>
+      <div className="flex items-center gap-4 pb-3 max-md:min-h-12 max-md:pb-0">
+        <h2 className="text-base font-semibold">评论<span className="stat-num ml-1.5 text-xs font-normal text-muted-foreground">{q.data?.total || 0}</span></h2>
         {enabled ? (
           <div className="seg-tabs ml-auto">
             {([['hot', '按热度'], ['new', '按时间']] as const).map(([k, label]) => (
               <button key={k} onClick={() => setSort(k)} data-active={sort === k} aria-pressed={sort === k}>{label}</button>
             ))}
           </div>
-        ) : <span className="ml-auto text-[11px] text-muted-foreground">已关闭评论</span>}
+        ) : <span className="ml-auto text-xs text-muted-foreground">已关闭评论</span>}
       </div>
       {enabled ? (
         user ? (
@@ -414,7 +414,7 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
                   <button type="button" aria-label="取消回复" disabled={sending} onClick={() => setReplyTo(null)} className="grid size-9 shrink-0 place-items-center"><X className="size-4" /></button>
                 </div>
               )}
-              <Textarea ref={taRef} readOnly={sending} maxLength={2000} value={value} onChange={onChange} placeholder={replyTo ? '写下你的回复…' : '说说你的想法，输入 @ 可以提醒小伙伴...'} className="min-h-20 border-0 bg-transparent px-3.5 py-2.5 text-[13px] shadow-none focus:ring-0" />
+              <Textarea ref={taRef} readOnly={sending} maxLength={2000} value={value} onChange={onChange} placeholder={replyTo ? '写下你的回复…' : '说说你的想法，输入 @ 可以提醒小伙伴...'} className="min-h-20 border-0 bg-transparent px-3.5 py-2.5 text-sm shadow-none focus:ring-0" />
               <div inert={sending} className="relative flex items-center gap-1 border-t border-border/60 px-2 py-1.5">
                 <button type="button" aria-label="插入表情" aria-expanded={picker} title="表情" onClick={(e) => { setPickerPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setPicker((v) => !v); setMention(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', picker && 'bg-accent text-primary')}><SmilePlus className="size-4" /></button>
                 <button type="button" aria-label="艾特成员" aria-expanded={mention} title="@ 粉丝或关注的人" onClick={(e) => { mentionInput.current = false; setMentionQuery(''); setMentionPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setMention((v) => !v); setPicker(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', mention && 'bg-accent text-primary')}><AtSign className="size-4" /></button>
@@ -426,11 +426,11 @@ export function CommentSection({ contentId, enabled, className, onPosted }: { on
             </div>
           </div>
         ) : (
-          <div className="comment-guest mt-4 rounded-lg border border-border bg-muted/40 px-4 py-8 text-center">
-            <p className="text-[13px] font-medium text-foreground/80">登录后参与评论</p>
-            <div className="mt-3 flex items-center justify-center gap-3 max-md:mt-0 max-md:gap-2">
-              <Button variant="outline" size="sm" className="h-9 w-28" onClick={() => openLogin()}>登录</Button>
-              <Button size="sm" className="h-9 w-28" onClick={() => openLogin(undefined, 'register')}>快速注册</Button>
+          <div className="comment-guest flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 px-4 py-3">
+            <p className="text-sm text-secondary-foreground">登录后参与评论</p>
+            <div className="flex items-center gap-2">
+              <Button size="sm" onClick={() => openLogin()}>登录</Button>
+              <Button variant="ghost" size="sm" onClick={() => openLogin(undefined, 'register')}>快速注册</Button>
             </div>
           </div>
         )
@@ -473,12 +473,12 @@ function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment;
         <UserAvatar user={comment.user} size={depth > 0 ? 24 : 32} link badges />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className={cn('min-w-0 truncate font-medium', depth > 0 ? 'text-[11px]' : 'text-xs')}>{comment.user?.nickname}</span>
+            <span className={cn('min-w-0 truncate font-medium', depth > 0 ? 'text-xs' : 'text-xs')}>{comment.user?.nickname}</span>
             {comment.is_author ? <span title="作者" aria-label="作者" className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground"><PenLine className="size-3" /></span> : null}
             {floor ? <span className="stat-num ml-auto whitespace-nowrap text-[10px] text-muted-foreground">#{floor}</span> : null}
           </div>
-          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-[13px] leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 text-primary">回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 text-primary">回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span className="stat-num">{timeAgo(comment.created_at)}</span>
             {comment.ip_location ? <span>IP属地：{comment.ip_location}</span> : null}
             {(site?.features.like !== false || liked) && <button aria-pressed={!!liked} disabled={liking} onClick={like} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1', liked && 'text-primary')}><Heart className={cn('size-3', liked && 'fill-current')} />{count || '赞'}</button>}
@@ -519,7 +519,7 @@ export function ReportDialog({ open, onOpenChange, targetId, targetType = 'conte
               role="radio"
               aria-checked={reason === r}
               onClick={() => setReason(r)}
-              className={cn('flex w-full items-center gap-3 border-b border-border/60 px-4 py-2.5 text-left text-[13px] transition-colors last:border-b-0 active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none', reason === r ? 'font-medium text-primary' : 'text-foreground/80')}
+              className={cn('flex w-full items-center gap-3 border-b border-border/60 px-4 py-2.5 text-left text-sm transition-colors last:border-b-0 active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none', reason === r ? 'font-medium text-primary' : 'text-foreground/80')}
             >
               <span className={cn('grid size-4 shrink-0 place-items-center rounded-full border transition-colors', reason === r ? 'border-primary' : 'border-muted-foreground/40')}>
                 {reason === r ? <span className="size-2 rounded-full bg-primary" /> : null}
@@ -529,7 +529,7 @@ export function ReportDialog({ open, onOpenChange, targetId, targetType = 'conte
           ))}
         </div>
         <div className="px-4 pb-3">
-          <label htmlFor="report-detail" className="text-[11px] text-muted-foreground">补充说明（选填）</label>
+          <label htmlFor="report-detail" className="text-xs text-muted-foreground">补充说明（选填）</label>
           <textarea
             id="report-detail"
             value={detail}

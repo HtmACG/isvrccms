@@ -10,7 +10,7 @@ import { AtSign, Bell, Heart, Mail, Megaphone, MessageCircle, MonitorSmartphone,
 import { UserAvatar } from '@/components/user-avatar';
 import { useSite } from '@/components/site-provider';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown';
-import { cn } from '@/lib/utils';
+import { cn, timeAgo } from '@/lib/utils';
 import { AVATAR_WIDTHS, MEDIA_WIDTHS, thumbSrcSet } from '@/lib/thumb';
 import { ACTION_TEXT, INTERACTION_CATS, loginGeoRows, loginLocationSummary, loginPayload } from '@/components/site/notice-groups';
 
@@ -24,15 +24,6 @@ const CAT_COLOR: Record<string, string> = {
   system: 'text-muted-foreground', announcement: 'text-muted-foreground',
 };
 
-const relTime = (t: string) => {
-  const diff = Date.now() - new Date(t).getTime();
-  if (diff < 60_000) return '刚刚';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}分钟前`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}小时前`;
-  if (diff < 7 * 86_400_000) return `${Math.floor(diff / 86_400_000)}天前`;
-  const d = new Date(t);
-  return `${d.getMonth() + 1}月${d.getDate()}日`;
-};
 
 export function NoticeRow({ n, dense = false, onOpen, onDelete }: {
   n: any;
@@ -82,10 +73,10 @@ export function NoticeRow({ n, dense = false, onOpen, onDelete }: {
       )}
       <div className="min-w-0 flex-1">
         {lp && !dense ? (
-          <div className="rounded-md border border-border bg-card p-2.5 shadow-xs">
-            <p className="flex items-center gap-1.5 text-[12px] font-semibold"><span className="min-w-0 flex-1 truncate">登录操作通知</span><span className="stat-num shrink-0 text-[10px] font-normal text-muted-foreground">{relTime(n.created_at)}</span></p>
-            <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">你的账号在新设备或平台登录成功，如非本人操作，请及时修改密码（密码修改成功，全平台清空登录态）</p>
-            <dl className="mt-1.5 space-y-0.5 text-[11px]">
+          <div className="rounded-lg bg-muted/60 p-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold"><span className="min-w-0 flex-1 truncate">登录操作通知</span><span className="stat-num shrink-0 text-xs font-normal text-muted-foreground">{timeAgo(n.created_at)}</span></p>
+            <p className="mt-0.5 text-xs leading-4 text-muted-foreground">你的账号在新设备或平台登录成功，如非本人操作，请及时修改密码（密码修改成功，全平台清空登录态）</p>
+            <dl className="mt-1.5 space-y-0.5 text-xs">
               <div className="flex gap-2"><dt className="w-16 shrink-0 text-muted-foreground">设备/平台</dt><dd className="truncate">{lp.device}</dd></div>
               <div className="flex gap-2"><dt className="w-16 shrink-0 text-muted-foreground">登录方式</dt><dd className="truncate">{lp.method}</dd></div>
               {loginGeoRows(lp).map((row) => (
@@ -93,11 +84,11 @@ export function NoticeRow({ n, dense = false, onOpen, onDelete }: {
               ))}
               <div className="flex gap-2"><dt className="w-16 shrink-0 text-muted-foreground">登录时间</dt><dd className="truncate">{lp.time}</dd></div>
             </dl>
-            <p className="mt-1.5 text-[11px] text-primary">查看详情 →</p>
+            <p className="mt-1.5 text-xs text-primary">查看详情 →</p>
           </div>
         ) : (
           <>
-            <p className={cn('flex items-center gap-1.5 leading-5', dense ? 'text-[12px]' : 'text-[13px]')}>
+            <p className={cn('flex items-center gap-1.5 leading-5', dense ? 'text-xs' : 'text-sm')}>
               <span className={cn('min-w-0 flex-1 truncate', dense && !n.is_read && 'font-medium')}>
                 {lp ? '登录操作通知' : interaction ? (
                   <><b className="font-medium">{n.actor?.nickname}</b> <span className="text-muted-foreground">{ACTION_TEXT[n.category] || n.title || '与你互动'}</span></>
@@ -105,13 +96,13 @@ export function NoticeRow({ n, dense = false, onOpen, onDelete }: {
                   <>{n.title ? <b className="mr-1 font-medium">{n.title}</b> : null}{n.content}</>
                 )}
               </span>
-              <span className="stat-num shrink-0 text-[10px] text-muted-foreground">{relTime(n.created_at)}</span>
+              <span className="stat-num shrink-0 text-xs text-muted-foreground">{timeAgo(n.created_at)}</span>
               {!dense && interaction && !n.is_read ? <span className="size-1.5 shrink-0 rounded-full bg-primary" /> : null}
             </p>
             {lp ? (
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{loginLocationSummary(lp)}</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{loginLocationSummary(lp)}</p>
             ) : n.preview && !(n.category === 'like' && thumb) ? (
-              <p className={cn('mt-0.5 truncate text-[11px] text-muted-foreground', !dense && 'rounded-md bg-muted/60 px-2 py-1')}>{n.preview}</p>
+              <p className={cn('mt-0.5 truncate text-xs text-muted-foreground', !dense && 'rounded-md bg-muted/60 px-2 py-1')}>{n.preview}</p>
             ) : null}
           </>
         )}
