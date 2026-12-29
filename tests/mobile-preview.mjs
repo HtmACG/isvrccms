@@ -114,7 +114,26 @@ try {
   await $(grip).waitFor({state:'hidden'});
   await p.getByRole('button',{name:'加载更多'}).tap();
   await $('.feed-list article:nth-of-type(12)').waitFor();
-  assert.equal(await p.locator('.feed-list article').count(),12);
+  const cards = p.locator('.feed-list article');
+  // 兼容最初的 12 篇样例和扩展后的 24 篇样例。
+  if (await cards.count() === 20) {
+    await p.getByRole('button',{name:'加载更多'}).tap();
+    await $('.feed-list article:nth-of-type(24)').waitFor();
+    assert.equal(await cards.count(), 24);
+    const title = $('.post-card h2');
+    for (const width of [320, 390, 430]) {
+      await p.setViewportSize({width,height:844});
+      await noOverflow();
+      assert.ok(await title.evaluate(el => el.innerText.length >= 40 &&
+        el.clientHeight >= 2 * parseFloat(getComputedStyle(el).lineHeight) &&
+        (innerWidth !== 390 || el.clientHeight === 2 * parseFloat(getComputedStyle(el).lineHeight)) &&
+        el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
+      ), '长标题必须完整换行');
+    }
+    await p.setViewportSize({width:390,height:844});
+  } else {
+    assert.equal(await cards.count(), 12);
+  }
   const post = await $('.post-card h2').evaluate(h => h.closest('a').pathname);
   await p.goto(post);
   await $('button[aria-label="预览配图 3"] img').waitFor();
