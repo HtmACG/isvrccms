@@ -1,7 +1,12 @@
 <!-- 纵向布局 -->
 <template>
   <el-container class="layout">
-    <el-aside>
+    <el-drawer v-if="isNarrow" v-model="drawer" title="导航" direction="ltr" size="min(82vw, 290px)" append-to-body>
+      <el-menu :default-active="activeMenu" :unique-opened="accordion" @select="drawer = false">
+        <SubMenu :menu-list="menuList" />
+      </el-menu>
+    </el-drawer>
+    <el-aside v-else>
       <div class="aside-box" :style="{ width: isCollapse ? '65px' : '210px' }">
         <div class="logo flx-center">
           <img class="logo-img" src="@/assets/images/logo.png" alt="logo" />
@@ -25,7 +30,8 @@
     </el-aside>
     <el-container>
       <el-header>
-        <ToolBarLeft />
+        <el-button v-if="isNarrow" class="mobile-menu" text :icon="Expand" aria-label="打开导航" @click="drawer = true" />
+        <ToolBarLeft v-else />
         <ToolBarRight />
       </el-header>
       <Main />
@@ -34,7 +40,8 @@
 </template>
 
 <script setup lang="ts" name="layoutVertical">
-import { computed, onMounted, ref } from "vue";
+import { Expand } from "@element-plus/icons-vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import { useNarrow } from "@/hooks/useNarrow";
@@ -66,16 +73,36 @@ const accordion = computed(() => globalStore.accordion);
 const menuList = computed(() => authStore.showMenuListGet);
 const activeMenu = computed(() => (route.meta.activeMenu ? route.meta.activeMenu : route.path) as string);
 
-/**
- * 窄屏自动折叠侧栏。
- * 不写回 globalStore，因为那个 store 会持久化到 localStorage —— 手机上折一次，
- * 回桌面就一直是折叠态。这里与用户手动折叠做「或」运算：
- * 窄屏一定折叠，宽屏仍尊重用户自己的选择。
- */
 const { isNarrow } = useNarrow();
-const isCollapse = computed(() => globalStore.isCollapse || isNarrow.value);
+const isCollapse = computed(() => globalStore.isCollapse);
+const drawer = ref(false);
+watch([isNarrow, () => route.fullPath], () => { drawer.value = false; });
 </script>
 
 <style scoped lang="scss">
 @use "./index";
+.mobile-menu {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+@media (max-width: 768px) {
+  .layout {
+    height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    box-sizing: border-box;
+  }
+  .el-container .el-header { padding: 0 5px; }
+  .layout :deep(.el-main) { padding: 8px; }
+  .layout :deep(.tool-bar-ri) { padding-right: 3px; }
+  .layout :deep(.header-icon > *) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: clamp(36px, 11vw, 44px);
+    min-height: 44px;
+    margin: 0;
+  }
+}
 </style>

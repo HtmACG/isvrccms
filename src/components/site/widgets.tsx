@@ -1,4 +1,5 @@
 'use client';
+import { contentHref } from '@/lib/content-path';
 import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
@@ -119,10 +120,6 @@ function Shell({ title, icon, extra, children, className, bodyClassName, loading
       <div className={bodyClassName}>{children}</div>
     </div>
   );
-}
-
-function contentHref(item: Content) {
-  return item.type === 'article' ? `/article/${item.slug || item.id}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? `/video/${item.id}` : `/detail/${item.id}`;
 }
 
 /* ---------------------------------- 搜索 ---------------------------------- */

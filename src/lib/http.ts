@@ -182,11 +182,15 @@ export async function hasPerm(user: SessionUser | null, perm: string | string[])
 }
 
 export async function menuPermissions(user: SessionUser, modules: string[]) {
-  if (user.adminPending) return [];
-  if (['super', 'admin'].includes(user.role)) return ['*'];
+  const actions = ['review', 'edit', 'delete'];
+  if (user.adminPending) return { permissions: [], contentActions: [] };
+  if (['super', 'admin'].includes(user.role)) return { permissions: ['*'], contentActions: actions };
   const role = await one<{ permissions: unknown }>('SELECT permissions FROM admin_roles WHERE id=? AND status=1', [user.admin_role_id]);
   const grants = normalizePermissionList(role?.permissions).flatMap(expandGrant);
-  return [...new Set(['overview', ...modules.filter(m => grants.some(g => grantCovers(m + ':view', g)))])];
+  return {
+    permissions: [...new Set(['overview', ...modules.filter(m => grants.some(g => grantCovers(m + ':view', g)))])],
+    contentActions: actions.filter(action => grants.some(g => grantCovers('content:' + action, g))),
+  };
 }
 
 export async function requireSuper(request: NextRequest) {

@@ -8,7 +8,7 @@ import { query, one, execute, withTransaction } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { requireAdmin, requireSuper, hasPerm, menuPermissions, fail, ok, ApiError, pageParams, clientIp } from '@/lib/http';
 import { contentFromRow, contentSelect, hydrateTags } from '@/lib/content';
-import { manageContent } from '@/lib/content-service';
+import { deletionRevision, manageContent } from '@/lib/content-service';
 import { auditDetail } from '@/lib/audit-detail';
 import { audit, notify } from '@/lib/audit';
 import { grantCreatorBenefits } from '@/lib/creator';
@@ -116,9 +116,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       if (type && type !== 'all') { where.push('c.type=?'); args.push(type); }
       if (q) { where.push('(c.title LIKE ? OR u.nickname LIKE ?)'); args.push(`%${escapeLike(q)}%`, `%${escapeLike(q)}%`); }
       const whereSql = where.join(' AND ');
-      const rows = await query<any>(`${contentSelect} WHERE ${whereSql} ORDER BY c.created_at DESC LIMIT ? OFFSET ?`, [...args, limit, offset]);
+      // 队列与回收站只取定位、操作和展示所需字段。内容管理仍可勾选并导出全文。
+      const queue = url.searchParams.get('projection') === 'queue';
+      const select = queue
+        ? `SELECT c.id,c.title,c.type,c.slug,c.revision,c.status,c.scheduled_at,c.created_at,c.deleted_at,c.is_pinned,c.is_featured,
+            u.nickname FROM contents c JOIN users u ON u.id=c.user_id`
+        : contentSelect;
+      const sort = resource === 'recycle' ? 'c.deleted_at' : 'c.created_at';
+      const rows = await query<any>(`${select} WHERE ${whereSql} ORDER BY ${sort} DESC,c.id DESC LIMIT ? OFFSET ?`, [...args, limit, offset]);
       const count = await one<{ c: number }>(`SELECT COUNT(*) c FROM contents c JOIN users u ON u.id=c.user_id WHERE ${whereSql}`, args);
-      const items = await hydrateTags(rows.map(contentFromRow));
+      const items = queue
+        ? rows.map(({nickname, scheduled_at, ...row}) => ({...row, author: {nickname}, scheduled_at: scheduled_at ? new Date(scheduled_at).toISOString() : null}))
+        : await hydrateTags(rows.map(contentFromRow));
       return ok({ items, pagination: { page, limit, total: count?.c || 0, totalPages: Math.max(1, Math.ceil((count?.c || 0) / limit)) } });
     }
     if (resource === 'users') {
@@ -241,7 +250,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === 'announcements') return ok(await query('SELECT * FROM announcements ORDER BY id DESC'));
     if (resource === 'profile') {
       const profile = publicUser(await one('SELECT * FROM users WHERE id=?', [admin.id]), true);
-      return ok({ ...profile, permissions: await menuPermissions(admin, [...Object.values(PERM), 'cache']), twoFactor: await admin2FAProfileState(request, admin) });
+      return ok({ ...profile, ...await menuPermissions(admin, [...Object.values(PERM), 'cache']), twoFactor: await admin2FAProfileState(request, admin) });
     }
     throw new ApiError(404, '接口不存在', 'not_found');
   } catch (error) { return fail(error); }
@@ -328,9 +337,9 @@ async function handlePost(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (resource === 'recycle') {
       const id = Number(body.id);
-      if (body.action !== 'restore' || !Number.isSafeInteger(id) || id <= 0) throw new ApiError(400, '回收站操作无效');
-      const restored = await execute("UPDATE contents SET revision=revision+1,deleted_at=NULL,status='draft',scheduled_at=NULL,published_at=NULL,is_pinned=0,is_featured=0 WHERE id=? AND deleted_at IS NOT NULL", [id]);
-      if (!restored.affectedRows) throw new ApiError(409, '内容不在回收站');
+      if (body.action !== 'restore' || !Number.isSafeInteger(id) || id <= 0 || (body.revision !== undefined && !Number.isSafeInteger(body.revision))) throw new ApiError(400, '回收站操作无效');
+      const restored = await execute("UPDATE contents SET revision=revision+1,deleted_at=NULL,status='draft',scheduled_at=NULL,published_at=NULL,is_pinned=0,is_featured=0 WHERE id=? AND deleted_at IS NOT NULL AND revision=COALESCE(?,revision)", [id,body.revision ?? null]);
+      if (!restored.affectedRows) throw new ApiError(409, '回收站记录已变化，请刷新后重试');
       await audit(request, admin.id, 'content.restore', 'content', id);
       return ok({ id }, '已恢复为草稿');
     }
@@ -634,8 +643,8 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
     }
     if (resource === 'contents' && id) {
       if (!/^[1-9][0-9]*$/.test(id)) throw new ApiError(400, '无效编号');
-      const changed = await execute("UPDATE contents SET revision=revision+1,review_required=IF(status='offline',1,review_required),scheduled_at=NULL,deleted_at=NOW(),status='offline' WHERE id=? AND deleted_at IS NULL", [id]);
-      if (!changed.affectedRows) throw new ApiError(409, '内容不存在或已删除');
+      const changed = await execute("UPDATE contents SET revision=revision+1,review_required=IF(status='offline',1,review_required),scheduled_at=NULL,deleted_at=NOW(),status='offline' WHERE id=? AND deleted_at IS NULL AND revision=COALESCE(?,revision)", [id,deletionRevision(request)]);
+      if (!changed.affectedRows) throw new ApiError(409, '稿件已变化，请刷新后重试');
       await audit(request, admin.id, 'content.delete', 'content', Number(id));
       return ok({ id }, '已移入回收站');
     }
@@ -659,14 +668,14 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
     if (resource === 'cert-templates' && id) { await execute('DELETE FROM cert_templates WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'recycle' && id) {
       if (!/^[1-9][0-9]*$/.test(id)) throw new ApiError(400, '无效编号');
-      const deleted = await execute(`DELETE FROM contents WHERE id=? AND deleted_at IS NOT NULL
+      const deleted = await execute(`DELETE FROM contents WHERE id=? AND deleted_at IS NOT NULL AND revision=COALESCE(?,revision)
         AND NOT EXISTS (SELECT 1 FROM comments WHERE content_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM votes WHERE content_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM favorites WHERE content_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM content_tags WHERE content_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM view_history WHERE content_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM reports WHERE target_type='content' AND target_id=contents.id)
-        AND NOT EXISTS (SELECT 1 FROM likes WHERE target_type='content' AND target_id=contents.id)`, [id]);
+        AND NOT EXISTS (SELECT 1 FROM likes WHERE target_type='content' AND target_id=contents.id)`, [id,deletionRevision(request)]);
       if (!deleted.affectedRows) throw new ApiError(409, '内容不在回收站或仍有关联记录');
       await audit(request, admin.id, 'content.purge', 'content', Number(id));
       return ok({ id }, '已彻底删除');

@@ -118,6 +118,7 @@ function NotePanel({ id }: { id: number }) {
     return <DetailError compact error={detail.error} retry={() => void detail.refetch()} login={() => openLogin()} />;
   }
   const author = content.author;
+  const published = content.status === 'published';
   const loginNext = () => openLogin();
   const act = async (action: 'like' | 'favorite') => {
     if (!user) return loginNext();
@@ -181,7 +182,7 @@ function NotePanel({ id }: { id: number }) {
           ) : null}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <h1 className="text-[17px] font-bold leading-7">{content.title || '未命名图文'}</h1>
+          <h1 className="text-[17px] font-semibold leading-7 [overflow-wrap:anywhere]">{content.title || '未命名图文'}</h1>
           {content.content ? <RichContent html={content.content} className="rich-text mt-2 !text-[13.5px] !leading-7" /> : null}
           {(content.category || content.tags?.length) ? (
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -190,15 +191,15 @@ function NotePanel({ id }: { id: number }) {
             </div>
           ) : null}
           <p className="stat-num mt-3 text-xs text-muted-foreground">
-            {formatDate(content.published_at || content.created_at)}
+            {published && content.published_at ? formatDate(content.published_at) : '创建于 ' + formatDate(content.created_at)}
             {content.ip_location ? ` · IP属地：${content.ip_location}` : ''}
             {content.location ? ` · ${content.location}` : ''}
           </p>
-          <div className="mt-4 border-t border-border">
+          {published && <div className="mt-4 border-t border-border">
             <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} modal />
-          </div>
+          </div>}
         </div>
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
+        {published && <div className="flex shrink-0 items-center gap-2.5 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
           {(site?.features.like !== false || content.liked) && <button onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors', content.liked ? 'bg-accent text-primary' : 'bg-muted hover:text-primary')} aria-label="喜欢">
             <Heart className={cn('size-[18px]', content.liked && 'fill-current')} />{formatCount(content.like_count)}
           </button>}
@@ -214,7 +215,7 @@ function NotePanel({ id }: { id: number }) {
           <button onClick={() => setReportOpen(true)} className="inline-flex items-center p-1.5 transition-colors hover:text-primary" aria-label="举报">
             <Flag className="size-4" />
           </button>
-        </div>
+        </div>}
         <ReportDialog open={reportOpen} onOpenChange={setReportOpen} targetId={content.id} />
       </div>
     </>

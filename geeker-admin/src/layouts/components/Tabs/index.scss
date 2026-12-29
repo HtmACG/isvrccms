@@ -33,6 +33,15 @@
         .el-tabs__nav-wrap {
           position: absolute;
           width: calc(100% - 70px);
+          @media (max-width: 600px) {
+            .el-tabs__nav-scroll { container-type: inline-size; }
+            .el-tabs__item {
+              width: 50cqi;
+              padding: 0 4px;
+              font-size: 13px;
+            }
+            .el-tabs__item .is-icon-close { width: 14px; margin-left: 4px; }
+          }
           .el-tabs__nav {
             display: flex;
             border: none;

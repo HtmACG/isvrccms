@@ -1,4 +1,4 @@
-import { computed, reactive, toRefs } from "vue";
+import { computed, reactive, ref, toRefs } from "vue";
 
 import { Table } from "./interface";
 
@@ -55,25 +55,35 @@ export const useTable = (
    * @description 获取表格数据
    * @return void
    * */
-  const getTableList = async () => {
+  let generation = 0;
+  const pending = ref(false);
+  const failure = ref<"denied" | "error" | null>(null);
+  const getTableList = async (): Promise<void> => {
     if (!api) return;
+    const current = ++generation;
+    pending.value = true;
+    failure.value = null;
     try {
-      // 先把初始化参数和分页参数放到总参数里面
       Object.assign(state.totalParam, initParam, isPageable ? pageParam.value : {});
       let { data } = await api({ ...state.searchInitParam, ...state.totalParam });
-      if (dataCallBack) {
-        data = dataCallBack(data);
-      }
-
-      state.tableData = isPageable ? data.list : data;
-      // 解构后台返回的分页数据 (如果有分页更新分页信息)
+      if (current !== generation) return;
+      if (dataCallBack) data = dataCallBack(data);
       if (isPageable) {
+        const last = Math.max(1, Math.ceil(data.total / state.pageable.pageSize));
+        if (state.pageable.pageNum > last) {
+          state.pageable.pageNum = last;
+          return getTableList();
+        }
         state.pageable.total = data.total;
       }
-    } catch (error) {
-      if (requestError) {
-        requestError(error);
-      }
+      state.tableData = isPageable ? data.list : data;
+    } catch (error: any) {
+      if (current !== generation) return;
+      state.tableData = [];
+      failure.value = error?.code === 403 ? "denied" : "error";
+      requestError?.(error);
+    } finally {
+      if (current === generation) pending.value = false;
     }
   };
 
@@ -134,12 +144,15 @@ export const useTable = (
    * @return void
    * */
   const handleCurrentChange = (val: number) => {
+    if (state.pageable.pageNum === val) return;
     state.pageable.pageNum = val;
     getTableList();
   };
 
   return {
     ...toRefs(state),
+    pending,
+    failure,
     getTableList,
     search,
     reset,

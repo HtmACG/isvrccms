@@ -1,3 +1,4 @@
+import { contentHref } from '@/lib/content-path';
 import { visibilityWhere } from '@/lib/content';
 import { query } from '@/lib/db';
 import { getSettings, siteInfo } from '@/lib/settings';
@@ -14,8 +15,6 @@ export async function GET() {
       `SELECT id,type,slug,title,summary,published_at,created_at FROM contents c WHERE c.status='published' AND c.deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY COALESCE(published_at,created_at) DESC LIMIT 20`,
     );
   } catch { /* db unavailable: empty feed */ }
-  const path = (r: { id: number; type: string; slug: string }) =>
-    r.type === 'work' ? `/work/${r.id}` : r.type === 'video' ? `/video/${r.id}` : r.type === 'article' ? `/article/${r.slug || r.id}` : `/detail/${r.id}`;
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
@@ -26,8 +25,8 @@ export async function GET() {
 <atom:link href="${BASE}/rss.xml" rel="self" type="application/rss+xml"/>
 ${items.map((r) => `<item>
 <title>${esc(r.title || '未命名内容')}</title>
-<link>${esc(BASE)}${esc(path(r))}</link>
-<guid isPermaLink="true">${BASE}${esc(path(r))}</guid>
+<link>${esc(BASE)}${esc(contentHref(r))}</link>
+<guid isPermaLink="true">${BASE}${esc(contentHref(r))}</guid>
 <description>${esc(r.summary || '')}</description>
 <pubDate>${new Date(r.published_at || r.created_at).toUTCString()}</pubDate>
 </item>`).join('\n')}

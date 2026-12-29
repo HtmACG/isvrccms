@@ -1,3 +1,4 @@
+import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import type { NextRequest } from 'next/server';
 import { execute, one } from './db';
 import { auditDetail } from './audit-detail';
@@ -19,9 +20,12 @@ export async function notify(input: {
   link?: string;
   targetType?: string;
   targetId?: number;
-}): Promise<number> {
+}, conn?: PoolConnection): Promise<number> {
   if (!input.userId || input.userId === input.actorId) return 0;
-  const result = await execute(
+  const insert = conn
+    ? async (sql: string, params: any[]) => (await conn.execute<ResultSetHeader>(sql, params))[0]
+    : execute;
+  const result = await insert(
     'INSERT INTO notifications (user_id, actor_id, category, title, content, preview, link, target_type, target_id) VALUES (?,?,?,?,?,?,?,?,?)',
     [
       input.userId,

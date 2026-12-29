@@ -21,10 +21,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (row.status !== 'published' && !privileged) throw new ApiError(404, '内容不存在', 'not_found');
     // 可见性：私密/仅关注者内容对无关访客按不存在处理
     if (!preview && !(await canViewContent(row, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
-    // 草稿仅供续写和预览。增加浏览量也会触发 updated_at 自动更新，打乱草稿顺序。
-    const recordView = row.status !== 'draft';
+    // 审核和未发布稿件只读，不消耗正式阅读的去重名额，也不改变编辑时间。
+    const recordView = row.status === 'published' && !preview;
     const bumped = recordView && !(await seenToday(`view:${viewer?.id || clientIp(request)}:${row.id}`));
-    if (bumped) await execute('UPDATE contents SET view_count=view_count+1 WHERE id=?', [row.id]);
+    if (bumped) await execute('UPDATE contents SET view_count=view_count+1,updated_at=updated_at WHERE id=? AND status=\'published\' AND deleted_at IS NULL', [row.id]);
     if (recordView && viewer) await execute('INSERT INTO view_history (user_id,content_id,viewed_at) VALUES (?,?,NOW()) ON DUPLICATE KEY UPDATE viewed_at=NOW()', [viewer.id, row.id]);
     const item = contentFromRow({ ...row, view_count: (row.view_count || 0) + (bumped ? 1 : 0) });
     await hydrateTags([item]);
@@ -72,7 +72,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     const { id } = await params;
     const viewer = await currentUser(request);
-    const preview = request.nextUrl.searchParams.get('preview') === '1' && await hasPerm(viewer, ['content:view', 'content:review']);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
     if (!/^[1-9][0-9]*$/.test(id)) throw new ApiError(400,'编辑需要稿件编号');
     return ok(await editContent(request, viewer, Number(id), await request.json()), '保存成功');
@@ -83,7 +82,6 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   try {
     const { id } = await params;
     const viewer = await currentUser(request);
-    const preview = request.nextUrl.searchParams.get('preview') === '1' && await hasPerm(viewer, ['content:view', 'content:review']);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
     const result = await deleteContent(request, viewer, id, 'web');
     return ok({ id: result.id }, '已删除');

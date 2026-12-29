@@ -14,7 +14,7 @@ p.on('dialog', dialog => dialog.accept());
 await p.addInitScript(() => localStorage.setItem('isvrc_agreement_v1', '1'));
 const user = { id: 97, fur_id: 23018, nickname: '林间小鹿', role: 'creator', status: 1 };
 const author = { ...user, id: 98, fur_id: 23019, nickname: '湖边写生'.repeat(7) };
-const content = { id: 21, type: 'post', title: '画一幅湖边的晚霞', content: '薄雾刚散。', author,
+const content = { id: 21, type: 'post', status: 'published', title: '画一幅湖边的晚霞', content: '薄雾刚散。', author,
   images: [], liked: false, favorited: false, like_count: 3, favorite_count: 1, allow_comment: true,
   comment_count: 1, published_at: '2026-01-01' };
 const comments = [{ id: 11, content: '喜欢这里的光影', user: author, created_at: '2026-01-02' }];

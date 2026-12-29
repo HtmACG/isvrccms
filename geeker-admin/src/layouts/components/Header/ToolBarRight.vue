@@ -45,14 +45,18 @@ const username = computed(() => userStore.userInfo.name);
     }
   }
   .username {
+    max-width: 10em;
     margin: 0 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 15px;
     color: var(--el-header-text-color);
   }
 }
 
 /* 窄屏：收起用户名、压缩图标间距，让工具条能塞进手机宽度 */
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .tool-bar-ri {
     flex: 0 0 auto;
     padding-right: 8px;

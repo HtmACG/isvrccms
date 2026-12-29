@@ -1,7 +1,7 @@
 <template>
   <div class="tabs-box">
     <div class="tabs-menu">
-      <el-tabs v-model="tabsMenuValue" type="card" @tab-click="tabClick" @tab-remove="tabRemove">
+      <el-tabs ref="tabs" v-model="tabsMenuValue" type="card" @tab-click="tabClick" @tab-remove="tabRemove">
         <el-tab-pane v-for="item in tabsMenuList" :key="item.path" :label="item.title" :name="item.path" :closable="item.close">
           <template #label>
             <el-icon v-if="item.icon && tabsIcon" class="tabs-icon">
@@ -17,7 +17,8 @@
 </template>
 
 <script setup lang="ts">
-import { TabPaneName, TabsPaneContext } from "element-plus";
+import { useResizeObserver } from "@vueuse/core";
+import type { TabPaneName, TabsPaneContext, TabsInstance } from "element-plus";
 import Sortable from "sortablejs";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -34,6 +35,7 @@ const tabStore = useTabsStore();
 const authStore = useAuthStore();
 const globalStore = useGlobalStore();
 
+const tabs = ref<TabsInstance>();
 const tabsMenuValue = ref(route.fullPath);
 const tabsMenuList = computed(() => tabStore.tabsMenuList);
 const tabsIcon = computed(() => globalStore.tabsIcon);
@@ -61,6 +63,11 @@ watch(
   },
   { immediate: true }
 );
+
+// 恢复多个后台标签或旋转屏幕后，按最终宽度将当前项移入视口。
+useResizeObserver(() => tabs.value?.tabNavRef?.tabListRef, () => {
+  requestAnimationFrame(() => tabs.value?.tabNavRef?.scrollToActiveTab());
+});
 
 // 初始化需要固定的 tabs
 const initTabs = () => {

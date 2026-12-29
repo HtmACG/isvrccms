@@ -155,6 +155,14 @@ export async function editContent(request: NextRequest, viewer: SessionUser, id:
   return (await publishContent(request,viewer,data,'web',row)).item;
 }
 
+// 旧客户端不发送版本号，仍按原有规则处理。新客户端的确认只对所见版本有效。
+export function deletionRevision(request: NextRequest) {
+  const value = request.headers.get('x-content-revision');
+  if (value === null) return null;
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) throw new ApiError(400, '无效稿件版本');
+  return Number(value);
+}
+
 /** 删除内容（软删除）：内容作者或管理员可删除；id 同时兼容 slug */
 export async function deleteContent(request: NextRequest, viewer: SessionUser, idOrSlug: string, source: PublishSource = 'web') {
   const byId = /^\d+$/.test(idOrSlug);
@@ -164,6 +172,8 @@ export async function deleteContent(request: NextRequest, viewer: SessionUser, i
   if (!row || row.deleted_at) throw new ApiError(404, '内容不存在或已删除', 'not_found');
   const privileged = source === 'web' && await hasPerm(viewer, 'content:delete');
   if (row.user_id !== viewer.id && !privileged) throw new ApiError(403, '没有权限删除该内容', 'forbidden');
+  const expected = deletionRevision(request);
+  if (expected !== null && expected !== row.revision) throw conflict();
   if (!privileged && !truthy((await getSettings()).post_delete_enable, true)) throw new ApiError(403, '平台已关闭作者自行删除内容', 'forbidden');
   await withTransaction(async conn => {
     const [changed] = await conn.execute<ResultSetHeader>("UPDATE contents SET review_required=IF(status='offline',1,review_required),deleted_at=NOW(), scheduled_at=NULL,revision=revision+1,status='offline' WHERE id=? AND revision=? AND deleted_at IS NULL", [row.id,row.revision]);
@@ -198,18 +208,20 @@ export async function manageContent(actor: number, id: number, body: any) {
   else status = reviewStatus(row.status,body.status,!!row.future);
   if (!status) throw conflict();
   if (['published','scheduled'].includes(status) && !flags && !await eligible(row)) throw new ApiError(409,'发布资格已变化');
-  const reason = status === 'rejected' ? plain(body.reason || '').slice(0,200) : null;
+  const reason = status === 'rejected' ? plain(body.reason || '').trim() : null;
+  if (reason && reason.length > 200) throw new ApiError(400, '驳回原因不能超过 200 字');
   await withTransaction(async conn => {
     const [r] = await conn.execute<ResultSetHeader>(
       "UPDATE contents SET status=?,revision=revision+1,review_reason=?,review_required=?,is_pinned=?,is_featured=?,scheduled_at=IF(?='scheduled',scheduled_at,NULL),published_at=IF(?='published',COALESCE(published_at,NOW()),published_at) WHERE id=? AND revision=? AND status=? AND deleted_at IS NULL",
       [status,reason,Number(['offline','rejected'].includes(status)),flags ? body.is_pinned ?? row.is_pinned : 0,flags ? body.is_featured ?? row.is_featured : 0,status,status,id,row.revision,row.status]);
     if (!r.affectedRows) throw conflict();
     await logChange(conn,actor, flags ? 'content.flags' : 'content.' + status,id);
+    if (row.status === 'pending') {
+      const title = status === 'rejected' ? '内容未通过审核' : status === 'scheduled' ? '审核通过，已定时' : '审核通过，已发布';
+      await notify({ userId: row.user_id, category: 'system', title,
+        content: '《' + row.title + '》' + (reason ? ' · ' + reason : ''), targetType: 'content', targetId: id, link: '/content' }, conn);
+    }
   });
-  if (row.status === 'pending') {
-    await notify({userId: row.user_id, category:'system', title: status === 'rejected' ? '内容未通过审核' : '内容已通过审核',
-      content:'《' + row.title + '》' + (reason || ''), targetType:'content', targetId:id, link:'/content'}).catch(()=>{});
-  }
   return saved(id);
 }
 

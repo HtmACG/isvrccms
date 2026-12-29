@@ -7,6 +7,7 @@
  * 不铺软色 chip/彩色瓷贴/进度条等模板装饰；身份徽章全页仅横幅一枚（UserBadges 全站只出最高优先级一枚）；
  * 稿件为间距卡片、评论为气泡、数据为发丝线网格，靠字阶与留白建立层级。
  */
+import { contentHref } from '@/lib/content-path';
 import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
@@ -20,7 +21,8 @@ import { StickySide } from '@/components/site/sticky-side';
 import { UserBadges } from '@/components/user-badges';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
-import { api, del } from '@/lib/client';
+import { replaceFilters, useListNavigation, useListScroll } from '@/components/use-list-navigation';
+import { api, ApiError } from '@/lib/client';
 import type { Content } from '@/lib/types';
 import { cn, formatCount, formatDateTime, timeAgo } from '@/lib/utils';
 import { EmptyState, ListRetry } from '@/components/empty-state';
@@ -51,19 +53,26 @@ function CardTitle({ children }: { children: React.ReactNode }) {
 }
 
 export default function CreatorPage() {
+  return <React.Suspense fallback={<div className="page-wrap py-4" aria-busy="true" />}><CreatorContent /></React.Suspense>;
+}
+
+function CreatorContent() {
   const cache = useQueryClient();
   const manager = React.useRef<HTMLDivElement>(null);
   const [deleting, setDeleting] = React.useState(false);
   const { user, loading } = useAuth();
   const { openLogin } = useLoginDialog();
   const { open: openMessage } = useMessageDialog();
-  const [page, setPage] = React.useState(1);
-  const [tab, setTab] = React.useState('all');
+  const { params, page } = useListNavigation();
+  const status = params.get('status');
+  const tab = status && Object.hasOwn(statusMeta, status) ? status : 'all';
   const q = useQuery({
     queryKey: ['creator', user?.id, tab, page],
     queryFn: ({ signal }) => api<{ total: number; stats: any; contents: Content[]; profile: any; recentComments: any[]; notices: any[]; recentFans: any[] }>('/creator?status=' + tab + '&page=' + page, { signal }),
     enabled: Boolean(user),
+    staleTime: 0,
   });
+  useListScroll(!!q.data);
   // 需登录页面：未登录直接唤起登录弹窗（每次进入只弹一次，关闭后不立即重弹）
   const askedLogin = React.useRef(false);
   React.useEffect(() => {
@@ -79,32 +88,32 @@ export default function CreatorPage() {
   const list = q.data?.contents ?? [];
   const pages = Math.max(1, Math.ceil((q.data?.total ?? 0) / pageSize));
   const changePage = React.useCallback((next: number) => {
-    setPage(next);
+    replaceFilters({ page: next });
     manager.current?.scrollIntoView({ block: 'start' });
   }, []);
   // 根据服务端当前分类的实际总数回退，兼顾末页删除和其他窗口的修改。
   React.useEffect(() => {
     if (q.isSuccess && !q.isFetching && page > pages) changePage(pages);
   }, [q.isSuccess, q.isFetching, page, pages, changePage]);
-  const remove = async (id: number) => {
+  const remove = async (item: Content) => {
     if (deleting || !confirm('确定删除这篇内容吗？')) return;
     setDeleting(true);
     try {
-      await del(`/contents/${id}`);
+      await api(`/contents/${item.id}`, { method: 'DELETE', headers: { 'X-Content-Revision': String(item.revision) } });
       await Promise.all([
         cache.invalidateQueries({ queryKey: ['creator', user?.id] }),
         cache.invalidateQueries({ queryKey: ['me-list', 'drafts', user?.id] }),
       ]);
       toast.success('已删除');
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) await q.refetch();
       toast.error((e as Error).message);
     } finally { setDeleting(false); }
   };
   if (q.isError) return <div className="page-wrap py-4"><ListRetry retry={() => void q.refetch()} /></div>;
-  const detailHref = (item: Content) => item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? `/video/${item.id}` : `/detail/${item.id}`;
   const commentHref = (c: any) => c.c_type === 'article' ? `/article/${c.c_slug}` : c.c_type === 'work' ? `/work/${c.content_id}` : c.c_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
   const tabs: [string, string, number | undefined][] = [
-    ['all', '全部稿件', stats.total], ['published', '已通过', stats.published], ['pending', '审核中', stats.pending], ['rejected', '未通过', stats.rejected], ['draft', '草稿箱', stats.draft], ['scheduled','定时',stats.scheduled], ['offline','下架',stats.offline],
+    ['all', '全部稿件', stats.total], ['published', '已发布', stats.published], ['pending', '审核中', stats.pending], ['rejected', '未通过', stats.rejected], ['draft', '草稿箱', stats.draft], ['scheduled','已定时',stats.scheduled], ['offline','下架',stats.offline],
   ];
   const publishEntries: [string, string, typeof FileText][] = [
     ['发帖子', '/publish/post', FileText],
@@ -173,7 +182,7 @@ export default function CreatorPage() {
             </div>
             <div className="flex flex-wrap items-center gap-x-5 px-4 max-md:gap-x-3 max-md:px-3" role="tablist">
               {tabs.map(([key, label, count]) => (
-                <button key={key} role="tab" aria-selected={tab === key} onClick={() => { setPage(1); setTab(key); }} className={cn('tab-item inline-flex min-h-11 items-center text-sm max-md:py-1 max-md:text-[13px] [&::after]:bottom-0', tab === key && 'tab-item-active')}>
+                <button key={key} role="tab" aria-selected={tab === key} onClick={() => { replaceFilters({ page: 1, status: key === 'all' ? null : key }); }} className={cn('tab-item inline-flex min-h-11 items-center text-sm max-md:py-1 max-md:text-[13px] [&::after]:bottom-0', tab === key && 'tab-item-active')}>
                   {label}{count != null ? <span className="stat-num ml-1 text-xs font-normal text-muted-foreground">{formatCount(Number(count))}</span> : null}
                 </button>
               ))}
@@ -186,7 +195,8 @@ export default function CreatorPage() {
                   const st = statusMeta[item.status] || { label: item.status, chip: 'text-muted-foreground' };
                   const { label, Icon } = manuscriptTypes[item.type] ?? manuscriptTypes.post;
                   const draft = item.status === 'draft';
-                  const href = draft ? editHref(item) : detailHref(item);
+                  const rejected = item.status === 'rejected';
+                  const href = draft || rejected ? editHref(item) : contentHref(item);
                   const metrics = item.status === 'published' || (!draft && Boolean(item.view_count || item.like_count || item.comment_count));
                   return (
                     <div key={item.id} className="creator-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-4 md:py-3">
@@ -194,12 +204,12 @@ export default function CreatorPage() {
                         <ManuscriptCover item={item} />
                         <div className="min-w-0 flex-1">
                           <div className="line-clamp-2 wrap-anywhere text-sm font-medium leading-5 group-hover:text-primary-ink">{item.title?.trim() || (draft ? '未命名草稿' : '未命名')}</div>
-                          {item.review_reason && <p className="mt-1 wrap-anywhere text-xs leading-5 text-secondary-foreground">{item.review_reason}</p>}
+                          {rejected && item.review_reason && <p className="mt-1 wrap-anywhere text-xs leading-5 text-secondary-foreground">{item.review_reason}</p>}
                           <div className={cn('mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground',
-                            !metrics && 'max-md:mt-0 max-md:min-h-11 max-md:content-center', !metrics && (item.status === 'offline' ? 'max-md:pr-12' : 'max-md:pr-[92px]'))}>
+                            !metrics && !rejected && 'max-md:mt-0 max-md:min-h-11 max-md:content-center', !metrics && !rejected && (item.status === 'offline' ? 'max-md:pr-12' : 'max-md:pr-[92px]'))}>
                             <span className="inline-flex items-center gap-1"><Icon className="size-3.5" />{label}</span>
                             <span className={st.chip}>{st.label}</span>
-                            <span className="stat-num">{item.scheduled_at ? formatDateTime(item.scheduled_at) : timeAgo(draft ? item.updated_at : item.created_at)}</span>
+                            <span className="stat-num">{item.scheduled_at ? (item.status === 'pending' ? '计划 ' : '') + formatDateTime(item.scheduled_at) : timeAgo(item.status === 'published' ? item.published_at || item.created_at : item.updated_at)}</span>
                           </div>
                         </div>
                       </Link>
@@ -210,14 +220,14 @@ export default function CreatorPage() {
                           <span className="inline-flex items-center gap-1 md:w-14"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>
                         </div>
                       )}
-                      <div className={cn('relative col-start-2 flex items-center justify-end md:col-start-3', !metrics && 'max-md:row-start-1 max-md:self-end')}>
+                      <div className={cn('relative col-start-2 flex items-center justify-end md:col-start-3', !metrics && !rejected && 'max-md:row-start-1 max-md:self-end')}>
                         {item.status !== 'offline' && (
                           <Button asChild variant="ghost" size="sm" className="min-w-11 px-2 text-primary-ink max-lg:h-11">
-                            <Link href={editHref(item)} aria-label="编辑"><PenLine className="md:hidden" /><span className="max-md:hidden">编辑</span></Link>
+                            <Link href={editHref(item)} aria-label={rejected ? '修改重提' : '编辑'}>{rejected ? '修改重提' : <><PenLine className="md:hidden" /><span className="max-md:hidden">编辑</span></>}</Link>
                           </Button>
                         )}
                         <Button variant="ghost" size="sm" className="w-11 px-0 text-muted-foreground hover:text-rose-600 max-lg:h-11"
-                          disabled={deleting} onClick={() => remove(item.id)} aria-label="删除"><Trash2 /></Button>
+                          disabled={deleting} onClick={() => remove(item)} aria-label="删除"><Trash2 /></Button>
                       </div>
                     </div>
                   );

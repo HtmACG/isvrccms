@@ -3,6 +3,7 @@
 <template>
   <!-- 查询表单 -->
   <SearchForm
+    v-if="!compact"
     v-show="isShowSearch"
     :search="_search"
     :reset="_reset"
@@ -11,19 +12,29 @@
     :search-col="searchCol"
   />
 
-  <!-- 表格主体 -->
+  <form v-else-if="searchColumns.length" class="compact-search" @submit.prevent="_search">
+    <SearchFormItem v-for="item in searchColumns" :key="item.prop" :column="item" :search-param="searchParam" :aria-label="item.label" />
+    <div class="compact-submit">
+      <el-button native-type="submit" type="primary">搜索</el-button>
+      <el-button text @click="_reset">重置</el-button>
+      <slot v-if="selectable" name="tableHeader" :selected-list="selectedList" :selected-list-ids="selectedListIds" :is-selected="isSelected" />
+      <el-button v-if="showToolButton('refresh')" aria-label="刷新" :icon="Refresh" text circle @click="getTableList" />
+    </div>
+  </form>
   <div class="card table-main">
     <!-- 表格头部 操作按钮 -->
-    <div class="table-header">
+    <div v-if="!compact || (!selectable && $slots.tableHeader)" class="table-header">
       <div class="header-button-lf">
         <slot name="tableHeader" :selected-list="selectedList" :selected-list-ids="selectedListIds" :is-selected="isSelected" />
       </div>
-      <div v-if="toolButton" class="header-button-ri">
+      <div v-if="toolButton && !compact" class="header-button-ri">
         <slot name="toolButton">
-          <el-button v-if="showToolButton('refresh')" :icon="Refresh" circle @click="getTableList" />
-          <el-button v-if="showToolButton('setting') && columns.length" :icon="Operation" circle @click="openColSetting" />
+          <el-button v-if="showToolButton('refresh')" aria-label="刷新" :icon="Refresh" circle @click="getTableList" />
+          <el-button v-if="showToolButton('setting') && columns.length" aria-label="列设置" :icon="Operation" circle @click="openColSetting" />
           <el-button
             v-if="showToolButton('search') && searchColumns?.length"
+            aria-label="切换筛选"
+            :aria-expanded="isShowSearch"
             :icon="Search"
             circle
             @click="isShowSearch = !isShowSearch"
@@ -37,13 +48,24 @@
       :id="uuid"
       ref="tableRef"
       :data="processTableData"
+      :aria-busy="pending"
+      v-loading="!!$slots.compact && pending && tableData.length > 0"
+      :inert="!!$slots.compact && pending"
       :border="border"
+      :show-header="!compact || selectable"
       :row-key="rowKey"
       @selection-change="selectionChange"
     >
       <!-- 默认插槽 -->
       <slot />
-      <template v-for="item in tableColumns" :key="item">
+      <el-table-column v-if="compact && selectable" type="selection" width="38" reserve-selection />
+      <el-table-column v-if="compact" label="稿件" align="left" class-name="compact-column">
+        <template #default="scope">
+          <slot name="compact" v-bind="scope as RenderScope<any>" />
+          <div class="manuscript-actions"><slot name="operation" v-bind="scope as RenderScope<any>" /></div>
+        </template>
+      </el-table-column>
+      <template v-for="item in visibleColumns" :key="item.prop || item.type">
         <!-- selection || radio || index || expand || sort -->
         <el-table-column
           v-if="item.type && columnTypes.includes(item.type)"
@@ -80,7 +102,12 @@
       </template>
       <!-- 无数据 -->
       <template #empty>
-        <div class="table-empty">
+        <div v-if="pending" role="status">加载中…</div>
+        <div v-else-if="failure" role="status">
+          {{ failure === 'denied' ? '暂无查看权限' : '列表暂时无法加载' }}
+          <el-button v-if="failure !== 'denied'" link type="primary" @click="getTableList">重新加载</el-button>
+        </div>
+        <div v-else class="table-empty">
           <slot name="empty">
             <img src="@/assets/images/notData.png" alt="notData" />
             <div>暂无数据</div>
@@ -91,8 +118,10 @@
     <!-- 分页组件 -->
     <slot name="pagination">
       <Pagination
-        v-if="pagination"
+        v-if="pagination && (!$slots.compact || (!failure && pageable.total > 0))"
         :pageable="pageable"
+        :compact="compact"
+        :max-size="$slots.compact ? 50 : undefined"
         :handle-size-change="handleSizeChange"
         :handle-current-change="handleCurrentChange"
       />
@@ -106,10 +135,12 @@
 import { Operation, Refresh, Search } from "@element-plus/icons-vue";
 import { ElTable, type TableInstance } from "element-plus";
 import Sortable from "sortablejs";
-import { computed, onMounted, provide, reactive, ref, unref, watch } from "vue";
+import { useMediaQuery } from "@vueuse/core";
+import { computed, useSlots, onMounted, provide, reactive, ref, unref, watch } from "vue";
 
 import { BreakPoint } from "@/components/Grid/interface";
-import { ColumnProps, TypeProps } from "@/components/ProTable/interface";
+import { ColumnProps, RenderScope, TypeProps } from "@/components/ProTable/interface";
+import SearchFormItem from "@/components/SearchForm/components/SearchFormItem.vue";
 import SearchForm from "@/components/SearchForm/index.vue";
 import { useSelection } from "@/hooks/useSelection";
 import { useTable } from "@/hooks/useTable";
@@ -171,7 +202,7 @@ const radio = ref("");
 const { selectionChange, selectedList, selectedListIds, isSelected } = useSelection(props.rowKey);
 
 // 表格操作 Hooks
-const { tableData, pageable, searchParam, searchInitParam, getTableList, search, reset, handleSizeChange, handleCurrentChange } =
+const { tableData, pending, failure, pageable, searchParam, searchInitParam, getTableList, search, reset, handleSizeChange, handleCurrentChange } =
   useTable(props.requestApi, props.initParam, props.pagination, props.dataCallback, props.requestError);
 
 // 清空选中数据列表
@@ -200,12 +231,17 @@ const processTableData = computed(() => {
 });
 
 // 监听页面 initParam 改化，重新获取表格数据
-watch(() => props.initParam, getTableList, { deep: true });
+watch(() => props.initParam, search, { deep: true });
 
 // 接收 columns 并设置为响应式（显式标注类型，避免 reactive 深层解包导致 TS 实例化过深）
 const tableColumns: ColumnProps[] = reactive(props.columns) as ColumnProps[];
 
 // 扁平化 columns
+const slots = useSlots();
+const narrow = useMediaQuery("(max-width: 1150px)");
+const compact = computed(() => !!slots.compact && narrow.value);
+const selectable = computed(() => tableColumns.some(column => column.type === "selection"));
+const visibleColumns = computed(() => compact.value ? [] : tableColumns);
 const flatColumns = computed(() => flatColumnsFunc(tableColumns as ColumnProps[]));
 
 // 定义 enumMap 存储 enum 值（避免异步请求无法格式化单元格内容 || 无法填充搜索下拉选择）
