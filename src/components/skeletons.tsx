@@ -655,7 +655,20 @@ export function ChatPageSkeleton() {
 
 /** 搜索结果骨架 */
 export function SearchResultsSkeleton() {
-  return <div className="mt-4 space-y-4"><PostListSkeleton count={3} /></div>;
+  return (
+    <div className="card-surface divide-y divide-border/60" aria-hidden>
+      {[0, 1, 2].map(i => (
+        <div key={i} className="flex gap-3 p-4 max-md:p-3.5">
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+          <Skeleton className="h-16 w-24 md:h-20 md:w-32 max-[360px]:h-14 max-[360px]:w-20" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /* ===== 全站框架（顶部栏 / 页脚）骨架：init 未返回时占位，尺寸与真实内容对齐 ===== */

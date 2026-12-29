@@ -25,6 +25,7 @@ import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets
 import { FloatingActions } from '@/components/site/floating-actions';
 import { StickySide } from '@/components/site/sticky-side';
 import { ImageViewer, useDesktopViewport } from '@/components/image-viewer';
+import { DetailError } from '@/components/empty-state';
 import { MediaImage } from '@/components/media-image';
 import { DetailPageSkeleton } from '@/components/skeletons';
 
@@ -40,13 +41,13 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   const { share: openShare } = useShareSheet();
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
   const detail = useQuery({ queryKey: ['content', type, key, user?.id, preview], queryFn: () => api<DetailData>(`/contents/${key}` + '?preview=' + Number(preview) + (params.slug ? '&type=' + type : '')) });
-  const authorId = detail.data?.content.author?.id;
+  const authorId = detail.data?.content?.author?.id;
   const authorProfile = useQuery({
     queryKey: ['author-profile', authorId],
     queryFn: () => api<{ user: User; contents: Content[]; articles: Content[] }>(`/users/${authorId}`),
     enabled: Boolean(authorId),
   });
-  const [content, setContent] = React.useState<Content | null>(null);
+  const [content, setContent] = React.useState<Content | null>(() => detail.data?.content ?? null);
   const [reportOpen, setReportOpen] = React.useState(false);
   const [toc, setToc] = React.useState<TocItem[]>([]);
   const [viewer, setViewer] = React.useState<number | null>(null);
@@ -69,22 +70,13 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
     return () => document.removeEventListener('keydown', onKey);
   }, [reading]);
   const sideBlocks = useSideBlocks(pageKey);
-  React.useEffect(() => { if (detail.data?.content) setContent(detail.data.content); }, [detail.data]);
+  React.useLayoutEffect(() => { setContent(detail.data?.content ?? null); }, [detail.data]);
   const react = useReactions(content, fields => setContent(prev => prev && prev.id === content?.id ? { ...prev, ...fields } : prev));
   const toggleFollow = useFollow();
-  if (detail.isLoading) return <DetailPageSkeleton />;
-  if (detail.isError || !content) return (
-    <div className="page-wrap flex flex-col items-center py-16 text-center">
-      <img src="/brand/lost.png" alt="" className="h-44 w-auto drop-shadow-sm" />
-      <p className="mt-5 text-base font-semibold">内容已经不见了～</p>
-      <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">这篇内容可能已被作者删除，或被管理员下架。别灰心，去看看其它精彩内容吧。</p>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-        <Link href="/" className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90">返回首页</Link>
-        <Link href="/articles" className="rounded-md border border-border bg-card px-4 py-2 text-xs font-medium transition-colors hover:bg-muted">浏览文章</Link>
-        <Link href="/explore" className="rounded-md border border-border bg-card px-4 py-2 text-xs font-medium transition-colors hover:bg-muted">逛逛图文</Link>
-      </div>
-    </div>
-  );
+  if (detail.isLoading || (!detail.isError && detail.data?.content && content?.id !== detail.data.content.id)) return <DetailPageSkeleton />;
+  if (detail.isError || !content) {
+    return <DetailError error={detail.error} retry={() => void detail.refetch()} login={() => openLogin()} />;
+  }
   const author = content.author;
   const act = (action: 'like' | 'favorite') => {
     if (!user) return openLogin();

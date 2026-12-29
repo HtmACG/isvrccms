@@ -90,7 +90,7 @@ try {
   await article.click();
   await button('最新发布').click();
   await page.reload(idle);
-  assert.ok(await article.evaluate(e => e.classList.contains('bg-accent')));
+  assert.equal(await article.getAttribute('aria-pressed'), 'true');
   assert.equal(new URL(page.url()).searchParams.get('sort'), 'new');
   console.log('中文输入、搜索去重、清空和筛选通过');
 

@@ -1,8 +1,8 @@
 'use client';
-import { replaceFilters, useListScroll } from '@/components/use-list-navigation';
+import { replaceFilters, useListScroll, useListNavigation } from '@/components/use-list-navigation';
 import * as React from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Clock3, Eye, Hash, Heart, MessageCircle, Play, Search as SearchIcon, Trash2 } from 'lucide-react';
 import { contentHref } from '@/components/post-card';
@@ -12,11 +12,19 @@ import { api } from '@/lib/client';
 import type { Content, Tag, User } from '@/lib/types';
 import { cn, formatCount, timeAgo } from '@/lib/utils';
 import { SearchResultsSkeleton } from '@/components/skeletons';
+import { ListPagination } from '@/components/list-pagination';
+import { EmptyState, ListRetry } from '@/components/empty-state';
+import { useAuth } from '@/components/auth-provider';
 
-/* 搜索页（掘金式排布）：搜索框与结果 tabs 同卡；结果为单卡列表行（标题/摘要高亮 + 元信息 + 右缩略图），
-   类型筛选带计数、支持排序；无关键词时展示搜索历史与热门标签。 */
+interface SearchResult {
+  contents: Content[];
+  users: User[];
+  tags: Tag[];
+  pagination: { page: number; totalPages: number };
+}
 
 const HISTORY_KEY = 'isvrc.search.history';
+const KINDS = ['all', 'work', 'video', 'article'];
 const KIND_LABEL: Record<string, string> = { all: '全部', work: '图文', video: '视频', article: '文章', post: '动态' };
 const SORTS = [['default', '综合排序'], ['new', '最新发布'], ['hot', '最多点赞']] as const;
 
@@ -36,69 +44,73 @@ function Highlight({ text, q }: { text?: string | null; q: string }) {
   return <>{parts.map((p, i) => (p.toLowerCase() === q.toLowerCase() ? <span key={i} className="text-primary">{p}</span> : <React.Fragment key={i}>{p}</React.Fragment>))}</>;
 }
 
-function EmptyResult({ img, text, q }: { img: string; text: string; q: string }) {
-  return (
-    <div className="card-surface mt-4 py-12 text-center">
-      <img src={img} alt="" className="mx-auto h-24 w-auto" />
-      <p className="mt-3 text-sm text-foreground/80">{text}</p>
-      <p className="mt-1.5 text-xs text-muted-foreground">换个关键词试试，「<span className="text-primary">{q}</span>」也许有更短的说法</p>
-    </div>
-  );
-}
-
-/* 内容结果行：左文字（标题/摘要高亮 + 作者·时间·互动数）右缩略图，整行可点 */
 function ContentRow({ item, q }: { item: Content; q: string }) {
-  const thumb = item.cover || item.images?.[0] || '';
+  const thumb = item.cover || item.images?.[0];
+  const title = item.title || item.summary || KIND_LABEL[item.type];
   return (
-    <Link href={contentHref(item)} className="group flex gap-4 border-b border-border/60 px-4 py-4 transition-colors last:border-b-0 hover:bg-muted/40 max-md:gap-3 max-md:px-3.5 max-md:active:bg-muted/40">
-      <div className="min-w-0 flex-1">
+    <Link href={contentHref(item)} className="group grid grid-cols-[minmax(0,1fr)_auto] gap-y-2 border-b border-border/60 p-4 last:border-b-0 hover:bg-muted/40 max-md:p-3.5">
+      <div>
         <h2 className="line-clamp-2 text-base font-semibold leading-6 group-hover:text-primary-ink [overflow-wrap:anywhere]">
-          {item.is_pinned ? <span className="mr-1.5 inline-block -translate-y-px rounded-[3px] bg-primary px-1.5 text-[10px] font-semibold leading-4 text-white">置顶</span> : null}
-          <Highlight text={item.title} q={q} />
+          {item.is_pinned ? <span className="mr-1.5 text-xs font-medium text-primary">置顶</span> : null}
+          <Highlight text={title} q={q} />
         </h2>
-        {item.summary ? <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground max-md:text-sm max-md:text-secondary-foreground/80"><Highlight text={item.summary} q={q} /></p> : null}
-        <div className="stat-num mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground max-md:gap-x-3 max-md:text-secondary-foreground/80">
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <UserAvatar user={item.author} size={18} />
-            <span className="max-w-28 truncate">{item.author?.nickname || '匿名'}</span>
-          </span>
-          <span>{timeAgo(item.published_at || item.created_at)}</span>
-          <span className="inline-flex items-center gap-1"><Eye className="size-3.5" />{formatCount(item.view_count)}</span>
-          <span className="inline-flex items-center gap-1"><Heart className="size-3.5" />{formatCount(item.like_count)}</span>
-          <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" />{formatCount(item.comment_count)}</span>
-          <span className="chip">{KIND_LABEL[item.type] || '内容'}</span>
-        </div>
+        {item.summary && item.summary !== title ? (
+          <p className="mt-1 line-clamp-2 text-sm leading-5 text-secondary-foreground/80 [overflow-wrap:anywhere]"><Highlight text={item.summary} q={q} /></p>
+        ) : null}
       </div>
       {thumb ? (
-        <div className="relative h-20 w-30 shrink-0 overflow-hidden rounded-md bg-muted max-md:h-16 max-md:w-24">
-          <MediaImage src={thumb} alt="" loading="lazy" sizes="120px" className="size-full object-cover" fallbackClassName="size-full" />
+        <div className="relative col-start-2 row-start-1 ml-3 h-16 w-24 overflow-hidden rounded-md bg-muted md:row-span-2 md:ml-5 md:h-20 md:w-32 max-[360px]:h-14 max-[360px]:w-20">
+          <MediaImage src={thumb} alt="" loading="lazy" sizes="(max-width: 767px) 96px, 128px" className="size-full object-cover" fallbackClassName="size-full" />
           {item.type === 'video' ? <span className="absolute inset-0 grid place-items-center"><span className="grid size-7 place-items-center rounded-full bg-black/45 text-white"><Play className="size-3.5 fill-current" /></span></span> : null}
         </div>
       ) : null}
+      <div className="stat-num row-start-2 flex min-w-0 items-center gap-3 self-end whitespace-nowrap text-xs text-muted-foreground max-md:col-span-2 max-md:gap-2">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <UserAvatar user={item.author} size={18} />
+          <span className="max-w-32 truncate">{item.author?.nickname || '匿名'}</span>
+        </span>
+        <span>{timeAgo(item.published_at || item.created_at)}</span>
+        <span>{KIND_LABEL[item.type]}</span>
+        <span className="hidden items-center gap-1 md:inline-flex"><Eye className="size-3.5" />{formatCount(item.view_count)}</span>
+        <span className="inline-flex items-center gap-1 max-md:ml-auto"><Heart className="size-3.5" />{formatCount(item.like_count)}</span>
+        <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" />{formatCount(item.comment_count)}</span>
+      </div>
     </Link>
   );
 }
 
 function SearchInner() {
   const router = useRouter();
-  const params = useSearchParams();
+  const { params, page } = useListNavigation();
+  const { user, loading } = useAuth();
   const q = (params.get('q') || '').trim();
   const [input, setInput] = React.useState(q);
   const selectedTab = params.get('tab');
   const tab = selectedTab === 'users' || selectedTab === 'tags' ? selectedTab : 'contents';
-  const kind = Object.keys(KIND_LABEL).find(key => key === params.get('kind')) || 'all';
+  const kind = KINDS.find(key => key === params.get('kind')) || 'all';
   const sort = SORTS.find(([key]) => key === params.get('sort'))?.[0] || 'default';
   const composing = React.useRef(false);
   const [history, setHistory] = React.useState<string[]>([]);
   React.useEffect(() => { setHistory(readHistory()); }, [q]);
   React.useEffect(() => { setInput(q); }, [q]);
 
+  const filters = new URLSearchParams({ q, tab, page: String(page) });
+  if (tab === 'contents') {
+    filters.set('kind', kind);
+    filters.set('sort', sort);
+  }
   const search = useQuery({
-    queryKey: ['search', q],
-    queryFn: ({ signal }) => api<{ contents: Content[]; users: User[]; tags: Tag[] }>(`/search?q=${encodeURIComponent(q)}`, { signal }),
-    enabled: Boolean(q),
+    queryKey: ['search', user?.id, filters.toString()],
+    queryFn: ({ signal }) => api<SearchResult>(`/search?${filters}`, { signal }),
+    enabled: Boolean(q) && !loading,
   });
   useListScroll(!!search.data);
+  const pagination = search.data?.pagination;
+  function changePage(next: number) {
+    if (next === pagination?.page) return;
+    replaceFilters({ page: next });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
   const hotTags = useQuery({ queryKey: ['search-hot-tags'], queryFn: () => api<Tag[]>('/tags'), enabled: !q, staleTime: 120_000 });
 
   const go = (term: string) => {
@@ -112,16 +124,8 @@ function SearchInner() {
   const contents = search.data?.contents || [];
   const users = search.data?.users || [];
   const tags = search.data?.tags || [];
-  const kindCount = (k: string) => (k === 'all' ? contents.length : contents.filter((x) => x.type === k).length);
-  const filtered = contents.filter((x) => kind === 'all' || x.type === kind);
-  const sorted = sort === 'default' ? filtered : [...filtered].sort((a, b) => sort === 'new'
-    ? new Date(b.published_at || b.created_at).getTime() - new Date(a.published_at || a.created_at).getTime()
-    : (b.like_count || 0) - (a.like_count || 0));
-  const total = contents.length + users.length + tags.length;
-
   return (
     <div className="page-wrap search-view py-4">
-      {/* 搜索框 + 结果 tabs 同卡（掘金口径） */}
       <div className="card-surface">
         <form onSubmit={submit} className="relative p-4 max-md:p-3">
           <SearchIcon className="pointer-events-none absolute left-7 top-1/2 size-4 -translate-y-1/2 text-muted-foreground max-md:left-6" />
@@ -130,10 +134,9 @@ function SearchInner() {
         </form>
         {q ? (
           <div className="tab-row border-b-0 px-4 max-md:px-3">
-            {([['contents', '内容', contents.length], ['users', '用户', users.length], ['tags', '词条', tags.length]] as const).map(([key, label, count]) => (
-              <button key={key} onClick={() => replaceFilters({ tab: key === 'contents' ? null : key })} className={cn('tab-item inline-flex items-center gap-1 text-sm', tab === key && 'tab-item-active')}>
+            {([['contents', '内容'], ['users', '用户'], ['tags', '词条']] as const).map(([key, label]) => (
+              <button key={key} aria-pressed={tab === key} onClick={() => tab !== key && replaceFilters({ tab: key === 'contents' ? null : key, page: null })} className={cn('tab-item inline-flex items-center gap-1 text-sm', tab === key && 'tab-item-active')}>
                 {label}
-                {search.data ? <span className="stat-num text-xs text-muted-foreground">{count}</span> : null}
               </button>
             ))}
           </div>
@@ -167,66 +170,70 @@ function SearchInner() {
             </div>
           ) : null}
         </div>
-      ) : search.isLoading ? <SearchResultsSkeleton /> : search.isError ? (
-        <button className="card-surface mt-3 min-h-11 w-full" onClick={() => void search.refetch()}>加载失败，点击重试</button>
       ) : (
-        <>
-          <p className="mt-4 text-xs text-muted-foreground">共找到 <b className="stat-num font-semibold text-foreground">{total}</b> 条与「<span className="text-primary">{q}</span>」相关的结果</p>
-          {tab === 'contents' ? (
-            sorted.length ? (
-              <div className="card-surface mt-2.5">
-                {/* 类型筛选（带计数）+ 排序 */}
-                <div className="flex flex-wrap items-center gap-1 px-3 py-2">
-                  {['all', 'work', 'video', 'article'].map((k) => (
-                    <button key={k} onClick={() => replaceFilters({ kind: k === 'all' ? null : k })} className={cn('stat-num rounded-md px-2.5 py-1.5 text-sm max-md:min-h-11 max-md:px-2', kind === k ? 'bg-accent font-medium text-accent-foreground' : 'text-secondary-foreground/80 hover:text-foreground')}>
-                      {KIND_LABEL[k]}{search.data ? <span className="ml-1 text-xs opacity-70">{kindCount(k)}</span> : null}
-                    </button>
+        <div className="mt-3">
+          {tab === 'contents' && (
+            <div className="search-tools card-surface flex flex-wrap items-center justify-between gap-x-2 px-3 py-1 max-md:px-2">
+              <div className="flex items-center gap-1">
+                {KINDS.map(k => (
+                  <button key={k} aria-pressed={kind === k} onClick={() => kind !== k && replaceFilters({ kind: k === 'all' ? null : k, page: null })}
+                    className={cn('min-h-11 px-0.5 text-sm', kind === k ? 'font-medium text-accent-foreground' : 'text-secondary-foreground hover:text-primary')}>
+                    <span className={cn('inline-block rounded-md px-2.5 py-1.5', kind === k && 'bg-accent')}>{KIND_LABEL[k]}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-4 px-3 max-sm:w-full max-sm:border-t max-sm:border-border/60">
+                {SORTS.map(([key, label]) => (
+                  <button key={key} aria-pressed={sort === key} onClick={() => sort !== key && replaceFilters({ sort: key === 'default' ? null : key, page: null })}
+                    className={cn('min-h-11 text-[13px]', sort === key ? 'font-medium text-primary-ink' : 'text-secondary-foreground/80 hover:text-primary')}>{label}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className={tab === 'contents' ? 'mt-2.5' : undefined} aria-busy={search.isFetching}>
+            {search.isPending ? <SearchResultsSkeleton /> : search.isError ? (
+              <ListRetry retry={() => void search.refetch()} />
+            ) : tab === 'contents' ? (
+              <div className="card-surface overflow-hidden">
+                {contents.length ? contents.map(item => <ContentRow key={item.id} item={item} q={q} />)
+                  : <EmptyState img="/brand/lost.png" text="没有找到相关内容" />}
+              </div>
+            ) : tab === 'users' ? (
+              users.length ? (
+                <div className="card-surface">
+                  {users.map((u) => (
+                    <Link key={u.id} href={`/furid/${u.fur_id}`} className="group flex items-center gap-3 border-b border-border/60 px-4 py-3.5 transition-colors last:border-b-0 hover:bg-muted/40 max-md:px-3">
+                      <UserAvatar user={u} size={40} />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-2 text-sm font-medium group-hover:text-primary">
+                          <span className="truncate"><Highlight text={u.nickname} q={q} /></span>
+                          <span className="stat-num shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">UID {u.fur_id}</span>
+                        </p>
+                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground"><Highlight text={u.bio || '这个人很神秘'} q={q} /></p>
+                      </div>
+                      <ArrowRight className="size-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-primary" />
+                    </Link>
                   ))}
-                  <div className="ml-auto flex items-center gap-1 max-md:ml-0 max-md:w-full max-md:border-t max-md:border-border/60 max-md:pt-1.5">
-                    {SORTS.map(([key, label]) => (
-                      <button key={key} onClick={() => replaceFilters({ sort: key === 'default' ? null : key })} className={cn('rounded-md px-2 py-1 text-xs max-md:min-h-11 max-md:px-2', sort === key ? 'font-medium text-primary' : 'text-secondary-foreground/75 hover:text-foreground')}>{label}</button>
-                    ))}
-                  </div>
                 </div>
-                {sorted.map((item) => <ContentRow key={item.id} item={item} q={q} />)}
-              </div>
-            ) : <EmptyResult img="/brand/lost.png" text="没有找到相关内容" q={q} />
-          ) : null}
-          {tab === 'users' ? (
-            users.length ? (
-              <div className="card-surface mt-2.5">
-                {users.map((u) => (
-                  <Link key={u.id} href={`/furid/${u.fur_id}`} className="group flex items-center gap-3 border-b border-border/60 px-4 py-3.5 transition-colors last:border-b-0 hover:bg-muted/40 max-md:px-3">
-                    <UserAvatar user={u} size={40} />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 text-sm font-medium group-hover:text-primary">
-                        <span className="truncate"><Highlight text={u.nickname} q={q} /></span>
-                        <span className="stat-num shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">UID {u.fur_id}</span>
-                      </p>
-                      <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground"><Highlight text={u.bio || '这个人很神秘'} q={q} /></p>
-                    </div>
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-primary" />
-                  </Link>
-                ))}
-              </div>
-            ) : <EmptyResult img="/brand/small/stickers/yiwen.webp" text="没有找到相关用户" q={q} />
-          ) : null}
-          {tab === 'tags' ? (
-            tags.length ? (
-              <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {tags.map((t) => (
-                  <Link key={t.id} href={`/tag/${t.id}`} className="card-surface group flex items-center gap-2.5 p-4 transition-colors hover:border-primary/40">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground"><Hash className="size-4" /></span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium group-hover:text-primary"><Highlight text={t.name} q={q} /></p>
-                      <p className="stat-num mt-0.5 text-xs text-muted-foreground">{t.post_count} 篇内容</p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : <EmptyResult img="/brand/small/stickers/yiwen.webp" text="没有找到相关词条" q={q} />
-          ) : null}
-        </>
+              ) : <EmptyState className="card-surface" img="/brand/small/stickers/yiwen.webp" text="没有找到相关用户" />
+            ) : (
+              tags.length ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {tags.map((t) => (
+                    <Link key={t.id} href={`/tag/${t.id}`} className="card-surface group flex items-center gap-2.5 p-4 transition-colors hover:border-primary/40">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-accent-foreground"><Hash className="size-4" /></span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium group-hover:text-primary"><Highlight text={t.name} q={q} /></p>
+                        <p className="stat-num mt-0.5 text-xs text-muted-foreground">{t.post_count} 篇内容</p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              ) : <EmptyState className="card-surface" img="/brand/small/stickers/yiwen.webp" text="没有找到相关词条" />
+            )}
+            {pagination && !search.isError && <ListPagination page={pagination.page} total={pagination.totalPages} onChange={changePage} />}
+          </div>
+        </div>
       )}
     </div>
   );
