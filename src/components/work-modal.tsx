@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { useSite } from '@/components/site-provider';
 import { useAuth } from '@/components/auth-provider';
 import { UserAvatar } from '@/components/user-avatar';
+import { DetailError } from '@/components/empty-state';
 import { MediaImage } from '@/components/media-image';
 import { Button } from '@/components/ui/button';
 import { api, post } from '@/lib/client';
@@ -74,11 +75,11 @@ function NotePanel({ id }: { id: number }) {
   const { share: openShare } = useShareSheet();
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
   const detail = useQuery({ queryKey: ['content', 'work', String(id), user?.id, preview], queryFn: () => api<DetailData>('/contents/' + id + '?preview=' + Number(preview)) });
-  const [content, setContent] = React.useState<Content | null>(null);
+  const [content, setContent] = React.useState<Content | null>(() => detail.data?.content ?? null);
   const [index, setIndex] = React.useState(0);
   const [reportOpen, setReportOpen] = React.useState(false);
   const touchX = React.useRef<number | null>(null);
-  React.useEffect(() => { if (detail.data?.content) setContent(detail.data.content); }, [detail.data]);
+  React.useLayoutEffect(() => { setContent(detail.data?.content ?? null); }, [detail.data]);
   React.useEffect(() => { setIndex(0); }, [id]);
 
   const gallery = content ? (content.images.length ? content.images : content.cover ? [content.cover] : []) : [];
@@ -99,7 +100,7 @@ function NotePanel({ id }: { id: number }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [gallery.length, prev, next]);
 
-  if (detail.isLoading) {
+  if (detail.isLoading || (!detail.isError && detail.data?.content && content?.id !== detail.data.content.id)) {
     return (
       <>
         <div className="animate-pulse bg-[#101114]" />
@@ -113,9 +114,8 @@ function NotePanel({ id }: { id: number }) {
     );
   }
   if (detail.isError || !content) {
-    return <div className="col-span-2 grid place-items-center py-20 text-sm text-muted-foreground">内容不存在或已被删除</div>;
+    return <DetailError compact error={detail.error} retry={() => void detail.refetch()} login={() => openLogin()} />;
   }
-
   const author = content.author;
   const loginNext = () => openLogin();
   const act = async (action: 'like' | 'favorite') => {

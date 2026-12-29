@@ -863,7 +863,7 @@ html.reading-mode [data-reading-hide] {
   .auth-sheet { grid-template-columns: minmax(0,1fr); }
   .search-view .tab-item { min-width: 44px; }
   .search-view form button[type=submit] { height: 32px; padding-inline: 14px; right: 18px; font-size: 13px; }
-  .search-view .card-surface button:not(.tab-item) { min-height: 32px; }
+  .search-view .card-surface:not(.search-tools) button:not(.tab-item) { min-height: 32px; }
   .search-view h2 { font-size: 16px; overflow-wrap: anywhere; }
 }
 
