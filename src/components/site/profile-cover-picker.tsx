@@ -17,13 +17,13 @@ export function ProfileCoverPicker({ value, onChange, isCreator, maxMb, onUpload
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        {covers.map((url) => (
-          <button key={url} type="button" onClick={() => onChange(url)} title="平台默认封面" className={cn('h-12 w-20 shrink-0 overflow-hidden rounded-md border-2 transition-colors', value === url ? 'border-primary' : 'border-transparent hover:border-border')}>
+        {covers.map((url, index) => (
+          <button key={url} type="button" onClick={() => onChange(url)} aria-label={`默认封面 ${index + 1}`} aria-pressed={value === url} title="平台默认封面" className={cn('h-12 w-20 max-md:w-[calc(25%-6px)] shrink-0 overflow-hidden rounded-md border-2 transition-colors', value === url ? 'border-primary' : 'border-transparent hover:border-border')}>
             <img src={url} alt="" className="size-full object-cover" />
           </button>
         ))}
-        <label title="自定义纯色" className={cn('flex h-12 w-20 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 transition-colors', color ? 'border-primary' : 'border-dashed border-border hover:border-primary/40')} style={color ? { background: value } : undefined}>
-          <input type="color" value={color ? value : '#eaf2ff'} onChange={(e) => onChange(e.target.value)} className="size-5 cursor-pointer border-0 bg-transparent p-0" />
+        <label title="自定义纯色" className={cn('flex h-12 w-20 max-md:w-[calc(25%-6px)] shrink-0 cursor-pointer items-center justify-center gap-1 max-md:gap-0.5 rounded-md border-2 transition-colors', color ? 'border-primary' : 'border-dashed border-border hover:border-primary/40')} style={color ? { background: value } : undefined}>
+          <input aria-label="自定义背景颜色" type="color" value={color ? value : '#eaf2ff'} onChange={(e) => onChange(e.target.value)} className="size-5 cursor-pointer border-0 bg-transparent p-0" />
           <span className={cn('text-[11px]', color ? 'text-white mix-blend-difference' : 'text-muted-foreground')}>纯色</span>
         </label>
         {isCreator ? (
@@ -34,9 +34,7 @@ export function ProfileCoverPicker({ value, onChange, isCreator, maxMb, onUpload
         ) : null}
         {value ? <Button variant="ghost" size="sm" onClick={() => onChange('')}>清除</Button> : null}
       </div>
-      <p className="mt-1.5 text-xs text-muted-foreground">
-        {isCreator ? '可上传自定义封面或从云盘选择' : '仅可使用平台默认封面或自定义纯色'}；上传大小不超过 {maxMb}MB（跟随后台媒体设置）
-      </p>
+      {isCreator && <p className="mt-1.5 text-xs text-muted-foreground">上传大小不超过 {maxMb} MB</p>}
     </div>
   );
 }

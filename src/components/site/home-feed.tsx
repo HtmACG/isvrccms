@@ -178,7 +178,7 @@ function HomeFeedInner() {
               {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="my-2.5 h-4 w-10 shrink-0" />)}
               <Skeleton className="ml-auto h-6 w-14 shrink-0 rounded-full" />
             </div>
-            <div className={cn('quick-post card-surface mt-3 flex items-center gap-2.5 p-3', !user && 'max-md:hidden')}>
+            <div className={cn('quick-post card-surface mt-3 flex items-center gap-2.5 p-3', !user && 'hidden')}>
               <Skeleton className="size-[34px] shrink-0 rounded-full" />
               <Skeleton className="h-9 min-w-0 flex-1" />
               <Skeleton className="size-9 shrink-0" />
@@ -266,7 +266,7 @@ function HomeFeedInner() {
           </div>
 
           {/* 快捷发布：自动归属当前板块，可进完整编辑器 */}
-          <div className={cn('quick-post card-surface mt-3 flex items-center gap-2.5 p-3', !user && 'max-md:hidden')}>
+          <div className={cn('quick-post card-surface mt-3 flex items-center gap-2.5 p-3', !user && 'hidden')}>
             <UserAvatar user={user} size={34} />
             <input ref={composerRef} value={quick} onChange={(e) => setQuick(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) quickPublish(); }} placeholder={activeBoard ? `在「${activeBoard.name}」发一帖…` : '来说点什么吧...'} className="h-9 min-w-0 flex-1 rounded-md border border-transparent bg-muted px-3 text-[13px] outline-none focus:border-primary/40 focus:bg-card" />
             <Link href={activeBoard ? `/publish/post?board=${activeBoard.slug}` : '/publish/post'} title="完整编辑器（图片 / 排版 / 话题）" className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-primary"><SquarePen className="size-4" /></Link>
