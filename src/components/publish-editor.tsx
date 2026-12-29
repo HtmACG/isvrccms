@@ -33,6 +33,12 @@ const thumbAttrs = (src: string, sizes: string) => {
 type UploadTarget = 'image' | 'cover' | 'video';
 type Kind = 'post' | 'video' | 'article' | 'work';
 
+function isVideoAddress(value: string) {
+  if (!/^(https?:\/\/|\/(?!\/))/i.test(value)) return false;
+  try { return !!new URL(value, window.location.origin).hostname; }
+  catch { return false; }
+}
+
 export function PublishEditor({ kind }: { kind: Kind }) {
   return <React.Suspense><EditorEntry kind={kind} /></React.Suspense>;
 }
@@ -77,7 +83,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
   const [declaration, setDeclaration] = React.useState('');
   const [scheduledAt, setScheduledAt] = React.useState('');
   const videoInput = React.useRef<HTMLInputElement>(null);
-  const tagsInput = React.useRef<HTMLInputElement>(null);
+  const tagsInput = React.useRef<HTMLTextAreaElement>(null);
   const [fieldError, setFieldError] = React.useState<{ field: 'tags' | 'video'; message: string } | null>(null);
   function invalid(field: 'tags' | 'video', message: string) {
     setFieldError({ field, message });
@@ -94,7 +100,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
       {transfer.message}
     </p>
   );
-  const uploadLock = React.useRef(false);
+  const writeLock = React.useRef(false);
   const [biliOpen, setBiliOpen] = React.useState(false);
   const [biliInput, setBiliInput] = React.useState('');
   const [driveOpen, setDriveOpen] = React.useState(false);
@@ -295,14 +301,14 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
   };
 
   const uploadFiles = async (input: HTMLInputElement, target: UploadTarget) => {
-    if (!user || uploadLock.current || saving) return;
+    if (!user || writeLock.current || saving) return;
     const files = Array.from(input.files || []);
     input.value = '';
     if (!files.length) return;
     if (target === 'image' && files.length + images.length > maxImages) {
       toast.error(`还可以添加 ${maxImages - images.length} 张图片`); return;
     }
-    uploadLock.current = true;
+    writeLock.current = true;
     if (target === 'video') setFieldError(null);
     try {
       for (const [index, file] of files.entries()) {
@@ -316,7 +322,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
         }
       }
       setTransfer(null);
-    } finally { uploadLock.current = false; }
+    } finally { writeLock.current = false; }
   };
   const exec = (command: string, value?: string) => { editorRef.current?.focus(); document.execCommand(command, false, value); setContent(editorRef.current?.innerHTML || ''); };
   /**
@@ -535,9 +541,9 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
     return id ? `<div class="bili-ph" data-bili="${id}"><br></div>` : m;
   });
   const submit = async (status: 'published' | 'draft', redirectTo?: string): Promise<boolean> => {
-    if (!user || saving || uploadLock.current || bypassRef.current) return false;
+    if (!user || saving || writeLock.current || bypassRef.current) return false;
     if (sourceId && !original) return false;
-    const parsed = manuscriptTags(tags.split(/[,，]/));
+    const parsed = manuscriptTags(tags.split(/[,，\n]/));
     const video = type === 'video' || original?.video_url ? videoUrl.trim() : '';
     if (status !== 'draft') {
       if (!title.trim()) { toast.error('请填写标题'); return false; }
@@ -545,14 +551,10 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
       if ((type === 'post' || type === 'article') && !(editorRef.current?.innerText ?? content).trim()) { toast.error('请填写正文'); return false; }
       if (type === 'work' && !images.length) { toast.error('请至少上传一张图片'); return false; }
     } else if (!canDraft) return false;
-    if (video) {
-      try {
-        if (!/^(https?:\/\/|\/(?!\/))/i.test(video)) return invalid('video', '请填写有效的视频地址');
-        new URL(video, window.location.origin);
-      } catch { return invalid('video', '请填写有效的视频地址'); }
-    }
+    if (video && !isVideoAddress(video)) return invalid('video', '请填写有效的视频地址');
     if (parsed.error) return invalid('tags', parsed.error);
     if (original?.status === 'published' && !window.confirm('提交修改后，如需复审，原稿将在审核期间暂时不可见。继续提交？')) return false;
+    writeLock.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -569,7 +571,7 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
       router.push(redirectTo ?? (item.status === 'published' ? href : '/content'));
       return true;
     } catch (e) { toast.error((e as Error).message); return false; }
-    finally { setSaving(false); }
+    finally { writeLock.current = false; setSaving(false); }
   };
   /** 离开弹窗：存草稿后去原本要去的页面；校验/保存失败则留在本页 */
   const leaveWithDraft = async () => {
@@ -724,9 +726,9 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
             </>) : null}
             <div className="mt-3">
               <label htmlFor="post-tags" className="block text-xs text-muted-foreground">标签（逗号分隔）</label>
-              <Input id="post-tags" ref={tagsInput} value={tags} onChange={e => { setTags(e.target.value); setFieldError(null); }}
+              <Textarea rows={1} id="post-tags" ref={tagsInput} value={tags} onChange={e => { setTags(e.target.value); setFieldError(null); }}
                 aria-invalid={fieldError?.field === 'tags'} aria-describedby={fieldError?.field === 'tags' ? 'tags-error' : undefined}
-                placeholder="插画, 日常" className="mt-1 text-sm" />
+                placeholder="插画, 日常" className="mt-1 min-h-9 max-h-32 resize-none py-2 text-sm [field-sizing:content]" />
               {fieldError?.field === 'tags' && <p id="tags-error" role="alert" className="mt-1 text-xs text-destructive">{fieldError.message}</p>}
             </div>
             <label className="mt-3 block text-xs text-muted-foreground">位置</label>
