@@ -117,6 +117,19 @@ try {
   assert.equal(await p.locator('.feed-list article').count(),12);
   const post = await $('.post-card h2').evaluate(h => h.closest('a').pathname);
   await p.goto(post);
+  await $('button[aria-label="预览配图 3"] img').waitFor();
+  const photos = p.locator('button[aria-label^="预览配图"] img');
+  assert.equal(await photos.count(), 3);
+  for (const photo of await photos.all()) {
+    await photo.scrollIntoViewIfNeeded();
+    assert.ok(await photo.evaluate(async img => {
+      await img.decode();
+      const rect = img.getBoundingClientRect();
+      return rect.width > 0 && rect.width <= innerWidth &&
+        Math.abs(rect.height - rect.width * img.naturalHeight / img.naturalWidth) < 1 &&
+        !img.srcset.includes('fit=cover');
+    }), '帖子详情配图应完整显示原始比例');
+  }
   await $('button[aria-label="预览配图 1"]').tap();
   await $('[aria-label="图片预览"]').waitFor();
   await drag('[aria-label="图片预览"] > div:nth-child(2)', -106, 3);

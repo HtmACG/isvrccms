@@ -187,10 +187,10 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                     <TocCollapse toc={toc} />
                     <RichContent html={content.content || ''} className="rich-text mt-4" onToc={setToc} />
                     {type === 'post' && gallery.length > 0 && !/<img\b/i.test(content.content || '') ? (
-                      <div className={cn('mt-3 grid gap-1.5', gallery.length === 2 ? 'grid-cols-2' : gallery.length > 2 && 'grid-cols-3')}>
+                      <div className="mt-3 space-y-2">
                         {gallery.map((src, i) => (
-                          <button key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="overflow-hidden rounded-xl bg-muted">
-                            <MediaImage src={src} alt="" loading="lazy" thumbSquare={gallery.length > 1} className={gallery.length > 1 ? 'aspect-square w-full object-cover' : 'max-h-[60vh] w-full object-contain'} />
+                          <button type="button" key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="mx-auto block max-w-full cursor-zoom-in">
+                            <MediaImage src={src} alt="" loading="lazy" sizes="(max-width: 900px) 100vw, 804px" className="mx-auto block h-auto max-h-[75vh] max-w-full object-contain" />
                           </button>
                         ))}
                       </div>
