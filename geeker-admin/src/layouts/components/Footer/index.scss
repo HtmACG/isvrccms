@@ -1,0 +1,27 @@
+.footer {
+  height: 30px;
+  background-color: var(--el-bg-color);
+  border-top: 1px solid var(--el-border-color-light);
+  span {
+    max-width: 100%;
+    padding: 0 12px;
+    overflow: hidden;
+    font-size: 14px;
+    color: var(--el-text-color-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  a {
+    font-size: 14px;
+    color: var(--el-text-color-secondary);
+    letter-spacing: 0.5px;
+    text-decoration: none;
+  }
+}
+
+/* 窄屏：页脚文案缩小，放不下时省略而不是被硬裁掉 */
+@media (max-width: 768px) {
+  .footer span {
+    font-size: 12px;
+  }
+}

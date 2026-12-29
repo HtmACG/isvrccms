@@ -1,0 +1,607 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* 前台字体：后台「站点信息 → 字体」下发的值写在这三个变量上（见 components/font-settings.tsx） */
+  --site-font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
+  --site-font-heading: var(--site-font-sans);
+  --site-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace;
+  --site-font-size: 14px;
+  --site-line-height: 1.5;
+  /* 掘金（juejin.cn）视觉基准：品牌蓝 #1e80ff、页底 #f4f5f5、正文 #252933、
+     次级 #515767、弱化 #8a919f、描边 #e4e6eb、选中软蓝 #eaf2ff、小圆角扁平卡片 */
+  --background: #f4f5f5;
+  --foreground: #252933;
+  --card: #ffffff;
+  --card-foreground: #252933;
+  --popover: #ffffff;
+  --popover-foreground: #252933;
+  --primary: #1e80ff;
+  --primary-foreground: #ffffff;
+  --primary-deep: #1171ee;
+  /* 用于浅底上的主题色文字/图标：由 SiteProvider 按后台主题色向深色混合派生，保证对比度 */
+  --primary-ink: #164b8c;
+  --secondary: #f4f5f5;
+  --secondary-foreground: #515767;
+  --muted: #f4f5f5;
+  --muted-foreground: #8a919f;
+  --accent: #eaf2ff;
+  --accent-foreground: #1e80ff;
+  --destructive: #f53f3f;
+  --destructive-foreground: #ffffff;
+  --border: #e4e6eb;
+  --input: #e4e6eb;
+  --ring: #1e80ff;
+  --admin: #1e80ff;
+  --admin-soft: #eaf2ff;
+  --radius: 0.25rem;
+}
+
+.dark {
+  --background: #17181b;
+  --foreground: #e8e9eb;
+  --card: #212226;
+  --card-foreground: #e8e9eb;
+  --popover: #212226;
+  --popover-foreground: #e8e9eb;
+  --primary: #1e80ff;
+  --primary-foreground: #ffffff;
+  --primary-deep: #4d94ff;
+  --primary-ink: #5da3ff;
+  --secondary: #2a2b30;
+  --secondary-foreground: #e8e9eb;
+  --muted: #2a2b30;
+  --muted-foreground: #9ca0a8;
+  --accent: #212f44;
+  --accent-foreground: #78b3ff;
+  --destructive: #f76560;
+  --destructive-foreground: #ffffff;
+  --border: #303238;
+  --input: #303238;
+  --ring: #1e80ff;
+  --admin: #4d94ff;
+  --admin-soft: #22304d;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-deep: var(--primary-deep);
+  --color-primary-ink: var(--primary-ink);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-admin: var(--admin);
+  --color-admin-soft: var(--admin-soft);
+
+  /* 字体走 --site-font-* 间接层：@theme inline 会把这里写死进 body，
+     运行时改不了；间接一层后后台改字体只需 setProperty 这三个变量。 */
+  --font-sans: var(--site-font-sans);
+  --font-mono: var(--site-font-mono);
+  /* 掘金式小圆角：标签 2px、按钮/输入 4px、卡片 4px、大容器 6px */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 3%);
+  /* 应用户要求去除卡片/浮层投影：保留 1px 实描边保证边缘锋利，投影统一置 none */
+  --shadow-pop: none;
+  --shadow-pop-lg: none;
+}
+
+/* html 已用 scrollbar-gutter: stable 常驻滚动条槽，弹窗锁滚动时滚动条不会消失；
+   取消 react-remove-scroll-bar 运行时注入的 body 右补偿，否则开弹窗整页会向左跳。
+   写在 @layer 外：补偿样式是非分层注入，层内规则压不住它。 */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/40; }
+  html { -webkit-text-size-adjust: 100%; overflow-y: scroll; overflow-x: clip; scrollbar-gutter: stable; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    /* 字号与行高走变量，后台「字体」设置可整体调整（未设置时为 14px / 1.5） */
+    font-size: var(--site-font-size, 14px);
+    line-height: var(--site-line-height, 1.5);
+    overscroll-behavior-y: contain;
+  }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  /* 全局微交互：颜色/位移/阴影平滑过渡，按压轻微回弹，让所有可点元素有动画反馈 */
+  a, button, [role='button'], .chip, .tab-item, input, select, textarea {
+    transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease, opacity .18s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:active, button:active, [role='button']:active { transform: scale(.97); }
+  }
+  /* 触屏：消除双击缩放延迟，按压即时反馈替代 hover */
+  a, button, [role='button'], input, select, textarea, summary { touch-action: manipulation; }
+  @media (hover: none) and (pointer: coarse) {
+    a:active, button:active, [role='button']:active { opacity: 0.7; }
+  }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  /* 标题字体：后台开启「标题用衬线」时 --site-font-heading 会变成衬线栈；
+     未开启时它等于 --site-font-sans，这条规则等于没写，不影响渲染。 */
+  h1, h2, h3, h4 { font-family: var(--site-font-heading, var(--site-font-sans)); }
+}
+
+@layer components {
+  .card-surface {
+    @apply rounded-lg border border-border bg-card shadow-pop;
+    /* 主板块卡片不做入场动画：容器半透明/位移会让表单与内容看起来溢出、错位，保持静态最稳 */
+    transition: border-color .2s ease;
+  }
+  .page-wrap {
+    @apply mx-auto w-full max-w-[1200px] px-3 sm:px-5;
+  }
+  .section-title {
+    @apply text-[15px] font-semibold text-foreground;
+  }
+  .muted-link {
+    @apply text-muted-foreground transition-colors hover:text-primary;
+  }
+  /* 大厂小程序式下划线选项卡 */
+  .tab-row {
+    @apply flex items-center gap-5 overflow-x-auto border-b border-border text-[14px];
+    scrollbar-width: none;
+  }
+  .tab-row::-webkit-scrollbar { display: none; }
+  .tab-item {
+    @apply relative shrink-0 whitespace-nowrap py-2.5 text-muted-foreground transition-colors hover:text-foreground;
+  }
+  .tab-item-active {
+    @apply font-semibold text-primary-ink;
+  }
+  .tab-item-active::after {
+    content: '';
+    @apply absolute inset-x-0 -bottom-px mx-auto h-[2px] w-6 rounded-full bg-primary-ink;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground;
+  }
+  /* 分段式筛选 tab（评论区排序 / 文章页 feed 共用）：灰底圆角容器，
+     选中项白卡+阴影+主题色加粗，未选中灰字；样式参考用户图、配色走站点主题 */
+  .seg-tabs {
+    @apply inline-flex shrink-0 items-center gap-1 rounded-[10px] bg-muted p-1;
+  }
+  .seg-tabs > button {
+    @apply rounded-[7px] px-4 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground;
+  }
+  .seg-tabs > button[data-active='true'] {
+    @apply bg-card font-semibold text-primary shadow-sm;
+  }
+  .stat-num { font-variant-numeric: tabular-nums; }
+  /* 最近评论小工具摘录气泡：整宽淡灰圆角气泡，
+     顶部左上倒三角尾巴尖端向上、水平对正上方 32px 头像中心（left 11px + 半宽 5px = 16px）；
+     底色走 --muted，夜间模式自动切换。仅小工具使用，正文评论区保持原样 */
+  .comment-bubble {
+    position: relative;
+    display: block;
+    padding: 8px 12px;
+    background: var(--muted);
+    border-radius: 8px;
+  }
+  .comment-bubble::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 11px;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 6px solid var(--muted);
+  }
+  /* 正文配图加载失败占位（rich-content 以原生 DOM 替换） */
+  .media-failure {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 140px;
+    margin: 0.5em 0;
+    border-radius: 8px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 11px;
+  }
+  .media-failure svg { width: 24px; height: 24px; opacity: 0.6; }
+  .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .rich-text {
+    color: var(--foreground);
+    font-size: 15px;
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+  }
+  .rich-text p { margin: 0.7em 0; }
+  .rich-text h1, .rich-text h2, .rich-text h3 { font-weight: 700; margin: 1.2em 0 0.5em; line-height: 1.4; }
+  .rich-text h1 { font-size: 1.5em; }
+  .rich-text h2 { font-size: 1.28em; }
+  .rich-text h3 { font-size: 1.12em; }
+  .rich-text a { color: var(--primary-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .rich-text img { max-width: 100%; height: auto; border-radius: 6px; margin: 0.8em 0; }
+  .rich-text blockquote { margin: 1em 0; padding: 0.6em 0.9em; background: var(--muted); border-left: 3px solid var(--primary); color: var(--muted-foreground); }
+  .rich-text ul { list-style: disc; padding-left: 1.4em; margin: 0.6em 0; }
+  .rich-text ol { list-style: decimal; padding-left: 1.4em; margin: 0.6em 0; }
+  .rich-text ul ul, .rich-text ol ol, .rich-text ul ol, .rich-text ol ul { margin: 0.2em 0; }
+  .rich-text hr { margin: 1.2em 0; border: 0; border-top: 1px solid var(--border); }
+  .rich-text s, .rich-text strike { text-decoration: line-through; }
+  .rich-text h2, .rich-text h3 { scroll-margin-top: 76px; }
+  /* 代码块配色变量：浅色主题下卡片是白的，代码块用深底强对比；
+     深色主题下卡片本身已是 #212226，代码块必须再深一档，
+     否则两者亮度几乎相同（实测对比只有 1.0），代码块会糊在卡片里。 */
+  .rich-text {
+    --code-bg: #1e222a;
+    --code-bar-bg: #262b36;
+    --code-border: var(--border);
+  }
+  .dark .rich-text {
+    --code-bg: #101319;
+    --code-bar-bg: #1a1f27;
+    --code-border: rgba(255, 255, 255, 0.1);
+  }
+  .rich-text pre { background: var(--code-bg); color: #e8eaf0; border-radius: 0; padding: 12px 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75; margin: 0; }
+  /* 编辑态没有 .code-block 外壳，补上圆角和边框，让插入后看到的样子接近最终效果。
+     只作用于 contenteditable，详情页的 .code-block 不受影响。 */
+  .rich-text[contenteditable] pre { border-radius: 6px; border: 1px solid var(--code-border); margin: 0.9em 0; }
+  .rich-text code { background: var(--muted); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; font-family: var(--font-mono); }
+  .rich-text pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+  .code-block { margin: 0.9em 0; border: 1px solid var(--code-border); border-radius: 6px; overflow: hidden; background: var(--code-bg); }
+  .code-block .code-bar { display: flex; align-items: center; justify-content: space-between; padding: 5px 12px; background: var(--code-bar-bg); color: #98a2b3; font-size: 11px; font-family: var(--font-mono); }
+  .code-block .code-bar .code-lang { letter-spacing: 0.02em; text-transform: lowercase; }
+  .code-block .code-bar button { display: inline-flex; align-items: center; gap: 4px; color: #c3c9d5; font-size: 11px; font-family: var(--font-sans); transition: color 0.15s; }
+  .code-block .code-bar button:hover { color: #fff; }
+  .code-block .code-bar button.copied { color: #4ade80; }
+  /* 代码高亮配色：highlight.js 只输出 <span class="hljs-*">，颜色全部由这里定义。
+     换主题只需改这一组变量，不用引 hljs 自带主题包（那会多一份 20KB CSS）。 */
+  .code-block {
+    --hl-bg: var(--code-bg);
+    --hl-fg: #e8eaf0;
+    --hl-comment: #7c8794;
+    --hl-keyword: #ff7b9c;
+    --hl-string: #a8d98a;
+    --hl-number: #f0b072;
+    --hl-title: #79c0ff;
+    --hl-attr: #d2a8ff;
+    --hl-builtin: #56d4dd;
+    --hl-meta: #8b949e;
+    --hl-literal: #ffa657;
+    --hl-addition: #3fb950;
+    --hl-deletion: #f85149;
+  }
+  .rich-text pre code.hljs { display: block; color: var(--hl-fg); }
+  .code-block .hljs-comment,
+  .code-block .hljs-quote { color: var(--hl-comment); font-style: italic; }
+  .code-block .hljs-keyword,
+  .code-block .hljs-selector-tag,
+  .code-block .hljs-doctag,
+  .code-block .hljs-formula { color: var(--hl-keyword); }
+  .code-block .hljs-string,
+  .code-block .hljs-regexp,
+  .code-block .hljs-char.escape_ { color: var(--hl-string); }
+  .code-block .hljs-number,
+  .code-block .hljs-symbol,
+  .code-block .hljs-bullet { color: var(--hl-number); }
+  .code-block .hljs-title,
+  .code-block .hljs-title.function_,
+  .code-block .hljs-title.class_,
+  .code-block .hljs-section { color: var(--hl-title); }
+  .code-block .hljs-attr,
+  .code-block .hljs-attribute,
+  .code-block .hljs-property,
+  .code-block .hljs-variable,
+  .code-block .hljs-template-variable { color: var(--hl-attr); }
+  .code-block .hljs-built_in,
+  .code-block .hljs-type,
+  .code-block .hljs-selector-class,
+  .code-block .hljs-selector-id { color: var(--hl-builtin); }
+  .code-block .hljs-meta,
+  .code-block .hljs-meta .hljs-keyword { color: var(--hl-meta); }
+  .code-block .hljs-literal,
+  .code-block .hljs-boolean,
+  .code-block .hljs-params { color: var(--hl-literal); }
+  .code-block .hljs-tag { color: #8b949e; }
+  .code-block .hljs-name,
+  .code-block .hljs-tag .hljs-attr { color: var(--hl-title); }
+  .code-block .hljs-emphasis { font-style: italic; }
+  .code-block .hljs-strong { font-weight: 700; }
+  .code-block .hljs-addition { color: var(--hl-addition); }
+  .code-block .hljs-deletion { color: var(--hl-deletion); }
+  .code-block .hljs-link { color: var(--hl-title); text-decoration: underline; }
+
+  .table-wrap { margin: 0.9em 0; overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; }
+  .rich-text table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0; }
+  .rich-text th, .rich-text td { border: 1px solid var(--border); padding: 7px 12px; text-align: left; }
+  .rich-text th { background: var(--muted); font-weight: 600; white-space: nowrap; }
+  .rich-text .table-wrap table tr:first-child th { border-top: 0; }
+  .rich-text .table-wrap table th:first-child, .rich-text .table-wrap table td:first-child { border-left: 0; }
+  .rich-text .table-wrap table th:last-child, .rich-text .table-wrap table td:last-child { border-right: 0; }
+  .rich-text .table-wrap table tr:last-child td { border-bottom: 0; }
+  .video-embed { position: relative; aspect-ratio: 16 / 9; margin: 0.9em 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: #000; }
+  .video-embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .rich-text .bili-ph { margin: 0.9em 0; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); padding: 10px 12px; font-size: 12px; color: var(--muted-foreground); }
+  .rich-text .bili-ph::before { content: 'B 站视频 · ' attr(data-bili); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  /* 骨架屏：加载态占位，保持元素尺寸避免刷新时页面塌陷 */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+    background-color: var(--muted);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--card) 60%, transparent), transparent);
+    animation: skeleton-shimmer 1.3s ease-in-out infinite;
+  }
+  /* 长目录 / 长侧栏：隐藏原生滚动条，保留滚轮滚动，避免出现突兀滑块 */
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  /* 消息中心滚动区：6px 细滚动条，轨道透明、滑块用边框色，深色模式随 token */
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
+  .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+  @media (min-width: 769px) {
+    .rich-text img { cursor: zoom-in; }
+  }
+}
+
+/* ================= 层级（z-index）约定 =================
+   全站浮层只允许使用下面几档，禁止再随手写 50/60/120 之类的零散值：
+     40  站点常驻固定栏（header / mobile-nav / edge-tools / floating-actions）
+     100 页面内的临时遮罩+贴底操作表（分享面板、列表操作、发布入口）
+     200 模态层：遮罩 + 弹窗面板同处一个 `.modal-layer`（fixed inset-0，pointer-events:none），
+         遮罩 absolute inset-0 在下、面板 z-10 在上；后开的模态层 DOM 在后 → 自然压住先开的
+         弹窗（嵌套弹窗时第二层遮罩会正确盖住第一层弹窗），不再靠“同 z 比 DOM 顺序”的巧合。
+     300 浮层菜单（Radix Popper：DropdownMenu 等，打开在弹窗内部时须压在 200 之上）
+     400 图片预览  410 视频全屏
+     更高的只有 sonner toast（库自带）。
+   ====================================================== */
+
+/* 注意：开合动画只允许动 opacity 与独立 scale/translate 属性。
+   不可动画 transform：Radix popper 用内联 transform 定位、面板本身不再用 translate 居中
+   （居中交给 `.modal-layer` 的 flex 容器），动画 translate 不会与定位打架；fill 用 backwards。 */
+@keyframes enter { from { opacity: 0; } to { opacity: 1; } }
+.animate-enter { animation: enter 0.15s ease-out backwards; }
+/* 上浮入场仅用于不透明整块（横幅/页头/聊天面板）：只淡入不位移，避免容器半透明造成的排版错觉 */
+@keyframes rise-in { from { opacity: 0; } to { opacity: 1; } }
+.animate-rise { animation: rise-in .25s ease-out backwards; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* 页面主体整体淡入 */
+main { animation: fade-in .2s ease-out backwards; }
+/* 下拉 / 弹出 / 抽屉 / 遮罩 的开合动画（配合 data-state 使用，关闭时也播放退出动画）
+   弹出层一律只动 opacity：对 overflow-hidden/auto 容器做 scale/transform 会出现背景与内容
+   光栅化尺寸不一致的排版错乱，且 transform 会覆盖 Radix/Tailwind 的定位。 */
+@keyframes pop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes modal-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-out { from { opacity: 1; } to { opacity: 0; } }
+/* 贴底面板 / 移动端弹窗：只做位移、不做透明度渐隐——面板在整个过程中保持完全不透明，
+   不会出现“半透明弹窗透出底图、只剩白色描边”的中间帧。 */
+@keyframes sheet-in { from { translate: 0 100%; } to { translate: 0 0; } }
+@keyframes sheet-out { from { translate: 0 0; } to { translate: 0 100%; } }
+@keyframes drawer-in { from { translate: -100% 0; } to { translate: 0 0; } }
+@keyframes drawer-out { from { translate: 0 0; } to { translate: -100% 0; } }
+.pop-anim { transform-origin: top center; }
+.pop-anim[data-state='open'] { animation: pop-in .12s ease-out backwards; }
+.pop-anim[data-state='closed'] { animation: pop-out .1s ease-in both; }
+.overlay-anim[data-state='open'] { animation: overlay-in .15s ease-out backwards; }
+.overlay-anim[data-state='closed'] { animation: overlay-out .12s ease-in both; }
+/* 模态层：遮罩负责淡入淡出，面板本身桌面端不做透明度动画（直接以完全不透明的实体出现）；
+   移动端（≤768px）统一变成贴底抽屉，自底向上滑入 / 下滑退出，同时保持不透明。
+   面板不再自己 position:fixed + translate(-50%,-50%)，居中由父级 flex 完成——
+   这样动画里的 translate 不会再覆盖居中位移（此前移动端弹窗打开时会先偏到右下角再瞬移回中间）。 */
+.modal-layer { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
+.dialog-anim[data-state='open'] { animation: none; }
+.dialog-anim[data-state='closed'] { animation: none; }
+/* 模态弹窗打开时（Radix 锁定 body 滚动 → data-scroll-locked）对页面本体各层直接做高斯模糊。
+   不再依赖遮罩上的 backdrop-filter：GPU 合成下它的底图快照会漏掉 sticky 头尾 / 侧栏小工具等
+   独立合成层，表现为弹窗弹出后导航栏、小工具“消失”；对元素自身加 filter 不存在该问题。
+   注意 filter 会成为 fixed 子元素的包含块，所以只作用在站点外壳的“内容层”，
+   常驻 fixed 元素（移动底栏 / 侧边工具）本身就是被模糊对象，不受影响。 */
+body[data-scroll-locked] .site-shell > header,
+body[data-scroll-locked] .site-shell > main,
+body[data-scroll-locked] .site-shell > footer,
+body[data-scroll-locked] .site-shell > nav,
+body[data-scroll-locked] .site-shell .site-edge-tools { filter: blur(8px); }
+.drawer-anim[data-state='open'] { animation: drawer-in .28s cubic-bezier(.32, .72, .28, 1) backwards; }
+.drawer-anim[data-state='closed'] { animation: drawer-out .22s ease-in both; }
+/* 居中模态（不随宽度变抽屉）与贴底面板 */
+.modal-anim[data-state='open'] { animation: modal-in .15s ease-out backwards; }
+.modal-anim[data-state='closed'] { animation: modal-out .12s ease-in both; }
+.sheet-anim[data-state='open'] { animation: sheet-in .3s cubic-bezier(.32, .72, .28, 1) backwards; }
+.sheet-anim[data-state='closed'] { animation: sheet-out .24s ease-in both; }
+/* 移动端弹窗统一变贴底抽屉：自底向上滑入滑出（面板本身不透明，仅位移） */
+@media (max-width: 768px) {
+  .dialog-anim[data-state='open'] { animation: sheet-in .3s cubic-bezier(.32, .72, .28, 1) backwards; }
+  .dialog-anim[data-state='closed'] { animation: sheet-out .24s ease-in both; }
+}
+@keyframes skeleton-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; animation-timeline: auto !important; animation-range: normal !important; }
+  .skeleton::after { display: none; }
+}
+
+@layer components {
+  .admin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .admin-table th { background: #f8fafc; color: #64748b; font-weight: 500; text-align: left; padding: 8px 12px; white-space: nowrap; border-bottom: 1px solid #eef1f6; }
+  .admin-table td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  .admin-table tbody tr:hover { background: #fafbfd; }
+  .dark .admin-table th { background: #26272c; color: #94a3b8; border-color: #303238; }
+  .dark .admin-table td { border-color: #2b2d32; }
+  .dark .admin-table tbody tr:hover { background: #26272c; }
+}
+
+/* 触控屏适配：粗指针设备禁用双击缩放延迟，点按即响应（全站链接/按钮） */
+@media (pointer: coarse) {
+  a, button, [role='tab'], [role='button'] { touch-action: manipulation; }
+}
+
+/* ================= 下拉面板阴影 =================
+   全局卡片仍保持扁平无阴影；这里按需求只给导航下拉与头部各类下拉面板加独立阴影，
+   让面板与页面背景、嵌套子菜单之间层级清晰。 */
+.dropdown-shadow,
+.nav-drop-panel {
+  box-shadow: 0 10px 28px rgb(15 23 42 / 14%), 0 2px 6px rgb(15 23 42 / 8%);
+}
+.dark .dropdown-shadow,
+.dark .nav-drop-panel {
+  box-shadow: 0 12px 30px rgb(0 0 0 / 48%), 0 2px 6px rgb(0 0 0 / 32%);
+}
+
+/* 侧栏小工具默认吸顶值；StickySide 挂载后按完整高度动态计算（高于视区时改为底部对齐） */
+.sticky-side { top: 73px; }
+
+/* ================= 页脚深炭主题 =================
+   页脚按参考图使用深炭底色 #22292d、蓝灰描边 #334155、弱化文字 #64748b；
+   浅色与深色模式统一保持该配色，默认黑 Logo 未配置深色版本时自动反白。 */
+.site-footer {
+  background-color: #22292d;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+.site-footer .text-muted-foreground { color: #64748b; }
+.site-footer .border-border { border-color: #334155; }
+.site-footer a:hover { color: #e2e8f0; }
+.site-footer .footer-logo-mono { filter: brightness(0) invert(1); }
+.dark .site-footer {
+  background-color: #22292d;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+.dark .site-footer .text-muted-foreground { color: #64748b; }
+.dark .site-footer .border-border { border-color: #334155; }
+.dark .site-footer a:hover { color: #e2e8f0; }
+
+/* ================= 文章阅读模式 =================
+   文章详情页点击左侧「阅读模式」后：隐藏文章外的页头/页脚/移动底栏/侧栏小工具/评论/相关推荐，
+   隐藏除阅读模式按钮外的悬浮操作，拉宽文章容器并切换为护眼绿色配色。 */
+html.reading-mode {
+  color-scheme: light;
+  --background: #e7efe2;
+  --foreground: #2a3a30;
+  --card: #f7faf4;
+  --card-foreground: #2a3a30;
+  --popover: #f7faf4;
+  --popover-foreground: #2a3a30;
+  --primary: #3f7d5a;
+  --primary-foreground: #ffffff;
+  --primary-deep: #33684a;
+  --primary-ink: #2f6a4b;
+  --secondary: #e0ebda;
+  --secondary-foreground: #33473b;
+  --muted: #e3ecdf;
+  --muted-foreground: #63766b;
+  --accent: #dcebd5;
+  --accent-foreground: #2f6a4b;
+  --destructive: #c0392b;
+  --destructive-foreground: #ffffff;
+  --border: #cbd9c5;
+  --input: #cbd9c5;
+  --ring: #3f7d5a;
+  --admin: #3f7d5a;
+  --admin-soft: #dcebd5;
+  background-color: var(--background);
+}
+html.reading-mode body {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+html.reading-mode .site-shell > header,
+html.reading-mode .site-shell > footer,
+html.reading-mode .site-shell > nav,
+html.reading-mode .site-edge-tools,
+html.reading-mode [data-reading-hide] {
+  display: none !important;
+}
+.reading-mode .reading-wrap {
+  max-width: 1120px !important;
+  padding-top: 28px;
+  padding-bottom: 48px;
+}
+.reading-mode .reading-wrap .reading-card {
+  padding: 30px 38px 34px;
+  background: var(--card);
+  border-color: var(--border);
+}
+.reading-mode .reading-wrap .reading-card .rich-text {
+  font-size: 16px;
+  line-height: 1.95;
+}
+@media (max-width: 640px) {
+  .reading-mode .reading-wrap {
+    padding-top: 64px;
+    padding-bottom: 28px;
+  }
+  .reading-mode .reading-wrap .reading-card {
+    padding: 18px 16px 22px;
+  }
+}
+
+/* ================= 手机模式小屏微调 =================
+   只作用于 <768px：放大最小可读字号、改善触控目标与横向滑动体验，
+   不改变桌面端密度、配色和锐利小圆角风格。 */
+@media (max-width: 767.98px) {
+  /* 移动端常见 12–14px 输入框会触发 iOS 自动放大，统一为 16px 避免页面跳动 */
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  /* 手机端骨架滚动条槽位无意义，避免少数浏览器产生侧边空白 */
+  html { scrollbar-gutter: auto; }
+  /* 正文阅读字号：15px → 16px，行高略收紧但保持舒适 */
+  .rich-text {
+    font-size: 16px;
+    line-height: 1.85;
+  }
+  /* 选项条：横向滚动跟手，点击区域至少 44px 高 */
+  .tab-row {
+    gap: 1.05rem;
+    scroll-padding-left: 0.75rem;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tab-item {
+    min-height: 44px;
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+    scroll-snap-align: start;
+  }
+  .seg-tabs > button {
+    min-height: 36px;
+    padding-right: 0.9rem;
+    padding-left: 0.9rem;
+  }
+  .chip {
+    padding: 0.18rem 0.45rem;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+}

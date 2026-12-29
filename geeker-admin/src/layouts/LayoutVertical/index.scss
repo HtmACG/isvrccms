@@ -1,0 +1,77 @@
+.el-container {
+  width: 100%;
+  height: 100%;
+  :deep(.el-aside) {
+    width: auto;
+    background-color: var(--el-menu-bg-color);
+    border-right: 1px solid var(--el-aside-border-color);
+    .aside-box {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      transition: width 0.3s ease;
+      .el-scrollbar {
+        height: calc(100% - 55px);
+        .el-menu {
+          width: 100%;
+          overflow-x: hidden;
+          border-right: none;
+        }
+      }
+      .logo {
+        box-sizing: border-box;
+        height: 55px;
+        .logo-img {
+          flex-shrink: 0;
+          width: 28px;
+          object-fit: contain;
+        }
+        .logo-texts {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          margin-left: 6px;
+          line-height: 1.25;
+        }
+        .logo-text {
+          overflow: hidden;
+          font-size: 16px;
+          font-weight: bold;
+          color: var(--el-aside-logo-text-color);
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .logo-subtitle {
+          overflow: hidden;
+          font-size: 11px;
+          color: var(--el-text-color-secondary);
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+    }
+  }
+  .el-header {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 55px;
+    padding: 0 15px;
+    background-color: var(--el-header-bg-color);
+    border-bottom: 1px solid var(--el-header-border-color);
+  }
+}
+
+/* 窄屏：头部左右两块都要能收缩，否则工具条会把页面撑宽 */
+@media (max-width: 768px) {
+  .el-container .el-header {
+    gap: 4px;
+    padding: 0 10px;
+
+    .tool-bar-lf {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+}

@@ -1,0 +1,494 @@
+'use client';
+import * as React from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { AtSign, Bookmark, ChevronRight, Eye, Heart, MessageCircle, MoreHorizontal, PenLine, Send, Share2, Tag, X, SmilePlus } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/components/auth-provider';
+import { UserAvatar } from '@/components/user-avatar';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, SHEET_CLASS } from '@/components/ui/dialog';
+import { api, post } from '@/lib/client';
+import type { Content, Comment, User } from '@/lib/types';
+import { cn, formatCount, formatDate, timeAgo } from '@/lib/utils';
+import { useLoginDialog } from '@/components/site/login-dialog';
+import { useShareSheet } from '@/components/site/share-sheet';
+import { VideoPlayer } from '@/components/video-player';
+import { EmojiPicker, renderCommentContent } from '@/components/comment-emoji';
+import { MentionPicker } from '@/components/mention-picker';
+import { RichContent, TocCollapse, type TocItem } from '@/components/rich-content';
+import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets';
+import { FloatingActions } from '@/components/site/floating-actions';
+import { StickySide } from '@/components/site/sticky-side';
+import { ImageViewer, useDesktopViewport } from '@/components/image-viewer';
+import { MediaImage } from '@/components/media-image';
+import { DetailPageSkeleton } from '@/components/skeletons';
+
+interface AdjacentArticle { id: number; title: string | null; slug: string }
+interface DetailData { content: Content; related: Content[]; vote: any; prev?: AdjacentArticle | null; next?: AdjacentArticle | null }
+
+export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'article' }) {
+  const params = useParams<{ id?: string; slug?: string }>();
+  const key = params.id || params.slug || '';
+  const { user } = useAuth();
+  const { openLogin } = useLoginDialog();
+  const { share: openShare } = useShareSheet();
+  const detail = useQuery({ queryKey: ['content', type, key], queryFn: () => api<DetailData>(`/contents/${key}`) });
+  const authorId = detail.data?.content.author?.id;
+  const authorProfile = useQuery({
+    queryKey: ['author-profile', authorId],
+    queryFn: () => api<{ user: User; contents: Content[]; articles: Content[] }>(`/users/${authorId}`),
+    enabled: Boolean(authorId),
+  });
+  const [content, setContent] = React.useState<Content | null>(null);
+  const [reportOpen, setReportOpen] = React.useState(false);
+  const [toc, setToc] = React.useState<TocItem[]>([]);
+  const [viewer, setViewer] = React.useState<number | null>(null);
+  const desktop = useDesktopViewport();
+  const pageKey = type === 'article' ? 'article' : type === 'work' ? 'work' : 'detail';
+  // 阅读模式仅用于文章详情：隐藏文章外内容、拉宽文章、切换护眼配色；Esc 或再次点击按钮退出
+  const [reading, setReading] = React.useState(false);
+  const canRead = type === 'article';
+  React.useEffect(() => {
+    if (!canRead) { setReading(false); return; }
+    const root = document.documentElement;
+    if (reading) root.classList.add('reading-mode');
+    else root.classList.remove('reading-mode');
+    return () => root.classList.remove('reading-mode');
+  }, [reading, canRead]);
+  React.useEffect(() => {
+    if (!reading) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setReading(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [reading]);
+  const sideBlocks = useSideBlocks(pageKey);
+  React.useEffect(() => { if (detail.data?.content) setContent(detail.data.content); }, [detail.data]);
+  if (detail.isLoading) return <DetailPageSkeleton />;
+  if (detail.isError || !content) return (
+    <div className="page-wrap flex flex-col items-center py-16 text-center">
+      <img src="/brand/lost.png" alt="" className="h-44 w-auto drop-shadow-sm" />
+      <p className="mt-5 text-base font-semibold">内容已经不见了～</p>
+      <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">这篇内容可能已被作者删除，或被管理员下架。别灰心，去看看其它精彩内容吧。</p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        <Link href="/" className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90">返回首页</Link>
+        <Link href="/articles" className="rounded-md border border-border bg-card px-4 py-2 text-xs font-medium transition-colors hover:bg-muted">浏览文章</Link>
+        <Link href="/explore" className="rounded-md border border-border bg-card px-4 py-2 text-xs font-medium transition-colors hover:bg-muted">逛逛图文</Link>
+      </div>
+    </div>
+  );
+  const author = content.author;
+  const act = async (action: 'like' | 'favorite') => {
+    if (!user) { openLogin(); return; }
+    try {
+      const data = await post<{ liked?: boolean; favorited?: boolean; count: number }>('/interactions', { action, targetId: content.id });
+      setContent((c) => c ? action === 'like' ? { ...c, liked: data.liked, like_count: data.count } : { ...c, favorited: data.favorited, favorite_count: data.count } : c);
+    } catch (e) { toast.error((e as Error).message); }
+  };
+  const follow = async () => {
+    if (!user) { openLogin(); return; }
+    try {
+      const data = await post<{ followed: boolean }>('/interactions', { action: 'follow', targetType: 'user', targetId: author?.id });
+      if (author) setContent({ ...content, author: { ...author, followed: data.followed } });
+    } catch (e) { toast.error((e as Error).message); }
+  };
+  const share = () => openShare({ url: location.href, title: content.title });
+  const isVideo = type === 'video' && Boolean(content.video_url);
+  const gallery = content.images.length ? content.images : content.cover ? [content.cover] : [];
+  const widgetCtx = {
+    content,
+    related: detail.data?.related,
+    toc,
+    authorProfile: authorProfile.data,
+    onReport: () => setReportOpen(true),
+  };
+  return (
+    <div className={cn('page-wrap py-4', reading && 'reading-wrap')} data-reading-active={reading ? 'true' : undefined}>
+      <FloatingActions
+        content={content}
+        onLike={() => act('like')}
+        onFavorite={() => act('favorite')}
+        onShare={share}
+        onReport={() => setReportOpen(true)}
+        reading={canRead ? reading : undefined}
+        onToggleReading={canRead ? () => setReading((v) => !v) : undefined}
+      />
+      <div className={cn('grid gap-4', !reading && sideBlocks.length && 'lg:grid-cols-[minmax(0,1fr)_300px]')}>
+        <div className="min-w-0">
+          <div className={cn('card-surface p-4 sm:p-5', reading && 'reading-card')}>
+            {type === 'article' ? (
+              <nav aria-label="面包屑导航" data-reading-hide className="mb-3 flex min-w-0 items-center gap-1 border-b border-border pb-3 text-[12px] leading-5 text-muted-foreground">
+                <Link href="/" className="inline-flex shrink-0 items-center py-1.5 -my-1.5 transition-colors hover:text-primary">首页</Link>
+                <ChevronRight className="size-3.5 shrink-0 opacity-55" strokeWidth={1.8} />
+                <Link href="/articles" className="inline-flex shrink-0 items-center py-1.5 -my-1.5 transition-colors hover:text-primary">文章</Link>
+                {content.category ? (
+                  <>
+                    <ChevronRight className="size-3.5 shrink-0 opacity-55" strokeWidth={1.8} />
+                    <Link href={`/category/${content.category.slug}`} className="max-w-[160px] truncate py-1.5 -my-1.5 transition-colors hover:text-primary">{content.category.name}</Link>
+                  </>
+                ) : null}
+                <ChevronRight className="size-3.5 shrink-0 opacity-55" strokeWidth={1.8} />
+                <span className="min-w-0 truncate text-secondary-foreground" aria-current="page">{content.title}</span>
+              </nav>
+            ) : null}
+            {isVideo ? (
+              <>
+                <VideoPlayer src={content.video_url!} poster={content.cover || undefined} className="aspect-video w-full" />
+                <h1 className="mt-4 text-[18px] font-bold leading-7 sm:text-[20px]">{content.title}</h1>
+                <p className="stat-num mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1"><Eye className="size-3.5" />{formatCount(content.view_count)} 播放</span>
+                  <span>·</span><span>{formatDate(content.published_at)}</span>
+                  {content.ip_location ? <><span>·</span><span>IP属地：{content.ip_location}</span></> : null}
+                  {content.location ? <><span>·</span><span>{content.location}</span></> : null}
+                </p>
+              </>
+            ) : null}
+            <div className={cn('flex items-center gap-2.5', isVideo && 'mt-4 border-t border-border pt-4')}>
+              <UserAvatar user={author} size={36} link badges />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <Link href={`/furid/${author?.fur_id}`} className="text-sm font-medium hover:text-primary">{author?.nickname}</Link>
+                </div>
+                <p className="text-xs text-muted-foreground">{isVideo ? (author?.bio || '创作者') : `${formatDate(content.published_at)}${content.ip_location ? ` · IP属地：${content.ip_location}` : ''}${content.location ? ` · ${content.location}` : ''}`}</p>
+              </div>
+              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:h-9 max-md:px-4 max-md:text-xs" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
+              <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:grid max-md:size-9 max-md:place-items-center max-md:p-0 max-md:active:bg-muted" onClick={() => setReportOpen(true)} aria-label="更多操作"><MoreHorizontal className="size-4" /></button>
+            </div>
+            {!isVideo ? (
+              <>
+                <h1 className="mt-4 text-[22px] font-bold leading-8 sm:text-[24px]">{content.title}</h1>
+                {content.summary && (type === 'article' || content.summary !== content.content?.replace(/<[^>]*>/g, '').trim()) ? <p className="mt-2 text-sm leading-6 text-muted-foreground max-md:text-[15px] max-md:leading-7 max-md:text-secondary-foreground/85">{content.summary}</p> : null}
+                {type === 'work' && gallery.length ? (
+                  <div className="mt-4 space-y-2">
+                    {gallery.map((src, i) => (
+                      <MediaImage
+                        key={`${src}-${i}`}
+                        src={src}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        sizes="(max-width: 768px) 100vw, 720px"
+                        data-gallery={i}
+                        onClick={() => setViewer(i)}
+                        className={cn('w-full rounded-md object-contain', desktop && 'cursor-zoom-in')}
+                        fallbackClassName="aspect-[4/3]"
+                      />
+                    ))}
+                  </div>
+                ) : type === 'video' && content.video_url ? (
+                  <VideoPlayer src={content.video_url} poster={content.cover || undefined} className="mt-4 aspect-video w-full" />
+                ) : (
+                  <>
+                    <TocCollapse toc={toc} />
+                    <RichContent html={content.content || ''} className="rich-text mt-4" onToc={setToc} />
+                  </>
+                )}
+              </>
+            ) : content.content ? (
+              <RichContent html={content.content} className="rich-text mt-3 text-[14px]" />
+            ) : null}
+            {(content.tags?.length || content.category) ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {content.category ? <Link href={`/category/${content.category.slug}`} className="inline-flex items-center gap-1 rounded-sm bg-accent px-2 py-1 text-xs leading-4 text-accent-foreground transition-colors hover:text-primary max-md:px-2.5 max-md:py-1.5"><Tag className="size-3 shrink-0" />{content.category.name}</Link> : null}
+                {content.tags?.map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="chip px-2 py-1 hover:text-primary max-md:px-2.5 max-md:py-1.5">#{tag.name}</Link>)}
+              </div>
+            ) : null}
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />
+              <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />
+              <ActionButton icon={<MessageCircle className="size-4" />} count={content.comment_count} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
+              <ActionButton icon={<Share2 className="size-4" />} count={content.share_count} label="分享" onClick={share} />
+              {!isVideo ? <span className="stat-num ml-auto inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Eye className="size-3.5" />{formatCount(content.view_count)}</span> : null}
+            </div>
+          </div>
+          {/* 文章页脚：上一篇 / 下一篇（评论区上方），按发布时间相邻的公开文章 */}
+          {type === 'article' && (detail.data?.prev || detail.data?.next) ? (
+            <nav aria-label="上一篇下一篇" data-reading-hide className="card-surface mt-4 grid grid-cols-1 divide-y divide-border text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              <div className="flex min-w-0 items-center gap-1.5 px-4 py-3.5 sm:px-5">
+                <span className="shrink-0 text-muted-foreground">上一篇:</span>
+                {detail.data?.prev ? (
+                  <Link href={`/article/${detail.data.prev.slug}`} className="truncate text-foreground/90 transition-colors hover:text-primary">{detail.data.prev.title || '无标题'}</Link>
+                ) : <span className="truncate text-muted-foreground/70">已经是第一篇</span>}
+              </div>
+              <div className="flex min-w-0 items-center gap-1.5 px-4 py-3.5 sm:px-5">
+                <span className="shrink-0 text-muted-foreground">下一篇:</span>
+                {detail.data?.next ? (
+                  <Link href={`/article/${detail.data.next.slug}`} className="truncate text-foreground/90 transition-colors hover:text-primary">{detail.data.next.title || '无标题'}</Link>
+                ) : <span className="truncate text-muted-foreground/70">已经是最后一篇</span>}
+              </div>
+            </nav>
+          ) : null}
+          <div data-reading-hide>
+            <MainBlocks page={pageKey} ctx={widgetCtx} className="mt-4" />
+            {detail.data?.vote ? <VoteBox vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
+            <CommentSection contentId={content.id} enabled={Boolean(content.allow_comment)} />
+          </div>
+        </div>
+        {/* 侧栏小工具只在桌面显示；手机模式（<lg 单栏）隐藏，避免掉到评论区下方占屏；阅读模式一并隐藏 */}
+        {sideBlocks.length ? (
+          <StickySide data-reading-hide className="hidden space-y-4 lg:sticky lg:block lg:self-start">
+            <WidgetList page={pageKey} region="side" ctx={widgetCtx} />
+          </StickySide>
+        ) : null}
+      </div>
+      {viewer != null && gallery.length ? <ImageViewer images={gallery} index={viewer} onIndexChange={setViewer} onClose={() => setViewer(null)} /> : null}
+      <ReportDialog open={reportOpen} onOpenChange={setReportOpen} targetId={content.id} />
+    </div>
+  );
+}
+
+function contentHref(content: Content) {
+  return content.type === 'article' ? `/article/${content.slug}` : content.type === 'work' ? `/work/${content.id}` : content.type === 'video' ? `/video/${content.id}` : `/detail/${content.id}`;
+}
+
+function ActionButton({ icon, count, label, active, onClick }: { icon: React.ReactNode; count: number; label: string; active?: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={cn('stat-num inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-[12px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary max-md:min-h-9 max-md:px-3.5 max-md:text-[13px] max-md:active:bg-muted/50', active && 'border-primary/40 bg-accent text-accent-foreground')}>
+      {icon}{formatCount(count)}<span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+}
+
+function VoteBox({ vote, onVoted }: { vote: any; onVoted?: () => void }) {
+  const { user } = useAuth();
+  const [selected, setSelected] = React.useState<number[]>(vote.voted || []);
+  const [total, setTotal] = React.useState<number>(vote.total || 0);
+  const voted = Boolean(vote.voted?.length);
+  const submit = async () => {
+    if (!user) return toast.error('请先登录');
+    if (!selected.length) return toast.error('请选择选项');
+    try {
+      await post(`/votes/${vote.id}`, { optionIds: selected });
+      toast.success('投票成功');
+      setTotal((n) => n + 1);
+      onVoted?.();
+    } catch (e) { toast.error((e as Error).message); }
+  };
+  return (
+    <div className="card-surface mt-4 p-4">
+      <h3 className="text-sm font-semibold">{vote.question}</h3>
+      <div className="mt-3 space-y-2">
+        {vote.options.map((option: any) => {
+          const percent = total ? Math.round((option.vote_count / total) * 100) : 0;
+          return (
+            <button key={option.id} onClick={() => !voted && setSelected(vote.vote_type === 'single' ? [option.id] : (s) => s.includes(option.id) ? s.filter((x) => x !== option.id) : [...s, option.id])} className={cn('relative w-full overflow-hidden rounded-md border px-3 py-2.5 text-left text-xs', selected.includes(option.id) ? 'border-primary text-primary' : 'border-border')}>
+              <span className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${percent}%` }} />
+              <span className="stat-num relative flex justify-between"><span>{option.text}</span><span className="text-muted-foreground">{percent}%</span></span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground"><span>{total} 人参与{vote.deadline ? ` · ${formatDate(vote.deadline)} 截止` : ''}</span>{!voted ? <Button size="sm" onClick={submit}>投票</Button> : <span>已投票</span>}</div>
+    </div>
+  );
+}
+
+export function CommentSection({ contentId, enabled, className }: { contentId: number; enabled: boolean; className?: string }) {
+  const { user } = useAuth();
+  const { openLogin } = useLoginDialog();
+  const [value, setValue] = React.useState('');
+  const [replyTo, setReplyTo] = React.useState<Comment | null>(null);
+  const [sort, setSort] = React.useState<'hot' | 'new'>('hot');
+  const [refresh, setRefresh] = React.useState(0);
+  const [picker, setPicker] = React.useState(false);
+  const [pickerPlace, setPickerPlace] = React.useState<'up' | 'down'>('up');
+  const [mention, setMention] = React.useState(false);
+  const [mentionPlace, setMentionPlace] = React.useState<'up' | 'down'>('up');
+  const [mentionQuery, setMentionQuery] = React.useState('');
+  const mentionInput = React.useRef(false);
+  const taRef = React.useRef<HTMLTextAreaElement>(null);
+  const relations = useQuery({ queryKey: ['me-relations'], queryFn: () => api<{ following: User[]; followers: User[] }>('/me/relations'), enabled: Boolean(user), staleTime: 60_000 });
+  const insert = (t: string) => {
+    const el = taRef.current;
+    if (!el) { setValue((v) => (v + t).slice(0, 2000)); return; }
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? start;
+    setValue((value.slice(0, start) + t + value.slice(end)).slice(0, 2000));
+    requestAnimationFrame(() => { el.focus(); const pos = Math.min(start + t.length, 2000); el.setSelectionRange(pos, pos); });
+  };
+  const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const v = e.target.value;
+    setValue(v);
+    const before = v.slice(0, e.target.selectionStart ?? v.length);
+    const m = /@([^@\s]{0,20})$/.exec(before);
+    if (m) {
+      mentionInput.current = true;
+      setMentionQuery(m[1]);
+      setMentionPlace(e.target.getBoundingClientRect().top < 320 ? 'down' : 'up');
+      setMention(true);
+      setPicker(false);
+    } else if (mentionInput.current) {
+      mentionInput.current = false;
+      setMention(false);
+    }
+  };
+  const pickMention = (u: User) => {
+    const token = `@${u.nickname} `;
+    if (mentionInput.current) {
+      const el = taRef.current;
+      const pos = el?.selectionStart ?? value.length;
+      const next = (value.slice(0, pos).replace(/@[^@\s]{0,20}$/, token) + value.slice(pos)).slice(0, 2000);
+      setValue(next);
+      requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(Math.min(pos + token.length, 2000), Math.min(pos + token.length, 2000)); });
+    } else insert(token);
+    mentionInput.current = false;
+    setMention(false);
+  };
+  const q = useQuery({ queryKey: ['comments', contentId, sort, refresh], queryFn: () => api<{ items: Comment[]; total: number; allowComment: boolean }>(`/contents/${contentId}/comments?sort=${sort}`) });
+  const submit = async () => {
+    if (!user) return toast.error('请先登录');
+    if (!value.trim()) return;
+    // 把 @昵称 转成 [at:fur_id:昵称] 令牌：渲染为成员主页链接，后端据此通知被@者
+    let text = value.trim();
+    const pool = [...(relations.data?.following || []), ...(relations.data?.followers || [])].sort((a, b) => b.nickname.length - a.nickname.length);
+    for (const u of pool) text = text.split(`@${u.nickname}`).join(`[at:${u.fur_id}:${u.nickname}]`);
+    try {
+      await post(`/contents/${contentId}/comments`, { content: text, parentId: replyTo?.id || null });
+      setValue(''); setReplyTo(null); setRefresh((n) => n + 1); toast.success('评论成功');
+    } catch (e) { toast.error((e as Error).message); }
+  };
+  return (
+    <section id="comments" className={className ?? 'card-surface mt-4 p-4 sm:p-5'}>
+      <div className="flex items-center gap-4 border-b border-border pb-3">
+        <h2 className="text-[15px] font-semibold">评论<span className="stat-num ml-1.5 text-xs font-normal text-muted-foreground">{q.data?.total || 0}</span></h2>
+        {enabled ? (
+          <div className="seg-tabs ml-auto">
+            {([['hot', '按热度'], ['new', '按时间']] as const).map(([k, label]) => (
+              <button key={k} onClick={() => setSort(k)} data-active={sort === k}>{label}</button>
+            ))}
+          </div>
+        ) : <span className="ml-auto text-[11px] text-muted-foreground">已关闭评论</span>}
+      </div>
+      {enabled ? (
+        user ? (
+          <div className="mt-4 flex gap-2.5">
+            <UserAvatar user={user} size={32} />
+            <div className="min-w-0 flex-1 rounded-lg border border-border bg-muted/40 transition-all focus-within:border-primary/50 focus-within:bg-card focus-within:shadow-[0_0_0_3px_var(--accent)]">
+              <Textarea ref={taRef} value={value} onChange={onChange} placeholder={replyTo ? `回复 @${replyTo.user?.nickname}...` : '说说你的想法，输入 @ 可以提醒小伙伴...'} className="min-h-20 border-0 bg-transparent px-3.5 py-2.5 text-[13px] shadow-none focus:ring-0" />
+              <div className="relative flex items-center gap-1 border-t border-border/60 px-2 py-1.5">
+                <button type="button" aria-label="插入表情" aria-expanded={picker} title="表情" onClick={(e) => { setPickerPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setPicker((v) => !v); setMention(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', picker && 'bg-accent text-primary')}><SmilePlus className="size-4" /></button>
+                <button type="button" aria-label="艾特成员" aria-expanded={mention} title="@ 粉丝或关注的人" onClick={(e) => { mentionInput.current = false; setMentionQuery(''); setMentionPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setMention((v) => !v); setPicker(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', mention && 'bg-accent text-primary')}><AtSign className="size-4" /></button>
+                {picker ? <EmojiPicker onPick={insert} onClose={() => setPicker(false)} place={pickerPlace} /> : null}
+                {mention ? <MentionPicker onPick={pickMention} onClose={() => { setMention(false); mentionInput.current = false; }} place={mentionPlace} query={mentionQuery} /> : null}
+                {replyTo ? <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] leading-4 text-accent-foreground">回复 @{replyTo.user?.nickname}<button onClick={() => setReplyTo(null)} aria-label="取消回复"><X className="size-3" /></button></span> : null}
+                <span className="stat-num ml-auto text-[10px] text-muted-foreground/80">{value.length}/2000</span>
+                <Button size="sm" className="h-7 px-3 max-md:h-9 max-md:px-4" disabled={!value.trim()} onClick={submit}><Send className="size-3.5" />发送</Button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* 未登录：居中引导块（参考图二），登录描边钮 + 注册实心钮 */
+          <div className="mt-4 rounded-lg border border-border bg-muted/40 px-4 py-8 text-center">
+            <p className="text-[13px] font-medium text-foreground/80">请先登录! (｡•́︿•̀｡)</p>
+            <div className="mt-3 flex items-center justify-center gap-3">
+              <Button variant="outline" size="sm" className="h-9 w-28" onClick={() => openLogin()}>登录</Button>
+              <Button size="sm" className="h-9 w-28" onClick={() => openLogin(undefined, 'register')}>快速注册</Button>
+            </div>
+          </div>
+        )
+      ) : null}
+      <div className="mt-4">
+        {q.isLoading ? (
+          <div className="space-y-4">{[1, 2, 3].map((i) => <div key={i} className="flex gap-2.5"><div className="size-8 shrink-0 animate-pulse rounded-full bg-muted" /><div className="flex-1 space-y-2 pt-0.5"><div className="h-3 w-24 animate-pulse rounded-sm bg-muted" /><div className="h-3 w-full animate-pulse rounded-sm bg-muted" /><div className="h-3 w-2/3 animate-pulse rounded-sm bg-muted" /></div></div>)}</div>
+        ) : q.data?.items.length ? (
+          <div className="space-y-4">{q.data.items.map((comment, i) => <CommentItem key={comment.id} comment={comment} floor={i + 1} onReply={setReplyTo} />)}</div>
+        ) : (
+          <div className="py-8 text-center"><img src={enabled ? '/brand/sofa.png' : '/brand/empty.png'} alt="" className="mx-auto h-24 w-auto" /><p className="mt-2 text-xs text-muted-foreground">{enabled ? '还没有评论，快来抢沙发' : '作者已关闭评论'}</p></div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function CommentItem({ comment, onReply, floor, depth = 0 }: { comment: Comment; onReply: (c: Comment) => void; floor?: number; depth?: number }) {
+  const { user } = useAuth();
+  const { openLogin } = useLoginDialog();
+  const [liked, setLiked] = React.useState(comment.liked);
+  const [count, setCount] = React.useState(comment.like_count);
+  const like = async () => {
+    if (!user) { openLogin(); return; }
+    try { const data = await post<{ liked: boolean; count: number }>(`/comments/${comment.id}/like`); setLiked(data.liked); setCount(data.count); } catch (e) { toast.error((e as Error).message); }
+  };
+  return (
+    <div>
+      <div className="flex gap-2.5">
+        <UserAvatar user={comment.user} size={depth > 0 ? 24 : 32} link badges />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className={cn('font-medium', depth > 0 ? 'text-[11px]' : 'text-xs')}>{comment.user?.nickname}</span>
+            {comment.is_author ? <span title="作者" aria-label="作者" className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground"><PenLine className="size-3" /></span> : null}
+            {floor ? <span className="stat-num ml-auto text-[10px] text-muted-foreground">#{floor}</span> : null}
+          </div>
+          <p className="mt-1 whitespace-pre-wrap text-[13px] leading-6">{depth > 0 && comment.reply_to ? <span className="mr-1 text-primary">回复 @{comment.reply_to}：</span> : null}{renderCommentContent(comment.content, depth > 0 ? 'sm' : 'md')}</p>
+          <div className="mt-1.5 flex items-center gap-4 text-[10px] text-muted-foreground">
+            <span className="stat-num">{timeAgo(comment.created_at)}</span>
+            {comment.ip_location ? <span>IP属地：{comment.ip_location}</span> : null}
+            <button onClick={like} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1', liked && 'text-primary')}><Heart className={cn('size-3', liked && 'fill-current')} />{count || '赞'}</button>
+            <button onClick={() => onReply(comment)} className="inline-flex items-center gap-1 hover:text-primary max-md:py-1"><MessageCircle className="size-3" />回复</button>
+          </div>
+        </div>
+      </div>
+      {comment.replies?.length ? <div className="ml-[42px] mt-2.5 space-y-3 rounded-md bg-muted/60 p-3">{comment.replies.map((reply) => <CommentItem key={reply.id} comment={reply} onReply={onReply} depth={depth + 1} />)}</div> : null}
+    </div>
+  );
+}
+
+export function ReportDialog({ open, onOpenChange, targetId, targetType = 'content', title = '举报内容' }: { open: boolean; onOpenChange: (v: boolean) => void; targetId: number; targetType?: 'content' | 'user'; title?: string }) {
+  const [reason, setReason] = React.useState('不当内容');
+  const [detail, setDetail] = React.useState('');
+  const [submitting, setSubmitting] = React.useState(false);
+  React.useEffect(() => { if (open) { setReason('不当内容'); setDetail(''); } }, [open]);
+  const submit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try { await post('/reports', { targetType, targetId, reason, detail: detail.trim() }); toast.success('举报已提交'); onOpenChange(false); }
+    catch (e) { toast.error((e as Error).message); }
+    finally { setSubmitting(false); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* 与全站弹窗同规格：max-w-sm 分组圆角块 + 移动端贴底抽屉拖拽条；单选指示器固定尺寸槽位保证对齐 */}
+      <DialogContent className={cn('max-w-sm gap-0 p-0', SHEET_CLASS)} onOpenAutoFocus={(e) => e.preventDefault()}>
+        <div className="mx-auto mt-3 h-1 w-9 rounded-full bg-muted md:hidden" />
+        <div className="px-4 pb-2 pr-12 pt-3.5">
+          <DialogTitle className="text-sm font-semibold">{title}</DialogTitle>
+          <DialogDescription className="mt-0.5 text-xs">选择最符合的原因，我们会尽快核实处理。</DialogDescription>
+        </div>
+        <div role="radiogroup" aria-label="举报原因" className="m-2 overflow-hidden rounded-lg bg-muted/60">
+          {['不当内容', '广告营销', '人身攻击', '侵权内容', '其他'].map((r) => (
+            <button
+              key={r}
+              role="radio"
+              aria-checked={reason === r}
+              onClick={() => setReason(r)}
+              className={cn('flex w-full items-center gap-3 border-b border-border/60 px-4 py-2.5 text-left text-[13px] transition-colors last:border-b-0 active:bg-muted hover:bg-muted focus-visible:bg-muted focus-visible:outline-none', reason === r ? 'font-medium text-primary' : 'text-foreground/80')}
+            >
+              <span className={cn('grid size-4 shrink-0 place-items-center rounded-full border transition-colors', reason === r ? 'border-primary' : 'border-muted-foreground/40')}>
+                {reason === r ? <span className="size-2 rounded-full bg-primary" /> : null}
+              </span>
+              {r}
+            </button>
+          ))}
+        </div>
+        <div className="px-4 pb-3">
+          <label htmlFor="report-detail" className="text-[11px] text-muted-foreground">补充说明（选填）</label>
+          <textarea
+            id="report-detail"
+            value={detail}
+            onChange={(e) => setDetail(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder="补充描述有助于更快核实处理"
+            className="mt-1 w-full resize-none rounded-md border border-border bg-card px-3 py-2 text-xs leading-5 outline-none placeholder:text-muted-foreground/60 focus:border-primary/40"
+          />
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t border-border/60 px-4 py-3">
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>取消</Button>
+          <Button size="sm" disabled={submitting} onClick={submit}>{submitting ? '提交中...' : '提交举报'}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

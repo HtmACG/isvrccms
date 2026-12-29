@@ -1,0 +1,252 @@
+{
+  "code": 200,
+  "data": [
+    {
+      "component": "/home/index",
+      "meta": { "icon": "LayoutDashboard", "isAffix": true, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "title": "仪表盘" },
+      "name": "home",
+      "path": "/home/index"
+    },
+    {
+      "component": "/content/board",
+      "meta": { "icon": "Newspaper", "isAffix": false, "isFull": false, "isHide": true, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "内容看板" },
+      "name": "aliasContentList",
+      "path": "/content/list"
+    },
+    {
+      "component": "/content/board",
+      "meta": { "icon": "Newspaper", "isAffix": false, "isFull": false, "isHide": true, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "内容看板" },
+      "name": "aliasCategory",
+      "path": "/content/category"
+    },
+    {
+      "component": "/content/board",
+      "meta": { "icon": "Newspaper", "isAffix": false, "isFull": false, "isHide": true, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "内容看板" },
+      "name": "aliasTag",
+      "path": "/content/tag"
+    },
+    {
+      "component": "/content/board",
+      "meta": { "icon": "Newspaper", "isAffix": false, "isFull": false, "isHide": true, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "内容看板" },
+      "name": "aliasMessage",
+      "path": "/content/message"
+    },
+    {
+      "component": "/operate/bottle",
+      "meta": { "icon": "MessageSquare", "isAffix": false, "isFull": false, "isHide": true, "isKeepAlive": true, "isLink": "", "perm": "bottle", "title": "留言墙审核" },
+      "name": "aliasBottle",
+      "path": "/operate/bottle"
+    },
+    {
+      "component": "/operate/link",
+      "meta": { "icon": "Link", "isAffix": false, "isFull": false, "isHide": true, "isKeepAlive": true, "isLink": "", "perm": "link", "title": "友链审核" },
+      "name": "aliasLink",
+      "path": "/operate/link"
+    },
+    {
+      "component": "/system/banner",
+      "meta": { "icon": "Images", "isAffix": false, "isFull": false, "isHide": true, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "轮播图设置" },
+      "name": "aliasBanner",
+      "path": "/system/banner"
+    },
+    {
+      "children": [
+        {
+          "component": "/audit/content",
+          "meta": { "icon": "FileCheck", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "内容审核" },
+          "name": "auditContent",
+          "path": "/audit/content"
+        },
+        {
+          "component": "/audit/cert",
+          "meta": { "icon": "BadgeCheck", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "cert", "title": "认证审核" },
+          "name": "auditCert",
+          "path": "/audit/cert"
+        },
+        {
+          "component": "/operate/link",
+          "meta": { "icon": "Link", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "link", "title": "友链审核" },
+          "name": "auditLink",
+          "path": "/audit/link"
+        },
+        {
+          "component": "/operate/bottle",
+          "meta": { "icon": "MessageSquare", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "bottle", "title": "留言墙审核" },
+          "name": "auditBottle",
+          "path": "/audit/bottle"
+        }
+      ],
+      "meta": { "icon": "ClipboardCheck", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "title": "审核管理" },
+      "name": "audit",
+      "path": "/audit",
+      "redirect": "/audit/content"
+    },
+    {
+      "children": [
+        {
+          "component": "/user/list",
+          "meta": { "icon": "User", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "user", "title": "用户列表" },
+          "name": "userList",
+          "path": "/user/list"
+        },
+        {
+          "component": "/system/role",
+          "meta": { "icon": "ShieldCheck", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "role", "title": "角色权限" },
+          "name": "systemRole",
+          "path": "/system/role"
+        },
+        {
+          "component": "/user/realname",
+          "meta": { "icon": "IdCard", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "realname", "title": "实名认证" },
+          "name": "userRealname",
+          "path": "/user/realname"
+        },
+        {
+          "component": "/user/certTemplate",
+          "meta": { "icon": "Award", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "cert", "title": "认证模板" },
+          "name": "userCertTemplate",
+          "path": "/user/certTemplate"
+        }
+      ],
+      "meta": { "icon": "Users", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "title": "用户管理" },
+      "name": "user",
+      "path": "/user",
+      "redirect": "/user/list"
+    },
+    {
+      "children": [
+        {
+          "component": "/content/board",
+          "meta": { "icon": "Newspaper", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "内容看板" },
+          "name": "contentBoard",
+          "path": "/content/board"
+        },
+        {
+          "component": "/content/boards",
+          "meta": { "icon": "LayoutGrid", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "板块管理" },
+          "name": "contentBoards",
+          "path": "/content/boards"
+        },
+        {
+          "component": "/system/banner",
+          "meta": { "icon": "Images", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "轮播图设置" },
+          "name": "contentBanner",
+          "path": "/content/banner"
+        },
+        {
+          "component": "/content/media",
+          "meta": { "icon": "Image", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "media", "title": "媒体库" },
+          "name": "contentMedia",
+          "path": "/content/media"
+        },
+        {
+          "component": "/content/votes",
+          "meta": { "icon": "BarChart3", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "vote", "title": "投票管理" },
+          "name": "contentVotes",
+          "path": "/content/votes"
+        },
+        {
+          "component": "/content/recycle",
+          "meta": { "icon": "Trash2", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "回收站" },
+          "name": "contentRecycle",
+          "path": "/content/recycle"
+        }
+      ],
+      "meta": { "icon": "FileText", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "title": "内容管理" },
+      "name": "content",
+      "path": "/content",
+      "redirect": "/content/board"
+    },
+    {
+      "children": [
+        {
+          "component": "/comment/list",
+          "meta": { "icon": "MessageCircle", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "comment", "title": "评论管理" },
+          "name": "commentList",
+          "path": "/comment/list"
+        },
+        {
+          "component": "/comment/report",
+          "meta": { "icon": "Flag", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "report", "title": "举报处理" },
+          "name": "commentReport",
+          "path": "/comment/report"
+        },
+        {
+          "component": "/comment/messages",
+          "meta": { "icon": "Inbox", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "comment", "title": "私信监控" },
+          "name": "commentMessages",
+          "path": "/comment/messages"
+        }
+      ],
+      "meta": { "icon": "MessagesSquare", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "title": "互动管理" },
+      "name": "comment",
+      "path": "/comment",
+      "redirect": "/comment/list"
+    },
+    {
+      "children": [
+        {
+          "component": "/content/sensitive",
+          "meta": { "icon": "ShieldAlert", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "content", "title": "敏感词" },
+          "name": "operateSensitive",
+          "path": "/operate/sensitive"
+        },
+        {
+          "component": "/operate/announcement",
+          "meta": { "icon": "Megaphone", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "notify", "title": "公告广播" },
+          "name": "operateAnnouncement",
+          "path": "/operate/announcement"
+        },
+        {
+          "component": "/operate/notice",
+          "meta": { "icon": "Bell", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "overview", "title": "通知记录" },
+          "name": "operateNotice",
+          "path": "/operate/notice"
+        }
+      ],
+      "meta": { "icon": "SlidersHorizontal", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "title": "运营管理" },
+      "name": "operate",
+      "path": "/operate",
+      "redirect": "/operate/sensitive"
+    },
+    {
+      "children": [
+        {
+          "component": "/system/setting",
+          "meta": { "icon": "Globe", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "setting", "title": "站点设置" },
+          "name": "systemSetting",
+          "path": "/system/setting"
+        },
+        {
+          "component": "/system/pagemgr",
+          "meta": { "icon": "AppWindow", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "setting", "title": "页面管理" },
+          "name": "systemPageMgr",
+          "path": "/system/pagemgr"
+        },
+        {
+          "component": "/system/page",
+          "meta": { "icon": "LayoutGrid", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "setting", "title": "页面设置" },
+          "name": "systemPage",
+          "path": "/system/page"
+        },
+        {
+          "component": "/system/log",
+          "meta": { "icon": "ScrollText", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "log", "title": "操作日志" },
+          "name": "systemLog",
+          "path": "/system/log"
+        },
+        {
+          "component": "/system/twofactor",
+          "meta": { "icon": "ShieldCheck", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "perm": "", "title": "二步验证" },
+          "name": "systemTwoFactor",
+          "path": "/system/twofactor"
+        }
+      ],
+      "meta": { "icon": "Settings", "isAffix": false, "isFull": false, "isHide": false, "isKeepAlive": true, "isLink": "", "title": "系统管理" },
+      "name": "system",
+      "path": "/system",
+      "redirect": "/system/setting"
+    }
+  ],
+  "msg": "ok"
+}

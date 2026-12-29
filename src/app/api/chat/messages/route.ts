@@ -1,0 +1,141 @@
+import type { NextRequest } from 'next/server';
+import { query, execute, one } from '@/lib/db';
+import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { notify } from '@/lib/audit';
+import { moderate } from '@/lib/sensitive';
+import { decorateMsg, excludeHidden, hiddenIds, isBlockedPair, isTempConversation, msgPreview, VOICE_MAX_SECONDS } from '@/lib/chat';
+
+export const dynamic = 'force-dynamic';
+
+const MSG_TYPES = new Set(['text', 'image', 'voice']);
+
+export async function GET(request: NextRequest) {
+  try {
+    const viewer = await currentUser(request);
+    if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    const url = new URL(request.url);
+    const conversationId = Number(url.searchParams.get('conversationId') || 0);
+    const member = await one('SELECT id FROM conversation_members WHERE conversation_id=? AND user_id=?', [conversationId, viewer.id]);
+    if (!member) throw new ApiError(403, '没有权限', 'forbidden');
+    const hidden = await hiddenIds(viewer.id);
+    const ex = excludeHidden(hidden, 'm');
+    const rows = await query<any>(
+      `SELECT m.*, u.nickname, u.avatar FROM messages m JOIN users u ON u.id=m.sender_id
+       WHERE m.conversation_id=?${ex.sql} ORDER BY m.id ASC LIMIT 200`,
+      [conversationId, ...ex.params],
+    );
+    // 已读水位推进到「可见」的最大消息 id（本地删除的消息不应卡住未读）
+    await execute(
+      `UPDATE conversation_members SET last_read_message_id=(SELECT COALESCE(MAX(x.id),0) FROM messages x WHERE x.conversation_id=?${excludeHidden(hidden).sql}) WHERE conversation_id=? AND user_id=?`,
+      [conversationId, ...excludeHidden(hidden).params, conversationId, viewer.id],
+    );
+    return ok(rows.map(decorateMsg));
+  } catch (error) { return fail(error); }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const viewer = await currentUser(request);
+    if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    const body = await request.json();
+    const conversationId = Number(body.conversationId || 0);
+    const member = await one('SELECT id FROM conversation_members WHERE conversation_id=? AND user_id=?', [conversationId, viewer.id]);
+    if (!member) throw new ApiError(403, '没有权限', 'forbidden');
+
+    const type = String(body.msgType || 'text');
+    if (!MSG_TYPES.has(type)) throw new ApiError(400, '不支持的消息类型', 'bad_request');
+
+    // 「限制陌生人私信」对已存在的会话同样生效：对方开启后，非其关注的人不能再发新消息
+    const conv = await one<any>('SELECT type FROM conversations WHERE id=?', [conversationId]);
+    let peerId = 0;
+    let peerNotify = 1;
+    if (conv?.type === 'direct') {
+      const other = await one<any>(
+        'SELECT u.id, u.limit_stranger_dm, u.notify_message FROM conversation_members cm JOIN users u ON u.id=cm.user_id WHERE cm.conversation_id=? AND cm.user_id<>? LIMIT 1',
+        [conversationId, viewer.id],
+      );
+      peerId = Number(other?.id || 0);
+      peerNotify = Number(other?.notify_message ?? 1);
+      if (other?.limit_stranger_dm) {
+        const allowed = await one("SELECT 1 FROM follows WHERE follower_id=? AND target_type='user' AND target_id=?", [other.id, viewer.id]);
+        if (!allowed) throw new ApiError(403, '对方已开启陌生人私信限制', 'forbidden');
+      }
+      // 拉黑关系（任一方向）禁止继续发言
+      if (peerId && await isBlockedPair(viewer.id, peerId)) throw new ApiError(403, '存在拉黑关系，无法发送消息', 'forbidden');
+    }
+
+    const content = String(body.content || '').trim();
+    let mediaUrl: string | null = null;
+    let duration = 0;
+    if (type === 'text') {
+      if (!content || content.length > 2000) throw new ApiError(400, '消息不能为空', 'bad_request');
+    } else {
+      mediaUrl = String(body.mediaUrl || content || '').trim();
+      if (!mediaUrl) throw new ApiError(400, '媒体消息缺少文件地址', 'bad_request');
+      // N-05：本地路径禁止 .. 段（正常 /uploads/年/月/uuid.ext 不受影响）；外链保持 http(s) 原口径
+      const localMedia = /^\/uploads\/[\w./-]+$/.test(mediaUrl) && !mediaUrl.includes('..');
+      if (!localMedia && !/^https?:\/\//.test(mediaUrl)) throw new ApiError(400, '媒体文件地址不合法', 'bad_request');
+      if (type === 'voice') {
+        duration = Math.round(Number(body.duration || 0));
+        if (!Number.isFinite(duration) || duration < 0 || duration > VOICE_MAX_SECONDS) throw new ApiError(400, '语音时长不合法', 'bad_request');
+      }
+    }
+
+    // 临时对话（单聊非互关）仅允许纯文字：图片/语音/表情包服务端强校验
+    const hasEmojiToken = /\[emoji:\d+\]/.test(content);
+    if (type !== 'text' || hasEmojiToken) {
+      if (await isTempConversation(conversationId, viewer.id)) {
+        throw new ApiError(403, type !== 'text' ? '当前为临时对话，仅支持发送文字消息' : '当前为临时对话，暂不支持发送表情包', 'forbidden');
+      }
+    }
+
+    // 引用：同会话且未撤回，落发送时快照
+    let quoteId: number | null = null;
+    let quoteSnapshot: string | null = null;
+    if (body.quoteId !== undefined && body.quoteId !== null && body.quoteId !== '') {
+      const qid = Number(body.quoteId);
+      const q = await one<any>(
+        `SELECT m.id, m.msg_type, m.status, m.content, u.nickname FROM messages m LEFT JOIN users u ON u.id=m.sender_id WHERE m.id=? AND m.conversation_id=?`,
+        [qid, conversationId],
+      );
+      if (!q) throw new ApiError(404, '被引用的消息不存在', 'not_found');
+      if (q.status === 'recalled') throw new ApiError(400, '被引用的消息已撤回，无法引用', 'bad_request');
+      quoteId = qid;
+      quoteSnapshot = JSON.stringify({ id: qid, sender_name: q.nickname || '用户', msg_type: q.msg_type || 'text', content: msgPreview(q) });
+    }
+
+    // 敏感词（仅文本；媒体消息无可检文本）：reject 模式由 moderate 直接抛错，replace 模式返回替换后文本
+    let text = type === 'text' ? content : '';
+    if (text) text = (await moderate(text)).text;
+
+    // @提及：校验用户存在后落库并通知（表情包以 [emoji:N] 文本令牌存储，前端渲染为图片）
+    const rawMentions = Array.isArray(body.mentions) ? body.mentions.slice(0, 10) : [];
+    const mentions: { id: number; nickname: string }[] = [];
+    for (const m of rawMentions) {
+      const uid = Number(m?.id || 0);
+      if (!uid || uid === viewer.id || mentions.some((x) => x.id === uid)) continue;
+      const target = await one<any>('SELECT id, nickname FROM users WHERE id=? AND status=1', [uid]);
+      if (target && text.includes(`@${target.nickname}`)) mentions.push({ id: target.id, nickname: target.nickname });
+    }
+
+    const result = await execute(
+      'INSERT INTO messages (conversation_id,sender_id,content,msg_type,media_url,duration,quote_id,quote_snapshot,mentions) VALUES (?,?,?,?,?,?,?,?,?)',
+      [conversationId, viewer.id, text, type, mediaUrl, duration, quoteId, quoteSnapshot, mentions.length ? JSON.stringify(mentions) : null],
+    );
+    await execute('UPDATE conversations SET updated_at=NOW(), last_message_id=? WHERE id=?', [result.insertId, conversationId]);
+    for (const m of mentions) {
+      await notify({ userId: m.id, actorId: viewer.id, category: 'message', title: `${viewer.nickname} 在私信中提到了你`, content: text.replace(/\[emoji:\d+\]/g, '[表情]').slice(0, 80), link: `/chat?conv=${conversationId}` });
+    }
+    // 私信提醒（旧版 notifyPrivateMessage 口径）：尊重对方 notify_message 设置；同会话只保留一条未读提醒；失败不影响发送
+    if (peerId && peerNotify) {
+      try {
+        const dup = await one("SELECT id FROM notifications WHERE user_id=? AND category='message' AND is_read=0 AND link=?", [peerId, `/chat?conv=${conversationId}`]);
+        if (!dup) {
+          await notify({ userId: peerId, actorId: viewer.id, category: 'message', title: `${viewer.nickname} 给你发了私信`, content: msgPreview({ content: text, msg_type: type, status: 'sent' }), link: `/chat?conv=${conversationId}` });
+        }
+      } catch { /* 提醒失败绝不影响消息发送 */ }
+    }
+    const row = await one<any>('SELECT m.*, u.nickname, u.avatar FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id=?', [result.insertId]);
+    return ok(decorateMsg(row), 'ok', 201);
+  } catch (error) { return fail(error); }
+}

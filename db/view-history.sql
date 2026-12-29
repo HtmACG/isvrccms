@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS view_history (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  content_id BIGINT UNSIGNED NOT NULL,
+  viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_view_history (user_id, content_id),
+  KEY idx_view_history_user (user_id, viewed_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

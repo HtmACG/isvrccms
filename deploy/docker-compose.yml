@@ -1,0 +1,82 @@
+# IsvrcCMS 生产编排
+# - 应用容器化；MySQL 使用宿主机原生实例（172.17.0.1:3306），不进容器
+# - Redis 用独立容器（不映射到宿主机端口，仅 compose 内部网络可访问）
+# - Redis 密码从项目 .env 的 REDIS_PASSWORD 读取（未设置时为空，仅适用于本地临时测试）
+# - 构建期用 host 网络，保证 Next 构建阶段需要读库时能连上宿主 MySQL
+name: isvrcms
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: isvrcms-redis
+    restart: unless-stopped
+    env_file:
+      - .env
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        exec redis-server
+        --appendonly yes
+        --maxmemory 512mb
+        --maxmemory-policy allkeys-lru
+        --requirepass "$$REDIS_PASSWORD"
+    volumes:
+      # AOF 落宿主机，重建容器缓存不丢
+      - ./redis-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      network: host
+    image: isvrcms:2.0.0
+    container_name: isvrcms-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # 覆盖 .env 里的 REDIS_HOST=127.0.0.1：容器内要连编排里的 redis 服务
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PREFIX: "isvrcms:"
+      REDIS_AUTOSTART: "0"
+    ports:
+      - "4300:4300"
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      # 上传文件落宿主机，重建容器不丢
+      - ./uploads:/app/public/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:4300/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"

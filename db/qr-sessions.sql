@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS qr_sessions (
+  id VARCHAR(40) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  user_id INT UNSIGNED DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  confirmed_at DATETIME DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_qr_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

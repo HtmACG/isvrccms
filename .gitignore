@@ -1,0 +1,33 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+
+# Generated dependencies, runtime state and local build output
+node_modules/
+.next/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+*.pid
+.DS_Store
+/public/uploads/
+/uploads/
+/deploy/uploads/
+/deploy/redis-data/
+/redis-data/
+*.rdb
+*.aof
+/backups/
+*.sql.gz
+
+# Unused Geeker API mock exports contain sample login data.
+/geeker-admin/src/assets/mock/
+# public/admin is intentionally tracked until the SPA can be rebuilt from source.
