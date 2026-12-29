@@ -45,16 +45,27 @@ await withSite(async ({ sql, writer, other, editor, guest, admin, prefix, seed }
         rev = resubmitted.data.revision;
         assert.equal((await editor.call(review,'PATCH',reject)).status,409);
       }
-      if (type === 'video') {
+      {
+        const beforeOpen = await snapshot();
         const p = await editor.page();
         await p.goto('/admin/#/audit/content');
         const row = p.locator('.el-table__row').filter({hasText:title});
         const [popup] = await Promise.all([p.waitForEvent('popup'), row.getByRole('button',{name:'查看'}).click()]);
-        await popup.waitForURL('**/video/'+id+'?preview=1');
-        assert.equal(await popup.locator('.detail-actions,#comments').count(),0);
-        assert.match(await popup.locator('.content-view').innerText(),/创建于/);
-        await popup.locator('video').evaluate(async el => { el.muted=true; await el.play(); });
-        await popup.waitForFunction(() => document.querySelector('video')?.currentTime > 0.2);
+        const route = type === 'article' ? 'article/'+slug : (type === 'post' ? 'detail' : type)+'/'+id;
+        await popup.waitForURL('**/'+route+'?preview=1');
+        await popup.locator('.page-wrap h1').filter({hasText:title}).waitFor();
+        await popup.waitForLoadState('networkidle');
+        assert.equal(await popup.locator('.detail-actions,#comments,button[aria-label="喜欢"]').count(),0);
+        assert.match(await popup.locator('body').innerText(),/创建于/);
+        if (type === 'video') {
+          await popup.locator('video').evaluate(async el => { el.muted=true; await el.play(); });
+          await popup.waitForFunction(() => document.querySelector('video')?.currentTime > 0.2);
+        }
+        if (type === 'work') {
+          const image = popup.locator('img[src*="scenes/1.webp"]:visible').first();
+          assert.equal(await image.evaluate(async el => { await el.decode(); return getComputedStyle(el).objectFit; }), 'contain');
+        }
+        assert.deepEqual(await snapshot(),beforeOpen);
         await popup.close();
         await p.close();
       }
