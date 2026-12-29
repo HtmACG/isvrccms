@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
-    const row = await one('SELECT * FROM realname_applications WHERE user_id=? ORDER BY id DESC LIMIT 1', [viewer.id]);
+    const row = await one('SELECT id,type,status,id_no_masked,created_at,reviewed_at,verified_at,reject_reason,CONCAT(LEFT(real_name,1),\'**\') real_name FROM realname_applications WHERE user_id=? ORDER BY id DESC LIMIT 1', [viewer.id]);
     return ok(row);
   } catch (error) { return fail(error); }
 }

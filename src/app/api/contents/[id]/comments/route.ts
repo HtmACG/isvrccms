@@ -59,7 +59,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (truthy(settings.rate_limit_enable, false) && !(await rateLimit(`comment:${viewer.id}`, Math.max(1, numeric(settings.rate_limit_comment, 30)), 3600_000))) {
       throw new ApiError(429, '评论过于频繁，请稍后再试', 'too_many_requests');
     }
-    if (truthy(settings.realname_force, false) && !['super', 'admin'].includes(viewer.role)) {
+    if (truthy(settings.realname_force, false) && (viewer.adminPending || !['super', 'admin'].includes(viewer.role))) {
       const verified = await one("SELECT 1 FROM realname_applications WHERE user_id=? AND status='approved' LIMIT 1", [viewer.id]);
       if (!verified) throw new ApiError(403, '平台已开启强制实名，请先完成实名认证后再评论', 'realname_required');
     }

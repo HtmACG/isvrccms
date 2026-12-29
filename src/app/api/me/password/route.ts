@@ -32,7 +32,7 @@ export async function PATCH(request: NextRequest) {
     const next = String(body.newPassword || '');
     assertPasswordPolicy(next, await getSettings(), '新密码');
     await resetPassword(viewer.id, email, await bcrypt.hash(next, 10), { codeId: record.id });
-    const user = await one<any>('SELECT * FROM users WHERE id=?', [viewer.id]);
+    const user = { ...viewer, token_version: viewer.token_version + 1 };
     const response = NextResponse.json({ code: 200, message: '密码已修改', data: null });
     response.cookies.set(COOKIE_NAME, await signToken(user), cookieOptions());
     return response;

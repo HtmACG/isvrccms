@@ -10,14 +10,14 @@ import { getCreatorState } from '@/lib/creator';
 /* 主页背景口径：cover 字段存图片 URL；纯色以「#RRGGBB」形式复用同一字段（免加列）。
    普通用户仅允许 3 个平台默认封面或纯色；创作者可任意站内/外链图片（上传/云盘） */
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-async function resolveCover(viewer: { id: number }, raw: unknown): Promise<string | null> {
+async function resolveCover(viewer: { id: number; adminPending?: boolean }, raw: unknown): Promise<string | null> {
   const value = String(raw ?? '').trim();
   if (!value) return null;
   if (COLOR_RE.test(value)) return value;
   const url = safeUrl(value);
   if (!url) throw new ApiError(400, '封面地址无效', 'bad_cover');
   // 创作者判定统一走 getCreatorState（role 为创作者/管理，或认证通过 + 实名通过），不再单独看认证申请
-  const creator = (await getCreatorState(viewer.id)).isCreator;
+  const creator = (await getCreatorState(viewer.id, !viewer.adminPending)).isCreator;
   if (!creator) {
     const allowed = parseProfileCovers((await getSettings()).profile_default_covers);
     if (!allowed.includes(url)) throw new ApiError(403, '普通用户仅可使用平台默认封面或自定义纯色', 'cover_forbidden');

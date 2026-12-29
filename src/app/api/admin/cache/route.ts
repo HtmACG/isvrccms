@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 /** 缓存状态：连接信息、命中计数、进程内 L1 占用 */
 export async function GET(request: NextRequest) {
   try {
-    await requireAdmin(request, 'overview');
+    await requireAdmin(request, 'cache:view');
     return ok(await cacheStats());
   } catch (error) { return fail(error); }
 }

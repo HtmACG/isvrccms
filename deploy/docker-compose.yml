@@ -49,6 +49,7 @@ services:
       REDIS_PORT: "6379"
       REDIS_PREFIX: "isvrcms:"
       REDIS_AUTOSTART: "0"
+      REDIS_DISABLE: "0"
     ports:
       - "${CMS_BIND:-127.0.0.1}:${CMS_PORT:-4300}:4300"
     depends_on:

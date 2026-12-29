@@ -41,12 +41,12 @@ export async function publishContent(request: NextRequest, viewer: SessionUser, 
     throw new ApiError(429, '发布过于频繁，请稍后再试', 'too_many_requests');
   }
   // 强制实名：未通过实名认证的普通用户禁止发布
-  if (truthy(settings.realname_force, false) && !['super', 'admin'].includes(viewer.role)) {
+  const staff = source === 'web' && !viewer.adminPending && ['super', 'admin'].includes(viewer.role);
+  if (truthy(settings.realname_force, false) && !staff) {
     const verified = await one("SELECT 1 FROM realname_applications WHERE user_id=? AND status='approved' LIMIT 1", [viewer.id]);
     if (!verified) throw new ApiError(403, '平台已开启强制实名，请先完成实名认证后再发布', 'realname_required');
   }
-  const staff = ['super', 'admin'].includes(viewer.role);
-  const isCreator = staff || Boolean((await getCreatorState(viewer.id)).isCreator);
+  const isCreator = staff || (await getCreatorState(viewer.id, false)).isCreator;
   // 图文 / 视频 / 文章投稿需创作者认证；论坛（post）免认证但仅纯文本（媒体门槛在下面校验）
   if (type !== 'post' && !isCreator) throw new ApiError(403, '图文 / 视频 / 文章投稿需先完成创作者认证，快去申请吧 (๑•̀ㅂ•́)و✧', 'creator_required');
   const auditKey = type === 'article' ? 'article_audit' : type === 'video' ? 'video_audit' : 'post_audit';

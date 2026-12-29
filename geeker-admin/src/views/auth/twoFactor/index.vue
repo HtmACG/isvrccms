@@ -76,6 +76,7 @@
 <script setup lang="ts" name="twoFactor">
 import { computed, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
+import { useUserStore } from "@/stores/modules/user";
 import { useRouter } from "vue-router";
 import http from "@/api";
 import { logoutApi } from "@/api/modules/login";
@@ -107,15 +108,7 @@ const setupLoading = ref(false);
 const copied = ref(false);
 
 const base = ((import.meta.env.VITE_PUBLIC_PATH as string) || "/").replace(/\/?$/, "/");
-const accountName = computed(() => {
-  try {
-    const raw = localStorage.getItem("geeker-user");
-    const info = raw ? JSON.parse(raw)?.userInfo : null;
-    return info?.username || setup.value?.account || "管理员";
-  } catch {
-    return "管理员";
-  }
-});
+const accountName = computed(() => useUserStore().userInfo?.username || setup.value?.account || "管理员");
 const descText = computed(() => {
   if (!status.value) return "正在校验后台访问权限";
   return status.value.bound ? "请输入身份验证器中当前显示的 6 位动态验证码" : "管理员已开启进入后台二步验证，请先绑定身份验证器";

@@ -72,7 +72,10 @@ const proTable = ref<ProTableInstance>();
 const getTableList = () => cmsList("roles");
 
 const permOptions = [
-  { label: "内容管理", value: "content" },
+  { label: "内容查看", value: "content:view" },
+  { label: "内容审核", value: "content:review" },
+  { label: "编辑与恢复", value: "content:edit" },
+  { label: "内容删除", value: "content:delete" },
   { label: "媒体库", value: "media" },
   { label: "私信监控", value: "message:view" },
   { label: "评论管理", value: "comment" },
@@ -111,7 +114,7 @@ const columns = reactive<ColumnProps[]>([
     label: "权限",
     minWidth: 220,
     render: scope => {
-      const perms = [...new Set(parsePerms(scope.row.permissions).map((p: string) => (p === "*" ? "*" : p.split(":")[0])))];
+      const perms = [...new Set(parsePerms(scope.row.permissions))];
       if (perms.includes("*")) return <el-tag size="small" type="danger">全部权限</el-tag>;
       if (!perms.length) return <span>-</span>;
       return (
@@ -152,7 +155,7 @@ const syncAll = () => {
 const openDialog = (row?: any) => {
   if (row) {
     // A-01：兼容旧「模块:动作」写法，归一成裸模块名再勾选，保存后统一为裸名
-    const perms = [...new Set(parsePerms(row.permissions).map((p: string) => (p === "*" ? "*" : p.split(":")[0])))];
+    const perms = [...new Set(parsePerms(row.permissions).flatMap(p => ["content", "content:*"].includes(p) ? permOptions.filter(o => o.value.startsWith("content:")).map(o => o.value) : [p]))];
     Object.assign(form, { ...row, permissions: perms.includes("*") ? ["*"] : perms, status: row.status ? 1 : 0 });
     allChecked.value = perms.includes("*");
   } else {

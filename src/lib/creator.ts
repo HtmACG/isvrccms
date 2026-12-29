@@ -20,7 +20,7 @@ export interface CreatorState {
 
 /** 从数据库取创作者身份（以最新数据为准，不依赖 JWT 里的旧 role）。
  *  权益口径：认证申请通过 且 实名通过 才成为创作者（grantCreatorBenefits 会把 role 提升为 creator）。 */
-export async function getCreatorState(userId: number): Promise<CreatorState> {
+export async function getCreatorState(userId: number, allowAdmin = true): Promise<CreatorState> {
   const row = await one<{ role: string; cert_approved: number | boolean; realname_approved: number | boolean; latest_status: string | null }>(
     `SELECT u.role,
        (SELECT COUNT(*) FROM cert_applications WHERE user_id=u.id AND status='approved') > 0 cert_approved,
@@ -37,7 +37,7 @@ export async function getCreatorState(userId: number): Promise<CreatorState> {
     certApproved,
     realnameApproved,
     certified: certApproved,
-    isCreator: isCreatorRole(role) || (certApproved && realnameApproved),
+    isCreator: (allowAdmin ? isCreatorRole(role) : role === 'creator') || (certApproved && realnameApproved),
     latestStatus: row?.latest_status || null,
   };
 }
@@ -71,8 +71,8 @@ export async function creatorEligibility(userId: number): Promise<CreatorEligibi
 }
 
 /** 云盘等创作者能力守卫：非创作者统一 403 */
-export async function assertCreator(userId: number): Promise<CreatorState> {
-  const state = await getCreatorState(userId);
+export async function assertCreator(userId: number, allowAdmin: boolean): Promise<CreatorState> {
+  const state = await getCreatorState(userId, allowAdmin);
   if (!state.isCreator) throw new ApiError(403, '云盘仅对认证创作者开放，请先申请创作者认证', 'forbidden');
   return state;
 }

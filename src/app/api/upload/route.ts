@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     // N-02：按用户限次 + 云空间总容量，防单账号刷满磁盘。默认值刻意宽松（60 次/小时、5GB），
     // 正常创作者与私信语音远触不到；后台 upload_user_hourly / upload_user_quota_mb 可调（0=不限制），
     // super/admin 豁免（站点素材维护）。不挂 rate_limit_enable 总开关——磁盘保护默认生效。
-    if (viewer.role !== 'super' && viewer.role !== 'admin') {
+    if (viewer.adminPending || !['super', 'admin'].includes(viewer.role)) {
       const hourly = numeric(settings.upload_user_hourly, 60);
       if (hourly > 0 && !(await rateLimit(`upload:${viewer.id}`, Math.max(1, hourly), 3600))) {
         throw new ApiError(429, '上传过于频繁，请稍后再试', 'too_many_requests');

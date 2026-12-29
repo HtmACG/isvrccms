@@ -30,4 +30,4 @@ coverage/
 
 # Unused Geeker API mock exports contain sample login data.
 /geeker-admin/src/assets/mock/
-# public/admin is intentionally tracked until the SPA can be rebuilt from source.
+# Keep public/admin in sync with the Vue sources for handoff.

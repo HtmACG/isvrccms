@@ -44,7 +44,7 @@
           <el-input v-model="form.nickname" maxlength="30" placeholder="用户昵称" />
         </el-form-item>
         <el-form-item label="邮箱">
-          <el-input v-model="form.email" placeholder="选填" />
+          <el-input v-model="form.email" :disabled="!isSuper" placeholder="选填" />
         </el-form-item>
         <el-form-item label="账号状态">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="正常" inactive-text="停用" />
@@ -75,7 +75,7 @@
           v-if="!isSuper"
           type="info"
           :closable="false"
-          title="角色调整、重置密码、强制下线、删除用户仅超级管理员可操作"
+          title="修改邮箱、角色调整、重置密码、强制下线、删除用户仅超级管理员可操作"
           class="mb12"
         />
       </el-form>

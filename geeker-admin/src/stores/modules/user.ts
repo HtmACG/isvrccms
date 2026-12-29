@@ -22,11 +22,5 @@ export const useUserStore = defineStore(
       setToken,
       setUserInfo
     };
-  },
-  {
-    persist: {
-      key: "geeker-user",
-      storage: localStorage
-    }
   }
 );

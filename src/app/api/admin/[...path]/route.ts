@@ -1,8 +1,10 @@
 import type { NextRequest } from 'next/server';
-import { query, one, execute } from '@/lib/db';
+import type { ResultSetHeader } from 'mysql2';
+import { query, one, execute, withTransaction } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { requireAdmin, requireSuper, hasPerm, menuPermissions, fail, ok, ApiError, pageParams, clientIp } from '@/lib/http';
 import { contentFromRow, contentSelect, hydrateTags } from '@/lib/content';
+import { auditDetail } from '@/lib/audit-detail';
 import { audit, notify } from '@/lib/audit';
 import { grantCreatorBenefits } from '@/lib/creator';
 import { publicUser, mapCategory, mapTag, mapBanner } from '@/lib/serialize';
@@ -207,7 +209,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === 'roles') return ok(await query('SELECT r.*, (SELECT COUNT(*) FROM users u WHERE u.admin_role_id=r.id) user_count FROM admin_roles r ORDER BY r.sort,r.id'));
     if (resource === 'logs') {
       const { page, limit, offset } = pageParams(url, 20);
-      const rows = await query<any>('SELECT l.id,l.actor_id,l.action,l.target_type,l.target_id,l.ip,l.created_at, u.nickname, u.username FROM audit_logs l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT ? OFFSET ?', [limit, offset]);
+      const rows = await query<any>('SELECT l.id,l.actor_id,l.action,l.target_type,l.target_id,l.ip,l.created_at,l.detail, u.nickname, u.username FROM audit_logs l LEFT JOIN users u ON u.id=l.actor_id ORDER BY l.id DESC LIMIT ? OFFSET ?', [limit, offset]);
+      for (const row of rows) {
+        // 对历史记录重新投影，不回传旧的请求原文。
+        row.detail = row.detail?.result === 'ok' ? JSON.parse(auditDetail(row.action, row.detail)) : null;
+      }
       const count = await one<{ c: number }>('SELECT COUNT(*) c FROM audit_logs');
       return ok({ items: rows, pagination: { page, limit, total: count?.c || 0, totalPages: Math.max(1, Math.ceil((count?.c || 0) / limit)) } });
     }
@@ -397,11 +403,9 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       const sensitive = body.role !== undefined || body.admin_role_id !== undefined || body.newPassword !== undefined || body.forceLogout !== undefined;
       if ((['super', 'admin'].includes(row.role) || row.admin_role_id || sensitive) && admin.role !== 'super') throw new ApiError(403, '仅超级管理员可执行该操作', 'forbidden');
       if (body.status !== undefined && body.status !== row.status && !(await hasPerm(admin, 'user:ban'))) throw new ApiError(403, '无权修改账号状态');
-      if (body.newPassword) {
-        assertPasswordPolicy(String(body.newPassword), await getSettings(), '新密码');
-        await execute('UPDATE users SET password=?, token_version=token_version+1 WHERE id=?', [await bcrypt.hash(String(body.newPassword), 10), id]);
-      }
-      if (body.forceLogout) await execute('UPDATE users SET token_version=token_version+1 WHERE id=?', [id]);
+      if (body.role !== undefined && !['super','admin','creator','user'].includes(body.role)) throw new ApiError(400, '无效角色');
+      if (body.status !== undefined && ![0, 1, 2].includes(body.status)) throw new ApiError(400, '无效账号状态');
+      if (body.newPassword) assertPasswordPolicy(String(body.newPassword), await getSettings(), '新密码');
       if (body.ban === true) {
         if (row.role === 'super') throw new ApiError(403, '超级管理员不可封禁', 'forbidden');
         const reason = String(body.ban_reason || '').trim().slice(0, 120) || null;
@@ -421,16 +425,32 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
         await audit(request, admin.id, 'user.unban', 'user', Number(id));
         return ok({ id: Number(id) }, '已解封');
       }
-      if (body.nickname !== undefined || body.email !== undefined) {
-        const nickname = body.nickname !== undefined ? String(body.nickname).trim().slice(0, 30) : row.nickname;
-        const email = body.email !== undefined ? (String(body.email || '').trim() || null) : row.email;
-        if (!nickname) throw new ApiError(400, '昵称不能为空', 'bad_request');
-        if (email && await one('SELECT id FROM users WHERE email=? AND id<>? LIMIT 1', [email, id])) throw new ApiError(409, '邮箱已被其他账号使用', 'conflict');
-        await execute('UPDATE users SET nickname=?, email=? WHERE id=?', [nickname, email, id]);
-      }
-      const nextStatus = body.status ?? row.status;
-      await execute('UPDATE users SET token_version=token_version+?, status=?, role=?, admin_role_id=?, ban_reason=IF(?=2, ban_reason, NULL), banned_at=IF(?=2, COALESCE(banned_at, NOW()), NULL), ban_until=IF(?=2, ban_until, NULL) WHERE id=?', [Number(nextStatus !== row.status || body.role !== undefined || body.admin_role_id !== undefined || body.email !== undefined), nextStatus, body.role || row.role, body.admin_role_id !== undefined ? (body.admin_role_id || null) : row.admin_role_id, nextStatus, nextStatus, nextStatus, id]);
-      await audit(request, admin.id, 'user.update', 'user', Number(id), { fields: Object.keys(body) });
+      const nickname = body.nickname !== undefined ? String(body.nickname).trim().slice(0, 30) : row.nickname;
+      const email = body.email !== undefined ? (String(body.email || '').trim() || null) : row.email;
+      if (!nickname) throw new ApiError(400, '昵称不能为空', 'bad_request');
+      if (email !== row.email && admin.role !== 'super') throw new ApiError(403, '仅超级管理员可修改登录邮箱');
+      if (email && await one('SELECT id FROM users WHERE email=? AND id<>? LIMIT 1', [email, id])) throw new ApiError(409, '邮箱已被其他账号使用', 'conflict');
+      const status = body.status ?? row.status;
+      const role = body.role ?? row.role;
+      const roleId = body.admin_role_id === undefined ? row.admin_role_id : body.admin_role_id || null;
+      if (row.role === 'super' && Number(id) === admin.id && (role !== 'super' || status !== 1)) throw new ApiError(400, '不能停用当前超级管理员或移除自身权限');
+      const password = body.newPassword ? await bcrypt.hash(String(body.newPassword), 10) : null;
+      const invalidate = Boolean(password || body.forceLogout || email !== row.email || status !== row.status || role !== row.role || roleId !== row.admin_role_id);
+      await withTransaction(async conn => {
+        const [changed] = await conn.execute<ResultSetHeader>(
+          `UPDATE users SET nickname=?,email=?,password=COALESCE(?,password),token_version=token_version+?,
+           status=?,role=?,admin_role_id=?,ban_reason=IF(?=2,ban_reason,NULL),
+           banned_at=IF(?=2,COALESCE(banned_at,NOW()),NULL),ban_until=IF(?=2,ban_until,NULL)
+           WHERE id=? AND token_version=? AND role=? AND admin_role_id<=>?`,
+          [nickname,email,password,Number(invalidate),status,role,roleId,status,status,status,id,row.token_version,row.role,row.admin_role_id]);
+        if (!changed.affectedRows) throw new ApiError(409, '账号已变化，请刷新后重试');
+        if (invalidate) {
+          await conn.execute('UPDATE password_resets SET used=1 WHERE user_id=? AND used=0', [id]);
+          if (row.email) await conn.execute("UPDATE email_codes SET used=1 WHERE email=? AND used=0 AND purpose IN ('login','reset','change_password')", [row.email]);
+        }
+        await conn.execute('INSERT INTO audit_logs (actor_id,action,target_type,target_id,detail,ip) VALUES (?,?,?,?,?,?)',
+          [admin.id, 'user.update', 'user', id, auditDetail('user.update', { fields: Object.keys(body) }), clientIp(request)]);
+      });
       return ok({ id: Number(id) }, '已更新');
     }
     if (resource === 'comments' && id) {
@@ -625,7 +645,13 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
       await audit(request, admin.id, 'user.delete', 'user', Number(id), { nickname: row.nickname });
       return ok({ id }, '用户已删除');
     }
-    if (resource === 'contents' && id) { await execute('UPDATE contents SET deleted_at=NOW(),status=? WHERE id=?', ['offline', id]); return ok({ id }, '已移入回收站'); }
+    if (resource === 'contents' && id) {
+      if (!/^[1-9][0-9]*$/.test(id)) throw new ApiError(400, '无效编号');
+      const changed = await execute("UPDATE contents SET deleted_at=NOW(),status='offline' WHERE id=? AND deleted_at IS NULL", [id]);
+      if (!changed.affectedRows) throw new ApiError(409, '内容不存在或已删除');
+      await audit(request, admin.id, 'content.delete', 'content', Number(id));
+      return ok({ id }, '已移入回收站');
+    }
     if (resource === 'comments' && id) { await execute("UPDATE comments SET status='hidden' WHERE id=?", [id]); return ok({ id }, '已隐藏'); }
     if (resource === 'bottle' && id) { await execute('DELETE FROM secret_walls WHERE id=?', [id]); return ok({ id }, '已删除'); }
     if (resource === 'categories' && id) { await execute('DELETE FROM categories WHERE id=?', [id]); return ok({ id }, '已删除'); }
@@ -652,6 +678,7 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
         AND NOT EXISTS (SELECT 1 FROM favorites WHERE content_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM content_tags WHERE content_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM view_history WHERE content_id=contents.id)
+        AND NOT EXISTS (SELECT 1 FROM reports WHERE target_type='content' AND target_id=contents.id)
         AND NOT EXISTS (SELECT 1 FROM likes WHERE target_type='content' AND target_id=contents.id)`, [id]);
       if (!deleted.affectedRows) throw new ApiError(409, '内容不在回收站或仍有关联记录');
       await audit(request, admin.id, 'content.purge', 'content', Number(id));
