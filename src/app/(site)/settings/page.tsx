@@ -144,7 +144,7 @@ export default function SettingsPage() {
   const bound = (v: string) => v ? <span className="chip bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">已绑定</span> : <span className="chip bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">未绑定</span>;
   return (
     <>
-      <div className="md:hidden">
+      <div className="mobile-settings md:hidden">
       <input ref={coverInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f, 'cover'); e.target.value = ''; }} />
       <header className="sticky top-0 z-30 grid min-h-12 grid-cols-[1fr_auto_1fr] items-center border-b border-border bg-card px-3 pt-[env(safe-area-inset-top)]">
         <button onClick={() => router.push('/mine')} aria-label="返回" className="-ml-2 grid size-11 place-items-center justify-self-start rounded-md text-secondary-foreground active:bg-muted"><ArrowLeft className="size-5" /></button>
@@ -158,8 +158,8 @@ export default function SettingsPage() {
         <div className="divide-y divide-border">
           <Cell label="头像" onClick={() => setAvatarPickerOpen(true)}><UserAvatar user={form} size={40} /><Arrow /></Cell>
           <Cell label="昵称" value={form.nickname || '未设置'} onClick={() => openEdit('nickname')}><Arrow /></Cell>
-          <div className="flex items-center gap-3 px-4 py-2.5">
-            <span className="w-20 shrink-0 text-[13px]">性别</span>
+          <div className="flex items-center gap-2 px-3 py-2">
+            <span className="shrink-0 text-[13px]">性别</span>
             <div className="ml-auto flex gap-1.5">
               <GenderChip active={form.gender === 1} onClick={() => set('gender', 1)}>♂ 男</GenderChip>
               <GenderChip active={form.gender === 2} onClick={() => set('gender', 2)}>♀ 女</GenderChip>
@@ -169,7 +169,7 @@ export default function SettingsPage() {
           <Cell label="生日" value={form.birthday || '未设置'} onClick={() => openEdit('birthday')}><Arrow /></Cell>
           <Cell label="简介" value={form.bio || '未设置'} onClick={() => openEdit('bio')}><Arrow /></Cell>
           <Cell label="标签" value={tagsPreview(form.user_tags) || '添加个性标签'} onClick={() => openEdit('tags')}><Arrow /></Cell>
-          <div className="px-4 py-3.5">
+          <div className="px-3 py-2.5">
             <p className="text-sm">主页背景</p>
             <div className="mt-2">
               <ProfileCoverPicker value={String(form.cover || '')} onChange={(v) => set('cover', v)} isCreator={isCreatorUser(user)} maxMb={maxMb} onUpload={() => coverInput.current?.click()} onDrive={() => setCoverDriveOpen(true)} />
@@ -204,7 +204,7 @@ export default function SettingsPage() {
       <section className="card-surface overflow-hidden">
         <p className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-secondary-foreground">社交账号绑定</p>
         <div className="divide-y divide-border">
-          <div className="flex items-center gap-3 px-4 py-3.5">
+          <div className="flex items-center gap-3 px-3 py-2.5">
             <span className="grid size-10 shrink-0 place-items-center rounded-md bg-[#12b7f5]"><img src="/old/qq.svg" alt="" className="size-5" /></span>
             <div className="min-w-0 flex-1">
               <p className="text-sm">QQ</p>
@@ -313,28 +313,28 @@ function Arrow() {
 function Cell({ label, value, onClick, href, children }: { label: string; value?: string; onClick?: () => void; href?: string; children?: React.ReactNode }) {
   const inner = (
     <>
-      <span className="w-20 shrink-0 text-sm">{label}</span>
+      <span className="shrink-0 text-[13px]">{label}</span>
       <span className="ml-auto flex min-w-0 items-center gap-2">
-        {value ? <span className="max-w-[46vw] truncate text-sm text-muted-foreground md:max-w-[380px]">{value}</span> : null}
+        {value ? <span className="min-w-0 max-w-[55vw] truncate text-[13px] text-muted-foreground md:max-w-[380px]">{value}</span> : null}
         {children}
       </span>
     </>
   );
-  const cls = 'flex min-h-12 w-full items-center gap-3 px-4 py-3.5 text-left';
+  const cls = 'flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left';
   if (href) return <Link href={href} className={cn(cls, 'active:bg-muted/60')}>{inner}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cn(cls, 'active:bg-muted/60')}>{inner}</button>;
   return <div className={cls}>{inner}</div>;
 }
 
 function GenderChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" onClick={onClick} className={cn('inline-flex min-h-8 items-center gap-1 rounded-md px-3 py-1.5 text-xs transition-colors', active ? 'bg-accent font-medium text-primary-ink' : 'bg-muted/70 text-secondary-foreground hover:bg-muted')}>{children}</button>;
+  return <button type="button" aria-pressed={active} onClick={onClick} className={cn('relative inline-flex h-7 min-w-11 items-center justify-center whitespace-nowrap rounded-md px-2 text-xs after:absolute after:inset-x-0 after:-inset-y-2 transition-colors', active ? 'bg-accent font-medium text-primary-ink' : 'bg-muted/70 text-secondary-foreground hover:bg-muted')}>{children}</button>;
 }
 
 function Toggle({ label, desc, checked, onChange }: { label: string; desc: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3.5">
+    <div className="flex items-center gap-3 px-3 py-2.5">
       <div className="min-w-0 flex-1"><p className="text-sm font-medium">{label}</p><p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{desc}</p></div>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch aria-label={label} checked={checked} onCheckedChange={onChange} />
     </div>
   );
 }

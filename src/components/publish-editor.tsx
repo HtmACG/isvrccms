@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
 import { useSite } from '@/components/site-provider';
 import { Button } from '@/components/ui/button';
+import { SelectField } from '@/components/ui/select';
 import { Input, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -569,22 +570,22 @@ export function PublishEditor({ kind }: { kind: Kind }) {
           <div className="card-surface p-4">
             <h3 className="mb-3 text-[13px] font-semibold">发布设置</h3>
             <label className="block text-[11px] text-muted-foreground">分类</label>
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2 text-xs"><option value="">选择分类</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <SelectField label="分类" value={categoryId} onChange={setCategoryId} options={[{ value: '', label: '选择分类' }, ...categories.map(c => ({ value: String(c.id), label: c.name }))]} className="mt-1" />
             {type === 'post' && boards.length ? (<>
               <label className="mt-3 block text-[11px] text-muted-foreground">社区板块</label>
-              <select value={boardId} onChange={(e) => setBoardId(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-input bg-card px-2 text-xs"><option value="">不归属板块</option>{boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+              <SelectField label="社区板块" value={boardId} onChange={setBoardId} options={[{ value: '', label: '不归属板块' }, ...boards.map(b => ({ value: String(b.id), label: b.name }))]} className="mt-1" />
             </>) : null}
             <label className="mt-3 block text-[11px] text-muted-foreground">标签（逗号分隔）</label>
-            <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="插画, 日常" className="mt-1 h-8 text-xs" />
+            <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="插画, 日常" className="mt-1 text-[13px]" />
             <label className="mt-3 block text-[11px] text-muted-foreground">位置</label>
-            <div className="relative mt-1"><MapPin className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="所在位置（选填）" className="h-8 pl-8 text-xs" /></div>
+            <div className="relative mt-1"><MapPin className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="所在位置（选填）" className="pl-8 text-[13px]" /></div>
             <label className="mt-3 block text-[11px] text-muted-foreground">可见范围</label>
-            <select value={visibility} onChange={(e) => setVisibility(e.target.value)} className="mt-1 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs"><option value="public">公开</option><option value="followers">仅关注者</option><option value="private">仅自己</option></select>
-            <div className="mt-3 flex items-center justify-between"><span className="text-[11px] text-muted-foreground">允许评论</span><Switch checked={allowComment} onCheckedChange={setAllowComment} /></div>
+            <SelectField label="可见范围" value={visibility} onChange={setVisibility} options={[{ value: 'public', label: '公开' }, { value: 'followers', label: '仅关注者' }, { value: 'private', label: '仅自己' }]} className="mt-1" />
+            <div className="mt-3 flex items-center justify-between"><span className="text-[11px] text-muted-foreground">允许评论</span><Switch aria-label="允许评论" checked={allowComment} onCheckedChange={setAllowComment} /></div>
             <label className="mt-3 block text-[11px] text-muted-foreground">声明</label>
-            <select value={declaration} onChange={(e) => setDeclaration(e.target.value)} className="mt-1 h-8 w-full rounded-lg border border-input bg-card px-2 text-xs"><option value="">无声明</option><option value="original">原创</option><option value="repost">转载</option><option value="ai">AI 辅助创作</option></select>
+            <SelectField label="声明" value={declaration} onChange={setDeclaration} options={[{ value: '', label: '无声明' }, { value: 'original', label: '原创' }, { value: 'repost', label: '转载' }, { value: 'ai', label: 'AI 辅助创作' }]} className="mt-1" />
             <label className="mt-3 block text-[11px] text-muted-foreground">定时发布</label>
-            <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 h-8 text-xs" />
+            <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="mt-1 text-[13px]" />
             {kind === 'article' ? <div className="mt-3"><label className="text-[11px] text-muted-foreground">封面图</label><div className="mt-1 flex flex-wrap items-center gap-2">{cover ? <><img src={cover} {...thumbAttrs(cover, '48px')} alt="" className="size-12 rounded object-cover" /><button onClick={() => setCover('')} className="text-[10px] text-red-500">移除</button></> : null}<label className="flex cursor-pointer items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><Upload className="size-3" />上传封面<input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], 'cover')} /></label>{creator ? <button type="button" onClick={() => setCoverDriveOpen(true)} className="flex items-center gap-1 rounded border border-dashed border-border p-2 text-[10px] text-muted-foreground hover:border-primary/40"><HardDrive className="size-3" />云盘选择</button> : null}</div></div> : null}
           </div>
           <div className="card-surface p-4">

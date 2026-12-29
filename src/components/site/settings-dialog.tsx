@@ -2,13 +2,14 @@
 import { apiFetch } from '@/lib/client';
 import * as React from 'react';
 import Link from 'next/link';
-import { BadgeCheck, Bell, Camera, EyeOff, Flag, HardDrive, PenLine, ShieldCheck, UserRound, X } from 'lucide-react';
+import { BadgeCheck, Bell, Camera, EyeOff, Flag, HardDrive, ShieldCheck, UserRound, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth-provider';
 import { UserAvatar } from '@/components/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
+import { SelectField } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api, patch } from '@/lib/client';
@@ -77,6 +78,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
   const [form, setForm] = React.useState<any>({});
   const [saving, setSaving] = React.useState(false);
   const [tagInput, setTagInput] = React.useState('');
+  const heading = React.useRef<HTMLHeadingElement>(null);
   const [pwdOpen, setPwdOpen] = React.useState(false);
   const [emailOpen, setEmailOpen] = React.useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false);
@@ -89,7 +91,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  React.useEffect(() => { if (open) setMenu(initialMenu || 'profile'); }, [open, initialMenu]);
+  React.useEffect(() => { if (open) { setMenu(initialMenu || 'profile'); setTagInput(''); } }, [open, initialMenu]);
   React.useEffect(() => { if (open && user) setForm({ ...user, birthday: (user as any).birthday ? String((user as any).birthday).slice(0, 10) : '' }); }, [open, user]);
   const isCreator = isCreatorUser(user);
   const site = useSite();
@@ -145,80 +147,78 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
     try { await patch('/me/profile', { [key]: v }); } catch (e) { set(key, prev); toast.error((e as Error).message); }
   };
   const realnameStatus = Number((user as any)?.realname_status || 0);
-  const fieldLabel = 'mb-1.5 block text-[13px]';
-  /* 原生 select / date 与 Input 组件同一套边框、高度与聚焦样式，保证表单控件观感统一 */
-  const inputCls = 'h-9 w-full rounded-md border border-input bg-card px-3 text-[13px] outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/10';
+  const fieldLabel = 'mb-1.5 flex items-center justify-between text-[13px] font-medium';
   const rowBtnCls = 'shrink-0';
   return (
     <>
       <input ref={coverInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f, 'cover'); e.target.value = ''; }} />
       <Dialog open={open} onOpenChange={(v) => !v && close()}>
-        <DialogContent className="flex max-w-[780px] flex-col gap-0 overflow-hidden p-0 md:h-[560px] md:max-h-[calc(100dvh-96px)]">
+        <DialogContent
+          className="settings-panel flex h-[640px] max-h-[calc(100dvh-48px)] max-w-[804px] flex-col gap-0 overflow-hidden rounded-2xl p-0"
+          onOpenAutoFocus={event => { event.preventDefault(); heading.current?.focus(); }}
+        >
           <DialogHeader className="sr-only"><DialogTitle>个人设置</DialogTitle><DialogDescription>修改个人资料、账户安全、隐私与通知偏好</DialogDescription></DialogHeader>
           <div className="flex min-h-0 flex-1">
-            <aside className="w-[200px] shrink-0 border-r border-border px-3 py-4">
-              <div className="mb-3 flex items-center justify-between px-2.5 text-xs text-muted-foreground">
-                <span>个人设置</span><span>#{user.fur_id}</span>
+            <aside className="scroll-thin w-[184px] shrink-0 overflow-y-auto border-r border-border bg-muted/60 px-3 py-5">
+              <div className="mb-5 px-3">
+                <h2 className="text-[17px] font-semibold">个人设置</h2>
+                <p className="mt-1 break-all text-xs text-muted-foreground">UID {user.fur_id}</p>
               </div>
-              {menuItems.map((item) => (
-                <button key={item.key} onClick={() => setMenu(item.key)} className={`mb-1 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] transition-colors ${activeMenu === item.key ? 'bg-muted font-medium text-primary' : 'text-foreground/80 hover:bg-muted'}`}>
-                  <item.icon className="size-4" />{item.name}
+              {menuItems.map(item => (
+                <button key={item.key} onClick={() => setMenu(item.key)} aria-current={activeMenu === item.key ? 'page' : undefined}
+                  className="mb-1 flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-[14px] text-secondary-foreground hover:bg-card aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-primary-ink">
+                  <item.icon className="size-[17px]" strokeWidth={1.7} />{item.name}
                 </button>
               ))}
             </aside>
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex min-h-0 flex-1 flex-col pt-5">
-                <h3 className="mb-4 border-b border-border px-6 pb-3 text-base font-semibold">{menuItems.find((m) => m.key === activeMenu)?.name}</h3>
-                {/* 滚动区贴弹窗右缘：滑块无边距（与消息页同口径），内边距放在内容层 */}
-                <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-                  <div className="space-y-4 px-6 pb-5">
+              <div className="flex min-h-0 flex-1 flex-col">
+                <h3 ref={heading} tabIndex={-1} className="flex h-14 shrink-0 items-center border-b border-border px-7 text-base font-semibold outline-none">{menuItems.find(m => m.key === activeMenu)?.name}</h3>
+                <div key={activeMenu} className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                  <div className={`px-7 pb-5 [overflow-wrap:anywhere] ${activeMenu === 'privacy' || activeMenu === 'notify' ? 'pt-1' : 'space-y-4 pt-5'}`}>
                   {activeMenu === 'profile' && (<>
                     <div className="flex items-center gap-4">
-                      <UserAvatar user={{ ...user, avatar: form.avatar || user.avatar }} size={72} />
+                      <UserAvatar user={{ ...user, avatar: form.avatar || user.avatar }} size={60} />
                       <div>
                         <Button variant="outline" size="sm" onClick={() => setAvatarPickerOpen(true)}><Camera />更换头像</Button>
-                        <p className="mt-1.5 text-xs text-muted-foreground">支持本地图片裁切；QQ 登录 / QQ 邮箱账号可在「更换头像 → QQ 头像」中切换 QQ 头像或默认头像；认证创作者还可从云盘选择图片（上传请到「云盘」）</p>
+                        <p className="mt-1.5 text-xs text-muted-foreground">支持裁切图片，上传大小不超过 {maxMb} MB</p>
                       </div>
                     </div>
                     <div>
-                      <label className={fieldLabel}>昵称</label>
-                      <div className="flex items-center gap-3">
-                        <Input className="h-9 flex-1 text-[13px]" value={form.nickname || ''} maxLength={30} onChange={(e) => set('nickname', e.target.value)} />
-                        <Button variant="outline" size="sm" className={rowBtnCls} onClick={save} disabled={saving}><PenLine />修改昵称</Button>
-                      </div>
+                      <label className={fieldLabel} htmlFor="profile-nickname">昵称</label>
+                      <Input id="profile-nickname" value={form.nickname || ''} maxLength={30} onChange={e => set('nickname', e.target.value)} />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className={fieldLabel}>性别</label>
-                        <select className={inputCls} value={Number(form.gender || 0)} onChange={(e) => set('gender', Number(e.target.value))}>
-                          <option value={0}>保密</option><option value={1}>男</option><option value={2}>女</option>
-                        </select>
+                      <div className="min-w-0">
+                        <span className={fieldLabel}>性别</span>
+                        <SelectField label="性别" value={String(Number(form.gender || 0))} onChange={v => set('gender', Number(v))}
+                          options={[{value: '0', label: '保密'}, {value: '1', label: '男'}, {value: '2', label: '女'}]} />
                       </div>
-                      <div>
-                        <label className={fieldLabel}>生日</label>
-                        <input type="date" className={inputCls} value={form.birthday || ''} onChange={(e) => set('birthday', e.target.value)} />
+                      <div className="min-w-0">
+                        <label className={fieldLabel} htmlFor="profile-birthday">生日</label>
+                        <Input type="date" id="profile-birthday" value={form.birthday || ''} onChange={e => set('birthday', e.target.value)} />
                       </div>
                     </div>
                     <div>
-                      <label className={fieldLabel}>个人说明 <span className="text-xs text-muted-foreground">（{String(form.bio || '').length}/200）</span></label>
-                      <Textarea rows={4} maxLength={200} className="text-[13px]" value={form.bio || ''} onChange={(e) => set('bio', e.target.value)} placeholder="写点什么介绍自己吧..." />
+                      <label className={fieldLabel} htmlFor="profile-bio">个人说明 <span className="text-xs font-normal text-muted-foreground">{String(form.bio || '').length}/200</span></label>
+                      <Textarea id="profile-bio" rows={2} maxLength={200} className="min-h-16" value={form.bio || ''} onChange={e => set('bio', e.target.value)} placeholder="写点什么介绍自己吧..." />
                     </div>
                     <div>
-                      <label className={fieldLabel}>个性标签 <span className="text-xs text-muted-foreground">最多 5 个，每个不超过 8 字</span></label>
+                      <div className={fieldLabel}>个性标签 <span className="text-xs font-normal text-muted-foreground">最多 5 个，每个不超过 8 字</span></div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {tags.map((tag) => (
-                          <span key={tag} className="chip inline-flex items-center gap-1 bg-muted text-foreground/80">
-                            {tag}<button aria-label={`删除标签${tag}`} onClick={() => set('user_tags', tags.filter((t) => t !== tag).join(','))} className="text-muted-foreground hover:text-foreground"><X className="size-3" /></button>
+                        {tags.map((tag, index) => (
+                          <span key={index} className="inline-flex min-h-7 items-center gap-1 rounded-md bg-accent pl-2.5 pr-1 text-xs text-primary-ink">
+                            {tag}<button aria-label={`删除标签${tag}`} onClick={() => set('user_tags', tags.filter((_, i) => i !== index).join(','))} className="grid size-6 place-items-center rounded-md hover:bg-card"><X className="size-3" /></button>
                           </span>
                         ))}
-                        {tags.length < 5 ? (
-                          <input value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} placeholder="+ 添加标签" className="h-7 w-24 rounded-md border border-dashed border-border bg-transparent px-2 text-xs outline-none focus:border-primary/40" />
-                        ) : null}
+                        {tags.length < 5 && (
+                          <Input aria-label="添加个性标签" value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addTag(); } }} placeholder="输入后回车" className="h-7 w-28 border-dashed px-2 text-xs" />
+                        )}
                       </div>
                     </div>
                     <div>
-                      <label className={fieldLabel}>个人主页背景</label>
-                      <ProfileCoverPicker value={String(form.cover || '')} onChange={(v) => set('cover', v)} isCreator={isCreator} maxMb={maxMb} onUpload={() => coverInput.current?.click()} onDrive={() => setCoverDriveOpen(true)} />
+                      <div className={fieldLabel}>个人主页背景</div>
+                      <ProfileCoverPicker value={String(form.cover || '')} onChange={v => set('cover', v)} isCreator={isCreator} maxMb={maxMb} onUpload={() => coverInput.current?.click()} onDrive={() => setCoverDriveOpen(true)} />
                     </div>
                   </>)}
                   {activeMenu === 'account' && (<>
@@ -274,13 +274,13 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                   {activeMenu === 'privacy' && PRIVACY_ROWS.map(([key, label, desc]) => (
                     <div key={key} className="flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-0">
                       <div className="min-w-0 flex-1"><p className="text-[13px]">{label}</p><span className="text-xs text-muted-foreground">{desc}</span></div>
-                      <Switch checked={Boolean(form[key])} onCheckedChange={(v) => set(key, v ? 1 : 0)} />
+                      <Switch aria-label={label} checked={Boolean(form[key])} onCheckedChange={(v) => set(key, v ? 1 : 0)} />
                     </div>
                   ))}
                   {activeMenu === 'notify' && NOTIFY_ROWS.map(([key, label, desc]) => (
                     <div key={key} className="flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-0">
                       <div className="min-w-0 flex-1"><p className="text-[13px]">{label}</p><span className="text-xs text-muted-foreground">{desc}</span></div>
-                      <Switch checked={form[key] !== 0} onCheckedChange={(v) => notifySave(key, v ? 1 : 0)} />
+                      <Switch aria-label={label} checked={form[key] !== 0} onCheckedChange={(v) => notifySave(key, v ? 1 : 0)} />
                     </div>
                   ))}
                   {activeMenu === 'storage' && <CloudDrivePanel />}
@@ -302,10 +302,10 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                   </div>
                 </div>
               </div>
-              {activeMenu !== 'reports' && activeMenu !== 'storage' && activeMenu !== 'cert' ? (
-                <div className="flex justify-end gap-2 border-t border-border px-6 py-3">
-                  <Button variant="outline" onClick={close}>取消</Button>
-                  <Button onClick={save} disabled={saving}>{saving ? '保存中…' : '保存'}</Button>
+              {activeMenu === 'profile' || activeMenu === 'privacy' ? (
+                <div className="flex shrink-0 justify-end gap-2.5 border-t border-border px-7 py-3">
+                  <Button variant="outline" className="min-w-20" onClick={close}>取消</Button>
+                  <Button className="min-w-20" onClick={save} disabled={saving}>{saving ? '保存中…' : '保存'}</Button>
                 </div>
               ) : null}
             </div>

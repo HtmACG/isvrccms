@@ -156,7 +156,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                 </div>
                 <p className="text-xs text-muted-foreground">{isVideo ? (author?.bio || '创作者') : `${formatDate(content.published_at)}${content.ip_location ? ` · IP属地：${content.ip_location}` : ''}${content.location ? ` · ${content.location}` : ''}`}</p>
               </div>
-              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:h-11 max-md:shrink-0 max-md:rounded-xl max-md:bg-accent max-md:text-[13px] max-md:text-primary-ink" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
+              {author && user?.id !== author.id ? <Button size="sm" variant={author.followed ? 'secondary' : 'default'} className="h-7 px-3 text-[11px] max-md:relative max-md:h-7 max-md:shrink-0 max-md:rounded-md max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2 max-md:bg-accent max-md:text-xs max-md:text-primary-ink" onClick={follow}>{author.followed ? '已关注' : '关注'}</Button> : null}
               <button className="rounded-md p-1.5 text-muted-foreground hover:bg-muted max-md:grid max-md:size-11 max-md:shrink-0 max-md:place-items-center max-md:p-0 max-md:active:bg-muted" onClick={() => setReportOpen(true)} aria-label="更多操作"><MoreHorizontal className="size-4" /></button>
             </div>
             {!isVideo ? (

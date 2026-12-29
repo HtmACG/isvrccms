@@ -347,7 +347,7 @@ export function Header() {
             <Button
               variant="outline"
               size="sm"
-              className="h-9 px-3.5 max-md:relative max-md:px-3 max-md:text-sm max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.5"
+              className="h-9 px-3.5 max-md:relative max-md:h-8 max-md:px-2.5 max-md:text-[13px] max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-2"
               onClick={() => openLogin(pathname)}
             >
               登录
