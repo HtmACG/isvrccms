@@ -14,8 +14,8 @@
         </el-radio-group>
       </template>
       <template #operation="scope">
-        <el-button v-if="scope.row.status !== 'published'" type="success" link @click="review(scope.row, 'published')">通过</el-button>
-        <el-button v-if="scope.row.status !== 'rejected'" type="warning" link @click="review(scope.row, 'rejected')">驳回</el-button>
+        <el-button v-if="scope.row.status === 'pending'" type="success" link @click="review(scope.row, 'published')">通过</el-button>
+        <el-button v-if="scope.row.status === 'pending'" type="warning" link @click="review(scope.row, 'rejected')">驳回</el-button>
         <el-button type="primary" link @click="preview(scope.row)">查看</el-button>
       </template>
     </ProTable>

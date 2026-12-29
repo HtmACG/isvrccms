@@ -81,7 +81,7 @@ test('宝塔本机专用验收库', async t => {
   const owner = await account('a'), other = await account('b'), superuser = await account('s', 'super'), reviewer = await account('r', 'user', role);
   const pub = await article('public'), priv = await article('private'), fans = await article('followers'), pending = await article('public', 'pending');
   await t.test('公开分发、关注关系、作者与隐藏发布', async () => {
-    for (const path of ['/rss.xml', '/sitemap.xml', '/api/home', '/api/contents', '/api/activities', '/api/users/' + owner.id, '/api/search?q=' + tag]) {
+    for (const path of ['/rss.xml', '/sitemap.xml', '/api/home', '/api/contents', '/api/open/v1/contents', '/api/activities', '/api/users/' + owner.id, '/api/search?q=' + tag]) {
       const r = await call(path);
       assert.equal(r.status, 200, path);
       assert.ok(r.text.includes(pub.title), path + ' 缺公开稿');
@@ -89,6 +89,9 @@ test('宝塔本机专用验收库', async t => {
     }
     const read = (item, u) => call('/api/contents/' + item.id, u);
     assert.equal((await read(priv, other)).status, 404);
+    assert.equal((await call('/api/open/v1/contents/' + priv.id)).status, 404);
+    assert.equal((await call('/api/open/v1/contents/' + pub.id)).status, 200);
+    assert.equal((await call('/api/open/v1/contents', null, 'POST', { title: tag })).status, 403);
     assert.equal((await read(priv, owner)).status, 200);
     assert.equal((await read(fans, other)).status, 404);
     await sql("INSERT INTO follows (follower_id,target_type,target_id) VALUES (?,'user',?)", [other.id, owner.id]);
@@ -98,7 +101,7 @@ test('宝塔本机专用验收库', async t => {
     assert.ok(!(await call('/api/users/' + owner.id, other)).text.includes(pub.title));
     assert.ok((await call('/api/users/' + owner.id, owner)).text.includes(pub.title));
     assert.equal((await call('/api/contents/' + pub.id, owner, 'PATCH', { visibility: 'private' })).status, 200);
-    for (const path of ['/rss.xml', '/sitemap.xml', '/api/home', '/api/contents', '/api/activities']) {
+    for (const path of ['/rss.xml', '/sitemap.xml', '/api/home', '/api/contents', '/api/open/v1/contents', '/api/activities']) {
       const r = await call(path);
       assert.equal(r.status, 200);
       assert.ok(!r.text.includes(pub.title), path);
@@ -141,6 +144,14 @@ test('宝塔本机专用验收库', async t => {
   });
   await t.test('代改密码使旧会话失效，审计和列表无原值', async () => {
     const change = passwd();
+    await sql("INSERT INTO realname_applications(user_id,real_name,id_no_enc,contact) VALUES (?,?,?,?)", [other.id, tag, change, tag]);
+    try {
+      assert.equal((await call('/api/admin/realname', reviewer)).status, 403);
+      const response = await call('/api/admin/realname', superuser);
+      assert.equal(response.status, 200);
+      assert.ok(response.data.every(row => !('id_no_enc' in row) && !('contact' in row) && row.real_name !== tag));
+      assert.ok(!response.text.includes(change));
+    } finally { await sql('DELETE FROM realname_applications WHERE user_id=?', [other.id]); }
     assert.equal((await call('/api/admin/users/' + other.id, superuser, 'PATCH', { newPassword: change })).status, 200);
     const rows = await sql('SELECT * FROM audit_logs WHERE actor_id=? AND action=?', [superuser.id, 'user.update']);
     assert.equal(rows.length, 1);

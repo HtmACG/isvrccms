@@ -36,7 +36,7 @@ const columns = reactive<ColumnProps[]>([
 ]);
 
 const restore = async (row: any) => {
-  const done = await useHandleData((p: any) => cmsCreate("recycle", { id: p.id, action: "restore" }), { id: row.id }, "恢复该内容").catch(() => false);
+  const done = await useHandleData((p: any) => cmsCreate("recycle", { id: p.id, action: "restore" }), { id: row.id }, "将此内容恢复为非公开草稿").catch(() => false);
   if (done) proTable.value?.getTableList();
 };
 
