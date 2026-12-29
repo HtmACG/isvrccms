@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/utils';
 import type { ElementType } from 'react';
 import { AtSign, Bell, Heart, Megaphone, MessageCircle, Settings } from 'lucide-react';
 
@@ -94,4 +95,13 @@ export function loginLocationSummary(lp: LoginPayload | null | undefined): strin
   const parts = [place || loginText(lp?.region), loginText(lp?.isp), loginText(lp?.ip)]
     .filter((x) => x && x !== '未知');
   return parts.join(' · ') || '未知地区';
+}
+
+export function loginDetailRows(detail: LoginPayload, createdAt: string) {
+  return [
+    { label: '设备/平台', value: detail.device },
+    { label: '登录方式', value: detail.method },
+    ...loginGeoRows(detail),
+    { label: '登录时间', value: detail.time || formatDateTime(createdAt) },
+  ].filter(row => row.value && row.value !== '未知' && row.value !== '未知地区');
 }

@@ -207,17 +207,7 @@ export function noticePreview(n: Notice): string {
   } catch { /* 纯文本 */ }
   return c;
 }
-export const noticeActorName = (n: Notice) => n.actor_name || '系统';
-
-/** 未读分组计数（新后端无 byCategory 接口，按列表 items 归组，与面板同口径） */
-export function groupUnread(items: Notice[]): Record<string, number> {
-  const map: Record<string, number> = {};
-  for (const n of items) {
-    if (n.is_read) continue;
-    map[n.category] = (map[n.category] || 0) + 1;
-  }
-  return map;
-}
+export const noticeActorName = (n: Notice) => n.actor?.nickname || n.actor?.username || n.actor_name || '系统';
 
 export type RenderSeg = { type: 'text'; text: string } | { type: 'emoji'; pack: string; id?: string };
 /** 旧版 renderContent 的分段版（React 节点安全渲染，不做 innerHTML） */
