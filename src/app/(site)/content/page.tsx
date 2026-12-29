@@ -10,7 +10,7 @@
 import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, BookOpen, ChevronRight, Eye, FileText, Heart, Image as ImageIcon, Megaphone, MessageCircle, PenLine, Settings2, Trash2, Users, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
@@ -23,17 +23,12 @@ import { Button } from '@/components/ui/button';
 import { api, del } from '@/lib/client';
 import type { Content } from '@/lib/types';
 import { cn, formatCount, formatDateTime, timeAgo } from '@/lib/utils';
-import { EmptyState } from '@/components/empty-state';
+import { EmptyState, ListRetry } from '@/components/empty-state';
 import { CreatorListSkeleton } from '@/components/skeletons';
-import { useIsMobile } from '@/lib/viewport';
-import { MEDIA_WIDTHS, thumbSrcSet } from '@/lib/thumb';
+import { ListPagination } from '@/components/list-pagination';
+import { editHref, ManuscriptCover, manuscriptTypes } from '@/components/manuscript';
 
-/** 稿件缩略图：按显示尺寸取缩略图，避免大封面直接缩成 80×48 的锯齿 */
-const mediaThumb = (src: string | null | undefined, sizes: string) => {
-  const set = thumbSrcSet(src, MEDIA_WIDTHS);
-  return { srcSet: set, sizes: set ? sizes : undefined };
-};
-
+const pageSize = 12;
 const statusMeta: Record<string, { label: string; chip: string }> = {
   published: { label: '已发布', chip: 'text-emerald-600 dark:text-emerald-400' },
   pending: { label: '审核中', chip: 'text-amber-600 dark:text-amber-400' },
@@ -42,13 +37,6 @@ const statusMeta: Record<string, { label: string; chip: string }> = {
   draft: { label: '草稿', chip: 'text-muted-foreground' },
   offline: { label: '已下架', chip: 'text-muted-foreground' },
 };
-const typeMeta: Record<string, { label: string; Icon: typeof FileText }> = {
-  post: { label: '帖子', Icon: FileText },
-  work: { label: '图文', Icon: ImageIcon },
-  video: { label: '视频', Icon: Video },
-  article: { label: '文章', Icon: PenLine },
-};
-
 function greeting() {
   const h = new Date().getHours();
   if (h >= 5 && h < 11) return '早上好';
@@ -63,7 +51,9 @@ function CardTitle({ children }: { children: React.ReactNode }) {
 }
 
 export default function CreatorPage() {
-  const isMobile = useIsMobile();
+  const cache = useQueryClient();
+  const manager = React.useRef<HTMLDivElement>(null);
+  const [deleting, setDeleting] = React.useState(false);
   const { user, loading } = useAuth();
   const { openLogin } = useLoginDialog();
   const { open: openMessage } = useMessageDialog();
@@ -71,7 +61,7 @@ export default function CreatorPage() {
   const [tab, setTab] = React.useState('all');
   const q = useQuery({
     queryKey: ['creator', user?.id, tab, page],
-    queryFn: () => api<{ total: number; stats: any; contents: Content[]; profile: any; recentComments: any[]; notices: any[]; recentFans: any[] }>('/creator?status=' + tab + '&page=' + page),
+    queryFn: ({ signal }) => api<{ total: number; stats: any; contents: Content[]; profile: any; recentComments: any[]; notices: any[]; recentFans: any[] }>('/creator?status=' + tab + '&page=' + page, { signal }),
     enabled: Boolean(user),
   });
   // 需登录页面：未登录直接唤起登录弹窗（每次进入只弹一次，关闭后不立即重弹）
@@ -86,13 +76,31 @@ export default function CreatorPage() {
   const stats = q.data?.stats || {};
   const profile = q.data?.profile || {};
   const fans = q.data?.recentFans || [];
-  const all = q.data?.contents || [];
-  const list = all;
+  const list = q.data?.contents ?? [];
+  const pages = Math.max(1, Math.ceil((q.data?.total ?? 0) / pageSize));
+  const changePage = React.useCallback((next: number) => {
+    setPage(next);
+    manager.current?.scrollIntoView({ block: 'start' });
+  }, []);
+  // 根据服务端当前分类的实际总数回退，兼顾末页删除和其他窗口的修改。
+  React.useEffect(() => {
+    if (q.isSuccess && !q.isFetching && page > pages) changePage(pages);
+  }, [q.isSuccess, q.isFetching, page, pages, changePage]);
   const remove = async (id: number) => {
-    if (!confirm('确定删除这篇内容吗？')) return;
-    try { await del(`/contents/${id}`); q.refetch(); toast.success('已删除'); } catch (e) { toast.error((e as Error).message); }
+    if (deleting || !confirm('确定删除这篇内容吗？')) return;
+    setDeleting(true);
+    try {
+      await del(`/contents/${id}`);
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['creator', user?.id] }),
+        cache.invalidateQueries({ queryKey: ['me-list', 'drafts', user?.id] }),
+      ]);
+      toast.success('已删除');
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally { setDeleting(false); }
   };
-  const editHref = (item: Content) => item.type === 'article' ? `/article-publish?id=${item.id}` : item.type === 'work' ? `/work-publish?id=${item.id}` : item.type === 'video' ? '/publish/video?id=' + item.id : `/publish/post?id=${item.id}`;
+  if (q.isError) return <div className="page-wrap py-4"><ListRetry retry={() => void q.refetch()} /></div>;
   const detailHref = (item: Content) => item.type === 'article' ? `/article/${item.slug}` : item.type === 'work' ? `/work/${item.id}` : item.type === 'video' ? `/video/${item.id}` : `/detail/${item.id}`;
   const commentHref = (c: any) => c.c_type === 'article' ? `/article/${c.c_slug}` : c.c_type === 'work' ? `/work/${c.content_id}` : c.c_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
   const tabs: [string, string, number | undefined][] = [
@@ -158,60 +166,58 @@ export default function CreatorPage() {
           </div>
 
           {/* 稿件管理：页签 + 间距卡片列表 */}
-          <div className="card-surface overflow-hidden">
+          <div ref={manager} className="card-surface scroll-mt-16 overflow-hidden [&_.list-pagination]:flex-wrap">
             <div className="flex items-center justify-between px-4 pt-3">
               <CardTitle>稿件管理</CardTitle>
               <span className="stat-num text-xs text-muted-foreground">共 {formatCount(Number(stats.total || 0))} 篇</span>
             </div>
-            <div className="tab-row px-4 max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-0" role="tablist">
+            <div className="flex flex-wrap items-center gap-x-5 px-4 max-md:gap-x-3 max-md:px-3" role="tablist">
               {tabs.map(([key, label, count]) => (
-                <button key={key} role="tab" aria-selected={tab === key} onClick={() => { setPage(1); setTab(key); }} className={cn('tab-item touch-manipulation text-sm max-md:inline-flex max-md:min-h-[44px] max-md:items-center', tab === key && 'tab-item-active')}>
+                <button key={key} role="tab" aria-selected={tab === key} onClick={() => { setPage(1); setTab(key); }} className={cn('tab-item inline-flex min-h-11 items-center text-sm max-md:py-1 max-md:text-[13px] [&::after]:bottom-0', tab === key && 'tab-item-active')}>
                   {label}{count != null ? <span className="stat-num ml-1 text-xs font-normal text-muted-foreground">{formatCount(Number(count))}</span> : null}
                 </button>
               ))}
             </div>
-            {q.isLoading ? (
+            {q.isLoading || page > pages ? (
               <CreatorListSkeleton />
             ) : list.length ? (
-              <div className="space-y-2 px-4 py-3">
+              <div className="divide-y divide-border px-4 py-1 max-md:px-3">
                 {list.map((item) => {
-                  const st = statusMeta[item.status] || { label: item.status, chip: 'bg-muted text-muted-foreground' };
-                  const tp = typeMeta[item.type] || typeMeta.post;
-                  const thumb = item.cover || item.images?.[0];
+                  const st = statusMeta[item.status] || { label: item.status, chip: 'text-muted-foreground' };
+                  const { label, Icon } = manuscriptTypes[item.type] ?? manuscriptTypes.post;
+                  const draft = item.status === 'draft';
+                  const href = draft ? editHref(item) : detailHref(item);
+                  const metrics = item.status === 'published' || (!draft && Boolean(item.view_count || item.like_count || item.comment_count));
                   return (
-                    <div key={item.id} className="creator-row flex items-center gap-3 rounded-lg bg-muted/40 px-3 py-2.5 transition-colors hover:bg-muted/70">
-                      <Link href={detailHref(item)} className="grid h-12 w-20 max-[360px]:w-12 shrink-0 place-items-center overflow-hidden rounded-md bg-muted">
-                        {thumb ? <img src={thumb} {...mediaThumb(thumb, '80px')} alt="" loading="lazy" className="size-full object-cover" /> : <tp.Icon className="size-4 text-muted-foreground/60" />}
+                    <div key={item.id} className="creator-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-x-4 md:py-3">
+                      <Link href={href} className="group col-start-1 col-end-3 row-start-1 flex min-h-11 min-w-0 items-start gap-3 md:col-end-2 md:items-center">
+                        <ManuscriptCover item={item} />
+                        <div className="min-w-0 flex-1">
+                          <div className="line-clamp-2 wrap-anywhere text-sm font-medium leading-5 group-hover:text-primary-ink">{item.title?.trim() || (draft ? '未命名草稿' : '未命名')}</div>
+                          {item.review_reason && <p className="mt-1 wrap-anywhere text-xs leading-5 text-secondary-foreground">{item.review_reason}</p>}
+                          <div className={cn('mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground',
+                            !metrics && 'max-md:mt-0 max-md:min-h-11 max-md:content-center', !metrics && (item.status === 'offline' ? 'max-md:pr-12' : 'max-md:pr-[92px]'))}>
+                            <span className="inline-flex items-center gap-1"><Icon className="size-3.5" />{label}</span>
+                            <span className={st.chip}>{st.label}</span>
+                            <span className="stat-num">{item.scheduled_at ? formatDateTime(item.scheduled_at) : timeAgo(draft ? item.updated_at : item.created_at)}</span>
+                          </div>
+                        </div>
                       </Link>
-                      <div className="min-w-0 flex-1">
-                        <Link href={detailHref(item)} className="line-clamp-2 break-words text-sm font-medium hover:text-primary-ink md:truncate md:block">{item.title || '未命名'}</Link>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1"><tp.Icon className="size-3" />{tp.label}</span>
-                          <span className={cn('leading-none', st.chip)}>{st.label}</span>
-                          {item.scheduled_at && <span>{formatDateTime(item.scheduled_at)}</span>}
-                          {item.review_reason && <span>{item.review_reason}</span>}
-                          <span className="stat-num ml-0.5">{timeAgo(item.created_at)}</span>
-                          {isMobile ? (
-                            <span className="stat-num inline-flex items-center gap-2 md:hidden">
-                              <span className="inline-flex items-center gap-0.5"><Eye className="size-3" />{formatCount(item.view_count)}</span>
-                              <span className="inline-flex items-center gap-0.5"><Heart className="size-3" />{formatCount(item.like_count)}</span>
-                              <span className="inline-flex items-center gap-0.5"><MessageCircle className="size-3" /><CommentCount item={item} /></span>
-                            </span>
-                          ) : null}
+                      {metrics && (
+                        <div className="stat-num flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground max-[380px]:gap-x-1.5">
+                          <span className="inline-flex items-center gap-1 md:w-14"><Eye className="size-3.5" />{formatCount(item.view_count)}</span>
+                          <span className="inline-flex items-center gap-1 md:w-14"><Heart className="size-3.5" />{formatCount(item.like_count)}</span>
+                          <span className="inline-flex items-center gap-1 md:w-14"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>
                         </div>
-                      </div>
-                      {!isMobile ? (
-                        /* 三列等宽（w-16）：图标跨行严格对齐，且容得下 formatCount 最长输出「999.9w」，
-                           旧 w-14/w-12 混排在长数字时会溢出压到相邻列 */
-                        <div className="stat-num hidden shrink-0 items-center gap-3 text-xs text-muted-foreground md:flex">
-                          <span className="inline-flex w-16 items-center gap-1"><Eye className="size-3.5" />{formatCount(item.view_count)}</span>
-                          <span className="inline-flex w-16 items-center gap-1"><Heart className="size-3.5" />{formatCount(item.like_count)}</span>
-                          <span className="inline-flex w-16 items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>
-                        </div>
-                      ) : null}
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        {item.status !== 'offline' && <Button asChild variant="ghost" size="sm" className="h-7 px-2.5 text-xs max-md:size-11 max-md:px-0"><Link href={editHref(item)} aria-label="编辑"><span className="max-md:hidden">编辑</span><PenLine className="hidden size-4 max-md:block" /></Link></Button>}
-                        <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 max-md:size-11 max-md:px-0" onClick={() => remove(item.id)} aria-label="删除"><Trash2 className="size-3.5 max-md:size-4" /></Button>
+                      )}
+                      <div className={cn('relative col-start-2 flex items-center justify-end md:col-start-3', !metrics && 'max-md:row-start-1 max-md:self-end')}>
+                        {item.status !== 'offline' && (
+                          <Button asChild variant="ghost" size="sm" className="min-w-11 px-2 text-primary-ink max-lg:h-11">
+                            <Link href={editHref(item)} aria-label="编辑"><PenLine className="md:hidden" /><span className="max-md:hidden">编辑</span></Link>
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="sm" className="w-11 px-0 text-muted-foreground hover:text-rose-600 max-lg:h-11"
+                          disabled={deleting} onClick={() => remove(item.id)} aria-label="删除"><Trash2 /></Button>
                       </div>
                     </div>
                   );
@@ -220,11 +226,7 @@ export default function CreatorPage() {
             ) : (
               <EmptyState text={tab === 'all' ? '暂无内容，去发布第一篇吧' : '该状态下暂无内容'} />
             )}
-            {(page > 1 || (q.data?.total || 0) > 12) && <div className="flex justify-center gap-4 py-3 text-sm">
-              <button disabled={page === 1} onClick={() => setPage(page - 1)}>上一页</button>
-              <span>{page}</span>
-              <button disabled={page * 12 >= (q.data?.total || 0)} onClick={() => setPage(page + 1)}>下一页</button>
-            </div>}
+            <ListPagination page={page} total={pages} onChange={changePage} />
           </div>
 
           {/* 数据中心：色 icon 瓷贴 + 累计四宫格 */}
@@ -251,7 +253,7 @@ export default function CreatorPage() {
               <CardTitle>近期评论</CardTitle>
               <span className="text-xs text-muted-foreground">来自你的稿件</span>
             </div>
-            {q.isLoading ? (
+            {q.isLoading || page > pages ? (
               <CreatorListSkeleton />
             ) : (q.data?.recentComments || []).length ? (
               <div className="space-y-2 px-4 pb-3">

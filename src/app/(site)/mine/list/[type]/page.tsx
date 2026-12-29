@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/components/auth-provider';
+import { DraftRow } from '@/components/manuscript';
 import { PostCard } from '@/components/post-card';
 import { api } from '@/lib/client';
 import { formatDate, cn } from '@/lib/utils';
@@ -55,6 +56,10 @@ export default function MineListPage() {
         <ListRetry retry={() => void q.refetch()} />
       ) : !items.length ? (
         <div className="card-surface"><EmptyState text="暂无内容" /></div>
+      ) : type === 'drafts' ? (
+        <div className="card-surface divide-y divide-border px-4 py-3">
+          {items.map(item => <DraftRow key={item.id} item={item} />)}
+        </div>
       ) : type === 'reports' ? (
         <div className="space-y-2">{items.map(item => (
           <div key={item.id} className="card-surface wrap-anywhere p-4">
