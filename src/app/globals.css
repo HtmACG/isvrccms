@@ -151,7 +151,7 @@ html body[data-scroll-locked] {
   }
   .sidebar-title {
     @apply line-clamp-2 text-sm font-medium leading-5 text-foreground;
-    text-wrap: balance;
+    letter-spacing: -0.03em;
     overflow-wrap: anywhere;
   }
   .sidebar-story:is(:hover, :focus-visible) .sidebar-title { color: var(--primary-ink); }
@@ -897,7 +897,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
   .post-card > .grid { border-radius: 9px; gap: 6px; }
   .post-card > .grid > a { border-radius: 8px; }
   .community .sticky-side .card-surface { padding: 16px 18px; }
-  .community .sticky-side .sidebar-recommendations { padding-inline: 14px; }
+  .community .sticky-side .sidebar-stories { padding-inline: 14px; }
   .community .sticky-side h3 { font-size: 16px; }
   .gallery-item { border-radius: 12px; background: var(--card); padding-bottom: 14px; overflow: hidden; }
   .gallery-item > div:first-child { border-radius: 0; }
