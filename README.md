@@ -1,6 +1,6 @@
 # IsvrcCMS 2.0.0
 
-这是接手时的项目源码。当前可复现的是源码快照，完整构建和上线尚未验收。后续工作见 [后端、安全与 CMS 精简方案](docs/plan.md)。
+当前按宝塔「网站 → Node项目」交付。参见 [第一阶段验收与限制](docs/phase1.md) 和 [后端、安全与 CMS 精简方案](docs/plan.md)。
 
 ## 从哪里开始
 
@@ -9,22 +9,30 @@
 | 前台 | `src/app/(site)/`、`src/components/`，Next.js + React |
 | 服务端 | `src/app/api/`、`src/lib/`，含后台通配路由和独立路由 |
 | 当前后台 | `geeker-admin/src/`，Vue + Vite，生产路径 `/admin/`，调用 `/api`。随包的 `public/admin/` 为已编译产物 |
-| 数据和部署 | `db/schema.sql`、`deploy/`、`.env.example`，MySQL、Redis、Next standalone |
+| 数据和部署 | `db/schema.sql`、`deploy/`、`.env.example`，MySQL、可选 Redis，备用容器配置 |
 
-`src/app/_admin_legacy/` 为历史实现。后台源码重新构建前保留随包产物，`build:cms` 会清空目标目录。
+`src/app/_admin_legacy/` 为历史实现。当前管理端以 Vue 源码为准。
 
-## 重建前要核对的事项
+## 宝塔管理与重建
 
-- 根项目和后台各有 npm 锁文件。原目录缺少 `scripts/`、`tests/`、`geeker-admin/build/`。根目录 32 条命令里有 29 条缺少入口文件。先从原交付方找回同版本文件，无法找回时优先补建库、基础测试和后台构建。
-- 主建表文件里 `users.last_active_at` 重复定义，只有表结构，缺少初始化数据。先在空白隔离库验证，再独立设计存量迁移。
-- Compose 当前从 `deploy/` 构建，Dockerfile 要求项目根文件和 `scripts/`。还需核实 MySQL 地址、环境文件、上传卷、真实来源地址和新上传文件的读取方式。
-- 实际环境文件未入库。根目录模板仅提供键名和示例，部署必须独立配置数据库、会话密钥、站点地址等。后台本地环境需重新配置 Vite 变量，见下表。后台变量仅填可公开值。
+1. 在宝塔中新建独立 MySQL 空库和专用本机账号。源码目录由运行用户管理，禁止设置为静态站点根目录。对已有环境先备份数据库、`public/uploads/` 和私密配置，记录当前提交。
+2. 复制 `.env.example` 为项目根目录的 `.env`，限制到运行用户可读写。填写数据库参数、独立随机 `JWT_SECRET`（至少 32 字符）、`SITE_URL` 和 `PORT`。站点地址必须与浏览器访问的协议、主机、端口一致。不要在 `VITE_*` 中填写任何私密值。
+3. 使用宝塔已安装的 Node 24。更新已有站点时在宝塔停止项目，再由运行用户执行下列安装、校验和构建命令。后台依赖跳过模板安装钩子。首次建库在根项目安装后、构建前单独执行下一段的初始化步骤。
 
-| 后台环境 | 基线配置要点 |
-| --- | --- |
-| 公共 | `VITE_GLOB_APP_TITLE=IsvrcCMS 管理后台`，`VITE_PORT=4301`，OPEN、DEVTOOLS、REPORT、CODEINSPECTOR 对应 VITE_ 开关均为 false |
-| 开发 | `VITE_USER_NODE_ENV=development`，`VITE_PUBLIC_PATH=/`，`VITE_ROUTER_MODE=hash`，`VITE_API_URL=/api`，`VITE_PROXY` 指向隔离的开发服务，根项目默认端口 4300。PWA 与 DROP_CONSOLE 关闭 |
-| 生产 | `VITE_USER_NODE_ENV=production`，`VITE_PUBLIC_PATH=/admin/`，`VITE_ROUTER_MODE=hash`，`VITE_API_URL=/api`，`VITE_BUILD_COMPRESS=none`，`VITE_BUILD_COMPRESS_DELETE_ORIGIN_FILE=false`，`VITE_DROP_CONSOLE=true`，`VITE_PWA=false` |
+```bash
+npm ci
+npm --prefix geeker-admin ci --ignore-scripts
+npm run check
+npm run build:admin
+npm run build
+```
+
+首次初始化时用临时环境变量 `SEED_ADMIN_PASSWORD` 注入独立密码，执行 `npm run db:setup`，随后清除该变量。脚本仅接受已创建的空库，创建默认用户 `admin`。表齐全且已有超级管理员时跳过，其他非空库中止。表名检查不能验证旧库结构，存量环境不得以此替代迁移。
+
+4. 在宝塔「网站 → Node项目」选择项目根目录、Node 24、npm 脚本 `start`、用户 `www` 和端口 `4300`。通过面板启动、停止、重启和查看日志。应用绑定 `127.0.0.1`。本次未启用外网映射。没有单独的后台服务，`/admin/` 由主站提供。
+5. 本机验证首页、`/api/common/init`、登录和后台。首次交接后更换初始密码并绑定身份验证器，确认恢复方式后再启用全局强制二步验证。对外发布另行在面板配置域名和 HTTPS，更新 `SITE_URL`，核对反代覆盖转发头、可信代理范围及 Cookie 设置，重新构建并通过面板启动。
+
+后台的生产资源由 `npm run build:admin` 重新生成并随 Git 交付，命令会替换 `public/admin/`。发布请一起更新前后台，避免旧客户端缺失写请求验证头。保留原始后台模板目录名和主站路由。Redis 在本机验收环境关闭。容器文件仅保留作工程兼容检查。
 
 ## 交接与回退
 
