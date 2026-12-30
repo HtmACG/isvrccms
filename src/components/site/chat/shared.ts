@@ -117,6 +117,7 @@ export function normalizeMsg(m: any): Msg {
   }
   return {
     ...m,
+    voiceExpiresAt: m.msg_type === 'voice' ? Date.now() + Number(m.voice_ttl_ms || 0) : undefined,
     sender_name: m?.sender_name || m?.nickname || m?.sender?.nickname || m?.sender?.username || '用户',
     sender_avatar: m?.sender_avatar ?? m?.avatar ?? null,
     quote,
@@ -127,7 +128,7 @@ export function normalizeMsg(m: any): Msg {
 export function msgPreviewOf(m: Msg): string {
   if (m.recalled) return '消息已撤回';
   if (m.msg_type === 'image') return '[图片]';
-  if (m.msg_type === 'voice') return '[语音]';
+  if (m.msg_type === 'voice') return m.media_url && m.voiceExpiresAt > Date.now() ? '[语音]' : '[语音已过期]';
   if (m.msg_type === 'file') return '[文件]';
   return String(m.content || '').slice(0, 120);
 }

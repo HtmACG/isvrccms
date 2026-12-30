@@ -2,7 +2,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, CircleCheck, Clock3, ShieldAlert } from 'lucide-react';
+import { BadgeCheck, Clock3, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
@@ -11,14 +11,14 @@ import { api, post } from '@/lib/client';
 import { formatDate } from '@/lib/utils';
 
 /* 创作者认证申请面板：普通用户可在此选择认证类型、填写说明与材料并提交；
- * 提交后进入后台「认证审核」，通过后解锁云盘与创作者中心。桌面端嵌在个人设置弹窗，手机端挂在 /settings/creator。 */
+ * 提交后进入后台「认证审核」，通过后解锁云盘与创作者中心。各端共用 /settings/creator。 */
 
 interface CertTemplate { id: number; name: string; code: string; description?: string | null; requirement?: string | null; need_materials?: number }
 interface CertApplication { id: number; template_id: number; template_name?: string | null; reason?: string | null; materials?: string | null; status: string; review_remark?: string | null; reviewed_at?: string | null; created_at?: string }
-interface CertRes { isCreator: boolean; certified: boolean; role: string; application: CertApplication | null; templates: CertTemplate[]; certApproved?: boolean; realnameApproved?: boolean; eligibility?: { ok: boolean; days: number; reasons: string[] } }
+interface CertRes { webmasterEmail?: string; isCreator: boolean; certified: boolean; role: string; application: CertApplication | null; templates: CertTemplate[]; certApproved?: boolean; realnameApproved?: boolean; eligibility?: { ok: boolean; days: number; reasons: string[] } }
 
-export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
-  const q = useQuery({ queryKey: ['my-creator-cert'], queryFn: () => api<CertRes>('/me/creator-cert') });
+export function CreatorCertPanel({ userId }: { userId: number }) {
+  const q = useQuery({ queryKey: ['my-creator-cert', userId], queryFn: () => api<CertRes>('/me/creator-cert') });
   const data = q.data;
   const [templateId, setTemplateId] = React.useState<number | null>(null);
   const [reason, setReason] = React.useState('');
@@ -31,7 +31,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
 
   const selected = data?.templates?.find((t) => t.id === templateId) || null;
   const app = data?.application || null;
-  const canApply = Boolean(data && !data.isCreator && !data.certApproved && (data.eligibility?.ok !== false) && (!app || app.status === 'rejected'));
+  const canApply = Boolean(data?.templates.length && !data.isCreator && !data.certApproved && (data.eligibility?.ok !== false) && (!app || app.status === 'rejected'));
 
   const submit = async () => {
     if (submitting) return;
@@ -45,7 +45,6 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
       setReason('');
       setMaterials('');
       await q.refetch();
-      onChanged?.();
     } catch (e) { toast.error((e as Error).message); }
     finally { setSubmitting(false); }
   };
@@ -80,7 +79,7 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-500" />
           <div className="min-w-0 space-y-1">
             <p className="text-sm font-medium text-amber-700 dark:text-amber-300">创作者认证已通过，还差实名认证一步</p>
-            <p className="text-xs text-muted-foreground">完成实名认证（姓名+身份证号）后即正式成为创作者，赠送 10G 云盘与专有徽标。</p>
+            <p className="text-xs text-muted-foreground">完成实名认证（姓名+身份证号）后即正式成为创作者，即可使用云盘与专有徽标。</p>
             <Link href="/settings/realname" className="inline-block text-xs font-medium text-primary hover:underline">前往实名认证 →</Link>
           </div>
         </div>
@@ -119,6 +118,9 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
         </div>
       ) : null}
 
+      {data && !data.isCreator && !data.certApproved && app?.status !== 'pending' && !canApply && (
+        <p className="text-sm text-muted-foreground">{data.eligibility?.reasons.join('；') || '暂无开放的认证类型'}</p>
+      )}
       {canApply ? (
         <>
           <div>
@@ -151,28 +153,27 @@ export function CreatorCertPanel({ onChanged }: { onChanged?: () => void }) {
           ) : null}
 
           <div>
-            <label className="mb-1.5 block text-sm">申请说明 <span className="text-xs text-muted-foreground">（{reason.length}/500）</span></label>
-            <Textarea rows={3} maxLength={500} className="text-sm" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="请介绍你的创作方向、代表作品或相关经历，便于审核" />
+            <label htmlFor="creator-reason" className="mb-1.5 block text-sm">申请说明 <span className="text-xs text-muted-foreground">（{reason.length}/500）</span></label>
+            <Textarea id="creator-reason" rows={3} maxLength={500} className="text-sm" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="请介绍你的创作方向、代表作品或相关经历，便于审核" />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm">
+            <label htmlFor="creator-materials" className="mb-1.5 block text-sm">
               证明材料{Number(selected?.need_materials) ? <span className="text-rose-500"> *</span> : <span className="text-xs text-muted-foreground">（选填）</span>}
             </label>
-            <Textarea rows={3} maxLength={1000} className="text-sm" value={materials} onChange={(e) => setMaterials(e.target.value)} placeholder="请填写作品链接或材料说明（如站内作品地址、外部平台主页等），每行一条" />
-            <p className="mt-1 text-xs text-muted-foreground">材料仅用于审核，展示在后台审核详情中，不会公开展示。</p>
+            <Textarea id="creator-materials" rows={3} maxLength={1000} className="text-sm" value={materials} onChange={(e) => setMaterials(e.target.value)} placeholder="请填写作品链接或材料说明（如站内作品地址、外部平台主页等），每行一条" />
+            <p className="mt-1 text-xs text-muted-foreground">材料仅供审核，不会公开。</p>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">通过认证后即可使用云盘与创作者中心功能。</p>
+          <div className="flex justify-end">
             <Button size="sm" onClick={submit} disabled={submitting}>{submitting ? '提交中…' : '提交认证申请'}</Button>
           </div>
         </>
       ) : null}
 
-      {data && !data.isCreator && app?.status === 'approved' ? (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground"><CircleCheck className="size-4 text-emerald-500" />认证已通过，如页面尚未刷新请重新打开设置。</div>
-      ) : null}
+      {data?.webmasterEmail && !data.isCreator && (
+        <a href={`mailto:${data.webmasterEmail}`} className="inline-block text-sm text-primary-ink hover:underline">向站长邮件投稿</a>
+      )}
     </div>
   );
 }

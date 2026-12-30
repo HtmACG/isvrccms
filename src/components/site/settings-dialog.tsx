@@ -18,7 +18,7 @@ import { CloudDrivePicker } from '@/components/site/cloud-drive-picker';
 import { ProfileCoverPicker } from '@/components/site/profile-cover-picker';
 import { useSite } from '@/components/site-provider';
 import { AvatarPickerDialog } from '@/components/site/avatar-picker-dialog';
-import { CreatorCertPanel } from '@/components/site/creator-cert-panel';
+import { useRouter } from 'next/navigation';
 import { ChangePasswordDialog } from '@/components/site/change-password-dialog';
 import { EmailBindDialog } from '@/components/site/email-bind-dialog';
 import { isCreatorUser } from '@/lib/roles';
@@ -61,6 +61,7 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
   const { user, refresh } = useAuth();
   const [isPc, setIsPc] = React.useState(false);
   const [menu, setMenu] = React.useState<string>(initialMenu || 'profile');
+  const router = useRouter();
   const { form, set, saving, save, dirty, notifySave, requestLeave, guard } = useProfileForm(open, close);
   const [tagInput, setTagInput] = React.useState('');
   const heading = React.useRef<HTMLHeadingElement>(null);
@@ -135,7 +136,10 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                 <p className="mt-1 break-all text-xs text-muted-foreground">UID {user.fur_id}</p>
               </div>
               {menuItems.map(item => (
-                <button key={item.key} onClick={() => setMenu(item.key)} aria-current={activeMenu === item.key ? 'page' : undefined}
+                <button key={item.key} onClick={() => {
+                  if (item.key === 'cert') requestLeave(() => { close(); router.push('/settings/creator'); });
+                  else setMenu(item.key);
+                }} aria-current={activeMenu === item.key ? 'page' : undefined}
                   className="mb-1 flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-[14px] text-secondary-foreground hover:bg-card aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-primary-ink">
                   <item.icon className="size-[17px]" strokeWidth={1.7} />{item.name}
                 </button>
@@ -242,7 +246,6 @@ function SettingsDialog({ open, initialMenu, close }: { open: boolean; initialMe
                   {activeMenu === 'privacy' && <PreferenceRows kind="privacy" form={form} onChange={set} />}
                   {activeMenu === 'notify' && <PreferenceRows kind="notify" form={form} onChange={notifySave} />}
                   {activeMenu === 'storage' && <CloudDrivePanel />}
-                  {activeMenu === 'cert' && <CreatorCertPanel onChanged={() => { void refresh(); }} />}
                   {activeMenu === 'reports' && (reports.data?.length ? reports.data.map((item) => (
                     <div key={item.id} className="rounded-md border border-border p-3.5">
                       <div className="flex items-center justify-between">

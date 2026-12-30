@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useFollow } from '../use-reactions';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, Check, Flame, LayoutGrid, PenLine, Plus, SquarePen, Users, X } from 'lucide-react';
+import { Award, Check, LayoutGrid, PenLine, Plus, SquarePen, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
 import { useLoginDialog } from '@/components/site/login-dialog';
@@ -273,7 +273,6 @@ function HomeFeedInner() {
 
           <MainBlocks page="home" ctx={sideBlocksCtx} className="mt-3" />
           {home.data?.tags?.length ? <div className="trend-strip no-scrollbar card-surface mt-3 flex flex-wrap items-center gap-2 px-3 py-2.5">
-            <Flame className="size-4 text-primary" />
             <span className="text-xs text-muted-foreground">热门话题</span>
             {(home.data?.tags || []).slice(0, 5).map((tag) => <Link key={tag.id} href={`/tag/${tag.id}`} className="chip hover:text-primary">#{tag.name}</Link>)}
           </div> : null}
@@ -321,7 +320,7 @@ function HomeFeedInner() {
                 </>
               ) : (
                 <>
-                  <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold"><Users className="size-3.5 text-primary" />活跃创作者</h3>
+                  <h3 className="text-base font-semibold">活跃创作者</h3>
                   <span className="text-[10px] text-muted-foreground">{creators.data?.window === 'all' ? '累计发帖' : '近 30 天'}</span>
                 </>
               )}

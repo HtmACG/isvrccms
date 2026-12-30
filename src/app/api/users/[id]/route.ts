@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { one } from '@/lib/db';
+import { one, query } from '@/lib/db';
 import { currentUser, ok, fail, bad, notFound } from '@/lib/http';
 import { publicUser } from '@/lib/serialize';
 import { profileLists, profileTabs, type ProfileTab } from '@/lib/profile-lists';
@@ -17,8 +17,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const showPosts = isSelf || !user.hide_status;
     const showLiked = isSelf || !user.hide_likes;
     const showFavorites = isSelf || !user.hide_favorites;
-    const lists = profileLists(user.id, viewer?.id ?? null);
     const sp = request.nextUrl.searchParams;
+    if (sp.has('relation')) {
+      const kind = sp.get('relation');
+      const cursor = Number(sp.get('cursor') || 0);
+      if ((kind !== 'followers' && kind !== 'following') || !Number.isSafeInteger(cursor) || cursor < 0) throw bad('无效列表参数');
+      if (!isSelf && (user.status !== 1 || user['hide_' + kind])) return ok({ hidden: true, items: [], nextCursor: null });
+      const fans = kind === 'followers';
+      const rows = await query<{id:number;fur_id:number;nickname:string;avatar:string;bio:string}>(
+        `SELECT f.id,u.fur_id,u.nickname,u.avatar,u.bio FROM follows f
+         JOIN users u ON u.id=${fans ? 'f.follower_id' : 'f.target_id'} AND u.status=1
+         WHERE f.target_type='user' AND ${fans ? 'f.target_id' : 'f.follower_id'}=? AND (?=0 OR f.id<?)
+         ORDER BY f.id DESC LIMIT 21`, [user.id, cursor, cursor]);
+      return ok({ items: rows.slice(0,20).map(({id, ...person}) => person), nextCursor: rows.length > 20 ? rows[19].id : null });
+    }
+    const lists = profileLists(user.id, viewer?.id ?? null);
     if (sp.has('tab')) {
       const tab = sp.get('tab') as ProfileTab;
       if (!profileTabs.includes(tab)) throw bad('无效分类');
@@ -30,8 +43,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const [stats, { counts, likes }] = await Promise.all([
       one<any>(
         `SELECT
-          (SELECT COUNT(*) FROM follows WHERE target_type='user' AND target_id=?) followers,
-          (SELECT COUNT(*) FROM follows WHERE follower_id=? AND target_type='user') following,
+          (SELECT COUNT(*) FROM follows f JOIN users u ON u.id=f.follower_id AND u.status=1 WHERE f.target_type='user' AND f.target_id=?) followers,
+          (SELECT COUNT(*) FROM follows f JOIN users u ON u.id=f.target_id AND u.status=1 WHERE f.follower_id=? AND f.target_type='user') following,
           EXISTS(SELECT 1 FROM cert_applications WHERE user_id=? AND status='approved') certified,
           EXISTS(SELECT 1 FROM follows WHERE follower_id=? AND target_type='user' AND target_id=?) followed`,
         [user.id, user.id, user.id, viewer?.id ?? null, user.id],

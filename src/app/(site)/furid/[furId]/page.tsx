@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { MessageCircle, Settings, UserPlus, UserCheck } from 'lucide-react';
 import { useFollow } from '@/components/use-reactions';
 import { useAuth } from '@/components/auth-provider';
+import { ProfileRelations } from '@/components/profile-relations';
 import { UserAvatar } from '@/components/user-avatar';
 import { contentHref, PostCard } from '@/components/post-card';
 import { WorkGrid } from '@/components/work-grid';
@@ -119,12 +120,18 @@ export default function ProfilePage() {
             <p className={cn('mt-2 wrap-anywhere text-sm leading-6', user.bio ? 'text-foreground/80' : 'text-muted-foreground')}>{user.bio || '这个人很神秘，什么都没有写'}</p>
             {/* 数据看板：纯文字行（数字+标签），无底盒无分隔线，左缘与卡片内边距对齐 */}
             <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 max-md:justify-between max-md:gap-x-2">
-              {([['内容', stats.posts], ['粉丝', stats.followers], ['关注', stats.following], ['获赞', stats.likes]] as [string, number][]).map(([label, value]) => (
-                <span key={label} className="inline-flex items-baseline gap-1.5 max-md:gap-1">
+              {([['内容', stats.posts], ['粉丝', stats.followers], ['关注', stats.following], ['获赞', stats.likes]] as [string, number][]).map(([label, value]) => {
+                const content = <>
                   <b className="stat-num text-base font-semibold leading-5">{formatCount(Number(value))}</b>
                   <span className="text-xs text-muted-foreground">{label}</span>
-                </span>
-              ))}
+                </>;
+                if (label === '粉丝' || label === '关注') return (
+                  <ProfileRelations key={label} kind={label === '粉丝' ? 'followers' : 'following'} url={url} viewer={me?.id}>
+                    {content}
+                  </ProfileRelations>
+                );
+                return <span key={label} className="inline-flex items-baseline gap-1.5 max-md:gap-1">{content}</span>;
+              })}
             </div>
           </div>
         </div>

@@ -7,4 +7,11 @@ export async function register() {
     finally { setTimeout(scan, 15000).unref(); }
   };
   void scan();
+  const { cleanVoiceFiles } = await import('./lib/voice');
+  const sweep = async () => {
+    try { await cleanVoiceFiles(); }
+    catch { console.error('[cms] 语音清理失败，下轮重试'); }
+    finally { setTimeout(sweep, 60000).unref(); }
+  };
+  void sweep();
 }

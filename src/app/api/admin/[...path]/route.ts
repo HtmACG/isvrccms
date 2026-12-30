@@ -13,7 +13,7 @@ import { auditDetail } from '@/lib/audit-detail';
 import { audit, notify } from '@/lib/audit';
 import { grantCreatorBenefits } from '@/lib/creator';
 import { publicUser, mapCategory, mapTag, mapBanner } from '@/lib/serialize';
-import { getSettings, truthy, text, maskSecrets, SECRET_SETTING_KEYS, isMaskedSecret } from '@/lib/settings';
+import { bannerPages, bannerLayouts, getSettings, truthy, text, maskSecrets, SECRET_SETTING_KEYS, isMaskedSecret } from '@/lib/settings';
 import { assertPasswordPolicy } from '@/lib/password';
 import { admin2FAProfileState, getAdmin2FARow, markAdmin2FAVerified } from '@/lib/admin-2fa';
 import { generateTotpSecret, verifyTotp } from '@/lib/totp';
@@ -35,7 +35,7 @@ const blockedSetting = /^(feature_points|sign_|task_|promo_|coin_|makeup_|max_si
 /** 资源 → 权限模块；具体动作按 GET=view / POST/PATCH=edit / DELETE=delete 映射 */
 const PERM: Record<string, string> = {
   overview: 'overview', profile: 'overview',
-  contents: 'content', recycle: 'content', categories: 'content', tags: 'content', banners: 'content', sensitive: 'content', boards: 'content',
+  contents: 'content', recycle: 'content', categories: 'content', tags: 'content', banners: 'content', 'banner-layout': 'content', sensitive: 'content', boards: 'content',
   media: 'media', comments: 'comment', messages: 'message', conversations: 'message',
   reports: 'report', bottle: 'bottle', votes: 'vote', links: 'link',
   users: 'user', roles: 'role', settings: 'setting', realname: 'realname', certs: 'cert', 'cert-templates': 'cert',
@@ -69,6 +69,8 @@ function validateSmtpHost(value: unknown): string {
 
 /** 管理端设置返回：非 super 直接剔除所有敏感键（不返回掩码/长度），super 返回掩码 */
 function settingsForAdmin(all: Record<string, string>, isSuper: boolean) {
+  // 轮播布局单独维护，普通设置表单不应把过时值带回。
+  for (const page of bannerPages) delete all['banner_layout_' + page];
   if (isSuper) return maskSecrets(all);
   const out: Record<string, string> = { ...all };
   for (const key of SECRET_SETTING_KEYS) delete out[key];
@@ -218,6 +220,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (resource === 'categories') return ok((await query('SELECT c.*, (SELECT COUNT(*) FROM contents x WHERE x.category_id=c.id AND x.deleted_at IS NULL) content_count FROM categories c ORDER BY kind,sort,id')).map(mapCategory));
     if (resource === 'tags') return ok((await query('SELECT * FROM tags ORDER BY id DESC')).map(mapTag));
+    if (resource === 'banner-layout') return ok(bannerLayouts(await getSettings(true)));
     if (resource === 'banners') return ok((await query('SELECT * FROM banners ORDER BY sort,id')).map(mapBanner));
     if (resource === 'links') return ok(await query('SELECT * FROM friend_links ORDER BY sort,id'));
     if (resource === 'roles') return ok(await query('SELECT r.*, (SELECT COUNT(*) FROM users u WHERE u.admin_role_id=r.id) user_count FROM admin_roles r ORDER BY r.sort,r.id'));
@@ -494,6 +497,13 @@ async function handlePatch(request: NextRequest, { params }: { params: Promise<{
       await execute('UPDATE tags SET name=?, slug=?, is_hot=? WHERE id=?', [body.name, body.slug, body.is_hot ? 1 : 0, id]);
       return ok({ id: Number(id) }, '已更新');
     }
+    if (resource === 'banner-layout') {
+      if (!bannerPages.includes(id) || !['single','triple'].includes(body?.mode)) throw new ApiError(400,'轮播布局无效');
+      await execute('INSERT INTO settings (skey,svalue) VALUES (?,?) ON DUPLICATE KEY UPDATE svalue=VALUES(svalue)',
+        ['banner_layout_' + id, body.mode]);
+      await audit(request, admin.id, 'banner.layout', 'banners', undefined, { page: id, mode: body.mode });
+      return ok({ mode: body.mode });
+    }
     if (resource === 'banners' && id) {
       await execute('UPDATE banners SET title=?, image=?, link=?, position=?, style=?, sort=?, status=?, page=? WHERE id=?', [body.title || null, body.image, body.link || null, body.position || 'main', body.style || 'large', Number(body.sort || 0), body.status ? 1 : 0, body.page || 'home', id]);
       return ok({ id: Number(id) }, '已更新');
@@ -695,6 +705,7 @@ const CACHE_TAGS_BY_RESOURCE: Record<string, string[]> = {
   categories: ['taxonomy'],
   tags: ['taxonomy'],
   banners: ['taxonomy'],
+  'banner-layout': ['settings'],
   boards: ['taxonomy'],
   links: ['taxonomy'],
   'cert-templates': ['taxonomy'],

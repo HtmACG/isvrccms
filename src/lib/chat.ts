@@ -14,13 +14,18 @@ export function msgPreview(m: any): string {
   if (!m) return '';
   if (m.status === 'recalled') return '消息已撤回';
   if (m.msg_type === 'image') return '[图片]';
-  if (m.msg_type === 'voice') return '[语音]';
+  if (m.msg_type === 'voice') return Number(m.voice_ttl_ms) > 0 ? '[语音]' : '[语音已过期]';
   return String(m.content || '').slice(0, 120);
 }
 
 /** 下发前装饰：引用快照解析为 quote 对象 */
 export function decorateMsg(m: any) {
   if (!m) return m;
+  if (m.msg_type === 'voice' && !(Number(m.voice_ttl_ms) > 0)) {
+    m.media_url = null;
+    m.duration = 0;
+    m.content = '';
+  }
   if (m.quote_snapshot) {
     try { m.quote = JSON.parse(m.quote_snapshot); } catch { m.quote = null; }
     delete m.quote_snapshot;

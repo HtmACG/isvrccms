@@ -322,6 +322,7 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_messages_conversation (conversation_id, created_at),
+  KEY idx_messages_media (media_url(96)),
   KEY idx_messages_visible (conversation_id, status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

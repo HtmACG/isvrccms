@@ -131,6 +131,7 @@ export interface Comment {
 }
 
 export interface SiteInit {
+  bannerLayouts?: Record<string, 'single' | 'triple'>;
   blocks?: import('./blocks').BlockConfig;
   navBadges?: Record<string, { text: string; color: string; icon?: string }>;
   site: {
