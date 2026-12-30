@@ -1,3 +1,5 @@
+import { cacheWrap } from '@/lib/cache';
+import { publicSiteInit } from '@/lib/site-init';
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, fail, ok, pageParams, ApiError } from '@/lib/http';
@@ -45,6 +47,19 @@ export async function GET(request: NextRequest) {
     const viewerId = viewer?.id || 0;
     const joins = 'FROM contents c JOIN users u ON u.id=c.user_id' +
       (category ? ' LEFT JOIN categories cat ON cat.id=c.category_id' : '');
+    // Only cache counts, never viewer-specific flags or the visibility decision.
+    const countRows = () => one<{ c: number }>('SELECT COUNT(*) c ' + joins + ' WHERE ' + whereSql, params);
+    async function publicCount() {
+      if (viewer || author || q || feed || board || (category && tag) ||
+          !['all','article','post','work','video'].includes(type)) return countRows();
+      if (category || tag) {
+        const init = await publicSiteInit();
+        if (category && !init.categories.some(c => c.slug === category)) return countRows();
+        if (tag && !init.tags.some(t => t.slug === tag)) return countRows();
+      }
+      const key = JSON.stringify([type, category || '', tag || '', url.searchParams.get('featured') === '1']);
+      return cacheWrap('list:count:' + key, 30, countRows, ['content','taxonomy']);
+    }
     const [rows, count] = await Promise.all([
       query<any>(`SELECT x.*,
           EXISTS (SELECT 1 FROM likes l WHERE l.user_id=? AND l.target_type='content' AND l.target_id=x.id) liked,
@@ -52,7 +67,7 @@ export async function GET(request: NextRequest) {
         FROM (${cardSelect} WHERE ${whereSql} ORDER BY ${order}, c.id DESC LIMIT ? OFFSET ?) x
         ORDER BY ${order.replaceAll('c.', 'x.')}, x.id DESC`,
         [viewerId, viewerId, ...params, limit, offset]),
-      one<{ c: number }>('SELECT COUNT(*) c ' + joins + ' WHERE ' + whereSql, params),
+      publicCount(),
     ]);
     const items = await hydrateTags(rows.map(contentFromRow));
     const total = count?.c || 0;

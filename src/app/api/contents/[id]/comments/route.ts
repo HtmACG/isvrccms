@@ -1,3 +1,4 @@
+import { cacheBump } from '@/lib/cache';
 import { contentHref } from '@/lib/content-path';
 import type { ResultSetHeader } from 'mysql2';
 import type { NextRequest } from 'next/server';
@@ -101,6 +102,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       for (const u of mentioned) await notify({ userId: u.id, actorId: viewer.id, category: 'mention', title: '有人在评论中@你', content: `${viewer.nickname} 在评论中提到了你`, link, targetType: 'content', targetId: content.id });
     }
     const row = await one<any>("SELECT c.*, u.username, u.nickname, u.avatar, u.fur_id, (SELECT COUNT(*) FROM comments r WHERE r.content_id=c.content_id AND r.status='visible') total, (SELECT COUNT(*) FROM cert_applications ca WHERE ca.user_id=u.id AND ca.status='approved')>0 certified FROM comments c JOIN users u ON u.id=c.user_id WHERE c.id=?", [result.insertId]);
+    await cacheBump('home');
     return ok({ ...mapComment({ ...row, user: { ...row, id: row.user_id } }), total: row.total }, '评论成功', 201);
   } catch (error) { return fail(error); }
 }

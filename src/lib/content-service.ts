@@ -180,7 +180,7 @@ export async function deleteContent(request: NextRequest, viewer: SessionUser, i
     if (!changed.affectedRows) throw conflict();
     await logChange(conn,viewer.id,source === 'api' ? 'api.content.delete' : 'content.delete',row.id);
   });
-  await cacheBump('content');
+  await cacheBump('content','home','taxonomy');
   return { id: row.id as number, type: row.type as string, title: row.title as string };
 }
 

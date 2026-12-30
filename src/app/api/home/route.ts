@@ -1,3 +1,4 @@
+import { cacheWrap } from '@/lib/cache';
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, ok, fail } from '@/lib/http';
@@ -13,11 +14,11 @@ const published = "c.status='published' AND c.deleted_at IS NULL AND " + visibil
 async function loadHome(widgets: boolean) {
   const select = widgets ? cardSelect : contentSelect;
   const [tags, banners, works, hot, stats, featured, feed, articles] = await Promise.all([
-    query('SELECT * FROM tags ORDER BY is_hot DESC, post_count DESC LIMIT 12'),
-    query("SELECT * FROM banners WHERE status=1 AND page='home' ORDER BY sort,id"),
+    cacheWrap('home:tags',60,() => query('SELECT * FROM tags ORDER BY is_hot DESC, post_count DESC LIMIT 12'),['taxonomy']),
+    cacheWrap('home:banners',120,() => query("SELECT * FROM banners WHERE status=1 AND page='home' ORDER BY sort,id"),['taxonomy']),
     query<any>(select + " WHERE " + published + " AND c.type='work' ORDER BY c.published_at DESC,c.id DESC LIMIT 6"),
     query<any>(select + " WHERE " + published + " ORDER BY c.view_count DESC,c.like_count DESC,c.id DESC LIMIT 5"),
-    one<any>("SELECT COUNT(*) contents FROM contents c WHERE " + published),
+    cacheWrap('home:total',30,() => one<any>("SELECT COUNT(*) contents FROM contents c WHERE " + published),['content']),
     widgets ? [] : query<any>(select + " WHERE " + published + " AND c.type IN ('post','video') ORDER BY c.is_pinned DESC,c.is_featured DESC,c.published_at DESC,c.id DESC LIMIT 1"),
     widgets ? [] : query<any>(select + " WHERE " + published + " AND c.type IN ('post','video') ORDER BY c.is_pinned DESC,c.published_at DESC,c.id DESC LIMIT 12"),
     widgets ? [] : query<any>(select + " WHERE " + published + " AND c.type='article' ORDER BY c.published_at DESC,c.id DESC LIMIT 4"),

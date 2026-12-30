@@ -64,3 +64,24 @@ for (const connected of [true,false]) {
     assert.equal(loads,2);
   });
 }
+
+test('同键并发只读写一次，失效不清限流计数，失败能回源',async t=>{
+  t.mock.method(redis,'config',()=>({prefix:'qa:',enabled:false}));
+  t.mock.method(redis,'hgetall',async()=>({}));
+  t.mock.method(redis,'hincrby',async()=>1);
+  const get=t.mock.method(redis,'get',async()=>null);
+  const write=t.mock.method(redis,'set',async()=>true);
+  const flush=t.mock.method(redis,'flushPrefix',async()=>0);
+  const { cacheFlush }=await import('../src/lib/cache.ts');
+  await cacheFlush();
+  assert.equal(flush.mock.callCount(),0);
+  let loads=0;
+  const read=()=>cacheWrap('public',30,async()=>++loads,['taxonomy']);
+  assert.deepEqual(await Promise.all(Array.from({length:30},read)),Array(30).fill(1));
+  assert.equal(get.mock.callCount(),1);
+  const ttl=write.mock.calls[0].arguments[2];
+  assert.ok(ttl>=27 && ttl<=30);
+  await cacheBump('taxonomy');
+  get.mock.mockImplementation(async()=>{throw Error('offline')});
+  assert.equal(await read(),2);
+});

@@ -1,3 +1,4 @@
+import { cacheBump } from '@/lib/cache';
 import { uploadExtension } from '@/lib/upload-files';
 import type { NextRequest } from 'next/server';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
     const quota = Number(personal?.cloud_quota_mb ?? numeric((await getSettings()).upload_user_quota_mb,5120)) * 1048576;
     const result = await storeMedia(viewer.id,quota,file.size,output,async () => ({url,driver:'local',file:target}),
       {name:'avatar.png',kind:'image',width,height,duration:null,ip:clientIp(request)});
+    await cacheBump('home');
     return ok({ id: result?.insertId ?? null, url, name: 'avatar.png', kind: 'image', storage: 'local', size: output.length, width, height }, '上传成功', 201);
   } catch (error) { return fail(error); }
 }
