@@ -1,14 +1,20 @@
 'use client';
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { api } from '@/lib/client';
 import type { User } from '@/lib/types';
 import { UserAvatar } from '@/components/user-avatar';
 import { cn } from '@/lib/utils';
 
+export const memberQuery = (userId: number) => queryOptions({
+  queryKey: ['me-relations', userId],
+  queryFn: ({ signal }) => api<{ following: User[]; followers: User[] }>('/me/relations', { signal }),
+  staleTime: 60_000,
+});
+
 /** 评论 @ 选择面板：关注 / 粉丝两个分组，支持昵称过滤；输入 @ 触发时随输入实时过滤 */
-export function MentionPicker({ onPick, onClose, place = 'up', query = '' }: { onPick: (u: User) => void; onClose: () => void; place?: 'up' | 'down'; query?: string }) {
+export function MentionPicker({ userId, onPick, onClose, place = 'up', query = '' }: { userId: number; onPick: (u: User) => void; onClose: () => void; place?: 'up' | 'down'; query?: string }) {
   const [tab, setTab] = React.useState<'following' | 'followers'>('following');
   const [kw, setKw] = React.useState(query);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -22,7 +28,7 @@ export function MentionPicker({ onPick, onClose, place = 'up', query = '' }: { o
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [requestClose]);
-  const q = useQuery({ queryKey: ['me-relations'], queryFn: () => api<{ following: User[]; followers: User[] }>('/me/relations'), staleTime: 60_000 });
+  const q = useQuery(memberQuery(userId));
   const all = q.data?.[tab] || [];
   const list = kw.trim() ? all.filter((u) => u.nickname.toLowerCase().includes(kw.trim().toLowerCase())) : all;
   return (
@@ -46,6 +52,8 @@ export function MentionPicker({ onPick, onClose, place = 'up', query = '' }: { o
       <div className="max-h-[236px] overflow-y-auto border-t border-border/60 p-1.5">
         {q.isLoading ? (
           <div className="space-y-2 p-1.5">{[1, 2, 3].map((i) => <div key={i} className="flex items-center gap-2"><div className="skeleton size-7 rounded-full" /><div className="skeleton h-3 w-24 rounded-sm" /></div>)}</div>
+        ) : q.isError && !q.data ? (
+          <button type="button" className="w-full py-3 text-sm text-primary" onClick={() => void q.refetch()}>重新加载</button>
         ) : list.length ? list.map((u) => (
           <button key={u.id} onClick={() => onPick(u)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent">
             <UserAvatar user={u} size={28} badges />

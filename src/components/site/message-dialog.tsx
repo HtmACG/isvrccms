@@ -8,7 +8,9 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ModalLayer } from '@/components/ui/dialog';
-import { ChatCenter } from '@/components/site/chat/center';
+import { PanelPending, useDeferredPanel } from './deferred-panel';
+
+const loadChat = () => import('./chat/center').then(m => m.ChatCenter);
 
 export type MessageDialogTarget = {
   convId?: number;
@@ -23,10 +25,13 @@ export const useMessageDialog = () => React.useContext(Ctx);
 export function MessageDialogProvider({ children }: { children: React.ReactNode }) {
   const [target, setTarget] = React.useState<MessageDialogTarget | null>(null);
   const open = React.useCallback((t: MessageDialogTarget) => setTarget(t), []);
+  const value = React.useMemo(() => ({ open }), [open]);
+  const { panel: ChatCenter, failed } = useDeferredPanel(!!target, loadChat);
   return (
-    <Ctx.Provider value={{ open }}>
+    <Ctx.Provider value={value}>
       {children}
-      <DialogPrimitive.Root open={!!target} onOpenChange={(v) => { if (!v) setTarget(null); }}>
+      {target && !ChatCenter && <PanelPending failed={failed} close={() => setTarget(null)} />}
+      <DialogPrimitive.Root open={!!target && !!ChatCenter} onOpenChange={(v) => { if (!v) setTarget(null); }}>
         <DialogPrimitive.Portal>
           <ModalLayer>
             <DialogPrimitive.Overlay className="overlay-anim pointer-events-auto absolute inset-0 bg-black/40" />
@@ -37,7 +42,7 @@ export function MessageDialogProvider({ children }: { children: React.ReactNode 
               >
                 <DialogPrimitive.Title className="sr-only">消息</DialogPrimitive.Title>
                 <React.Suspense fallback={null}>
-                  {target ? (
+                  {target && ChatCenter ? (
                     <ChatCenter
                       embedded
                       initialConvId={target.convId || 0}

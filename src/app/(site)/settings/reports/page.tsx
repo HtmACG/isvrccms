@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ReportsPage() {
   const { user, loading } = useAuth();
-  const q = useQuery({ queryKey: ['my-reports'], queryFn: () => api<any[]>('/me/list/reports'), enabled: Boolean(user) });
+  const q = useQuery({ queryKey: ['my-reports', user?.id], queryFn: () => api<any[]>('/me/list/reports'), enabled: Boolean(user) });
   return (
     <div className="page-wrap max-w-2xl py-4">
       <div className="mb-3 flex items-center gap-2"><Link href="/settings" className="card-surface rounded-md p-1.5"><ArrowLeft className="size-4" /></Link><h1 className="text-lg font-bold">我的举报</h1></div>

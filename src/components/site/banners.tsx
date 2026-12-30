@@ -14,8 +14,9 @@ import { BannerGridSkeleton } from '@/components/skeletons';
 
 type Slide = { id: number; title: string; image: string; link: string };
 
-function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; interval: number; kind: 'main' | 'side'; className?: string }) {
+function CarouselCell({ slides, interval, kind, wide, className }: { slides: Slide[]; wide?: boolean; interval: number; kind: 'main' | 'side'; className?: string }) {
   const [idx, setIdx] = React.useState(0);
+  const [shown, setShown] = React.useState(0);
   const [focused, setFocused] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
   const [loaded, setLoaded] = React.useState<Record<number, boolean>>({});
@@ -23,18 +24,28 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
   const start = React.useRef<{ x: number; y: number } | null>(null);
   const swiped = React.useRef(false);
   React.useEffect(() => {
-    if (slides.length < 2 || paused || focused) return;
+    if (slides.length < 2 || paused || focused || shown !== idx) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const t = setInterval(() => {
       if (!document.hidden) setIdx(i => (i + 1) % slides.length);
     }, interval);
     return () => clearInterval(t);
-  }, [slides.length, interval, paused, focused]);
+  }, [slides.length, interval, paused, focused, shown, idx]);
+  const target = slides[idx % slides.length];
+  // 保留上一张完整的图及其链接，直到目标图可显示。
+  React.useEffect(() => {
+    if (target && (loaded[target.id] || failed[target.id])) setShown(idx);
+  }, [target, idx, loaded, failed]);
   if (!slides.length) return <div className={cn('rounded-lg bg-muted', className)} />;
   const selected = idx % slides.length;
-  const current = slides[selected];
+  const visible = shown % slides.length;
+  const current = slides[visible];
   const currentReady = !current || loaded[current.id] || failed[current.id];
-  const bannerSizes = kind === 'main' ? '(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 1000px' : '(max-width: 768px) 100vw, 300px';
+  // 单图占满内容列；三图按主副栏 2:1 分配。
+  const bannerSizes = kind === 'side'
+    ? '(max-width: 1023px) 33vw, 380px'
+    : wide ? '(max-width: 1200px) 100vw, 1160px'
+    : '(max-width: 767px) 100vw, (max-width: 1200px) 66vw, 760px';
   return (
     <div
       className={cn('group relative overflow-hidden rounded-lg bg-muted', !currentReady && 'skeleton', className)}
@@ -67,10 +78,10 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
       {slides.map((b, i) => {
         const bannerSrcSet = thumbSrcSet(b.image, MEDIA_WIDTHS);
         return (
-        <Link key={b.id} href={b.link || '#'} tabIndex={i === selected ? 0 : -1} aria-hidden={i !== selected} className={cn('absolute inset-0 block transition-opacity duration-500', i === selected ? 'opacity-100' : 'pointer-events-none opacity-0')}>
+        <Link key={b.id} href={b.link || '#'} tabIndex={i === visible ? 0 : -1} aria-hidden={i !== visible} className={cn('absolute inset-0 block transition-opacity duration-500', i === visible ? 'opacity-100' : 'pointer-events-none opacity-0')}>
           {failed[b.id] ? (
             <MediaFailure className="absolute inset-0" />
-          ) : (
+          ) : (i === selected || i === visible || loaded[b.id]) && (
             <img
               // SSR images can finish before React attaches the load listener.
               ref={node => {
@@ -83,7 +94,8 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
               sizes={bannerSrcSet ? bannerSizes : undefined}
               alt={b.title || ''}
               className={cn('size-full object-cover transition-opacity duration-500', loaded[b.id] ? 'opacity-100' : 'opacity-0')}
-              loading={i === 0 ? 'eager' : 'lazy'}
+              loading={i === selected ? 'eager' : 'lazy'}
+              fetchPriority={kind === 'main' && i === selected ? 'high' : 'auto'}
               onLoad={() => setLoaded(m => m[b.id] ? m : { ...m, [b.id]: true })}
               onError={() => setFailed((m) => ({ ...m, [b.id]: true }))}
             />
@@ -156,7 +168,7 @@ export function BannerGrid({ banners, fallback, loading = false, page = 'home' }
   if (!mainSlides.length) return loading ? <BannerGridSkeleton /> : null;
   return (
     <section className="banner-grid animate-rise grid grid-cols-1 gap-3 min-[861px]:grid-cols-[1fr_280px] min-[861px]:gap-4 min-[993px]:grid-cols-[1fr_320px]">
-      <CarouselCell slides={mainSlides} interval={5000} kind="main" className="h-[152px] min-[769px]:h-[320px]" />
+      <CarouselCell slides={mainSlides} interval={5000} kind="main" wide={!sideTop.length && !sideBottom.length} className="h-[152px] min-[769px]:h-[320px]" />
       {!compact && (sideTop.length > 0 || sideBottom.length > 0) && <div className="flex flex-row gap-3 min-[861px]:flex-col min-[861px]:gap-4">
         {sideTop.length > 0 && <CarouselCell slides={sideTop} interval={6000} kind="side" className="h-[152px] flex-1" />}
         {sideBottom.length > 0 && <CarouselCell slides={sideBottom} interval={6000} kind="side" className="h-[152px] flex-1" />}

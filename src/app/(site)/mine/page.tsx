@@ -3,11 +3,11 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bookmark, ChevronRight, Clock3, FileText, Flag, Heart, LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react';
-import { useAuth } from '@/components/auth-provider';
+import { sessionQuery, useAuth } from '@/components/auth-provider';
 import { useSite } from '@/components/site-provider';
 import { useLoginDialog } from '@/components/site/login-dialog';
 import { UserAvatar } from '@/components/user-avatar';
-import { api } from '@/lib/client';
+import { useQuery } from '@tanstack/react-query';
 import { cn, formatCount } from '@/lib/utils';
 import { MinePageSkeleton } from '@/components/skeletons';
 
@@ -31,7 +31,8 @@ export default function MinePage() {
   const { openLogin } = useLoginDialog();
   const site = useSite();
   const router = useRouter();
-  const [me, setMe] = React.useState<any>(null);
+  // 登录接口只返回基础资料。复用完整的会话结果，缺少统计或已过期才更新。
+  useQuery({ ...sessionQuery, enabled: !!user, staleTime: user?.stats ? 30_000 : 0 });
   // 需登录页面：未登录直接唤起登录弹窗（每次进入只弹一次，关闭后不立即重弹）
   const askedLogin = React.useRef(false);
   React.useEffect(() => {
@@ -41,7 +42,6 @@ export default function MinePage() {
     askedLogin.current = true;
     openLogin('/mine');
   }, [loading, openLogin, user]);
-  React.useEffect(() => { if (user) api<any>('/auth/me').then(setMe).catch(() => {}); }, [user]);
   if (!user) return <MinePageSkeleton />;
   return (
     <div className="page-wrap max-w-3xl pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-6 md:py-4">
@@ -55,7 +55,7 @@ export default function MinePage() {
           <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
         </Link>
         <div className="mt-4 grid grid-cols-4 overflow-hidden rounded-lg bg-muted/50 text-center">
-          {([['内容', me?.stats?.posts || 0], ['粉丝', me?.stats?.followers || 0], ['关注', me?.stats?.following || 0], ['获赞', me?.stats?.likes || 0]] as [string, number][]).map(([label, value]) => (
+          {([['内容', user.stats?.posts || 0], ['粉丝', user.stats?.followers || 0], ['关注', user.stats?.following || 0], ['获赞', user.stats?.likes || 0]] as [string, number][]).map(([label, value]) => (
             <div key={label} className="px-1 py-2.5">
               <b className="stat-num block text-lg font-bold leading-6">{formatCount(Number(value))}</b>
               <span className="mt-0.5 block text-xs text-muted-foreground">{label}</span>

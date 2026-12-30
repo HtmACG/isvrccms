@@ -9,7 +9,7 @@ import { useKeyboardLayer } from '@/components/ui/dialog';
 import { apiFetch, post, del } from '@/lib/client';
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { updateNoticeCache, useNotificationCounts } from '@/components/use-message-unread';
+import { updateNoticeCache, useMessageUnread } from '@/components/use-message-unread';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MessageCircle, MoreHorizontal, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
@@ -70,8 +70,8 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const [drafts, setDrafts] = React.useState<Record<number, string>>({});
   const sending = React.useRef(new Set<number>());
   const [pending, setPending] = React.useState<number[]>([]);
-  const counts = useNotificationCounts();
-  const unreadByCat = counts.data?.byCategory || {};
+  const { summary } = useMessageUnread();
+  const unreadByCat = summary?.byCategory || {};
   const [markingAll, setMarkingAll] = React.useState(false);
   const reading = React.useRef(new Set<number>());
   const [quoteDraft, setQuoteDraft] = React.useState<Msg | null>(null);
@@ -474,7 +474,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
                 userId={meId}
                 group={groupOfKey(noticeCat)}
                 hidden={!!loginDetail}
-                readDisabled={markingAll || (!!counts.data && !catUnread(noticeCat))}
+                readDisabled={markingAll || (!!summary && !catUnread(noticeCat))}
                 onBack={mobileBack}
                 onReadAll={readAll}
                 onOpen={openNotice}
