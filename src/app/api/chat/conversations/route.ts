@@ -2,7 +2,7 @@ import { voiceTTL } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import { query, one, execute } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
-import { decorateMsg, excludeHidden, hiddenIds, isOnlineAt, markTemp, msgPreview } from '@/lib/chat';
+import { decorateMsg, isOnlineAt, markTemp, msgPreview } from '@/lib/chat';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,17 +11,19 @@ export async function GET(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
-    const hidden = await hiddenIds(viewer.id);
-    const ex = excludeHidden(hidden);
+    const summary = request.nextUrl.searchParams.get('summary') === '1';
+    // 静默检查只取可见末条编号和未读数，不传回正文和联系人资料。
+    const visible = `x.status='sent' AND x.conversation_id=c.id AND NOT EXISTS
+      (SELECT 1 FROM chat_message_hides h WHERE h.user_id=m.user_id AND h.message_id=x.id)`;
+    const fields = summary ? 'c.id' : `c.*, m.last_read_message_id,
+      (SELECT COUNT(*) FROM messages x WHERE ${visible}) message_count`;
     const rows = await query<any>(
-      `SELECT c.*, m.last_read_message_id,
-        (SELECT COUNT(*) FROM messages x WHERE x.status='sent' AND x.conversation_id=c.id${ex.sql}) message_count,
-        (SELECT COUNT(*) FROM messages x WHERE x.status='sent' AND x.conversation_id=c.id AND x.sender_id<>? AND x.id > COALESCE(m.last_read_message_id,0)${ex.sql}) unread
+      `SELECT ${fields},
+        (SELECT x.id FROM messages x WHERE ${visible} ORDER BY x.id DESC LIMIT 1) visible_id,
+        (SELECT COUNT(*) FROM messages x WHERE ${visible} AND x.sender_id<>m.user_id AND x.id > COALESCE(m.last_read_message_id,0)) unread
        FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id AND m.user_id=?
-       ORDER BY c.updated_at DESC`,
-      [...ex.params, viewer.id, ...ex.params, viewer.id],
-    );
-    if (!rows.length) return ok([]);
+       ORDER BY c.updated_at DESC,c.id DESC`, [viewer.id]);
+    if (summary || !rows.length) return ok(rows);
 
     // 批量补充单聊对方（含在线心跳），替代逐会话 N+1
     const ids = rows.map((r) => r.id);
@@ -35,12 +37,12 @@ export async function GET(request: NextRequest) {
     );
     const peerByConv = new Map(peers.map((p) => [Number(p.conversation_id), p]));
 
-    // 批量取最后一条消息；若已被本人本地删除则回退最近一条未隐藏消息
-    const lastIds = rows.map((r) => r.last_message_id).filter(Boolean);
+    // 批量取各会话最后一条可见消息
+    const lastIds = rows.map((r) => r.visible_id).filter(Boolean);
     const lastById = new Map<number, any>();
     if (lastIds.length) {
       const lph = lastIds.map(() => '?').join(',');
-      const lasts = await query<any>(`SELECT m.*, ${voiceTTL} FROM messages m WHERE id IN (${lph})`, lastIds);
+      const lasts = await query<any>(`SELECT m.*, ${voiceTTL} FROM messages m WHERE m.status='sent' AND id IN (${lph})`, lastIds);
       for (const m of lasts) lastById.set(Number(m.id), m);
     }
     for (const conv of rows) {
@@ -48,14 +50,8 @@ export async function GET(request: NextRequest) {
       conv.other = peer ? { id: peer.id, username: peer.username, nickname: peer.nickname, avatar: peer.avatar, online: isOnlineAt(peer.last_active_at), role: peer.role, certified: peer.certified } : null;
       // 旧版 peer.title 口径：身份头衔条（站长/管理员/创作者），配色由前台令牌决定
       conv.peer_title = peer ? (peer.role === 'super' ? '站长' : peer.role === 'admin' ? '管理员' : (peer.role === 'creator' || peer.certified) ? '创作者' : null) : null;
-      let last = conv.last_message_id ? lastById.get(Number(conv.last_message_id)) || null : null;
-      if (last && (last.status !== 'sent' || hidden.has(Number(last.id)))) {
-        const prev = await query<any>(
-          `SELECT m.*, ${voiceTTL} FROM messages m WHERE m.status='sent' AND m.conversation_id=?${excludeHidden(hidden, 'm').sql} ORDER BY m.id DESC LIMIT 1`,
-          [conv.id, ...ex.params],
-        );
-        last = prev[0] || null;
-      }
+      const last = lastById.get(Number(conv.visible_id)) || null;
+      delete conv.visible_id;
       conv.last_message = last ? decorateMsg({ ...last }) : null;
       conv.last_preview = msgPreview(last);
     }

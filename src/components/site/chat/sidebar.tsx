@@ -24,6 +24,7 @@ export function ChatSidebar(props: {
   onSort: (v: 'time' | 'name') => void;
   convs: Conv[];
   loading: boolean;
+  retry?: () => void;
   currentId: number | string | null;
   onSelect: (c: Conv) => void;
   isMuted: (c: Conv) => boolean;
@@ -213,10 +214,12 @@ export function ChatSidebar(props: {
               </div>
             );
           })}
-          {!loading && !convs.length ? (
+          {props.retry ? (
+            <div className="chat-load-error"><span>会话加载失败</span><button onClick={props.retry}>重新加载</button></div>
+          ) : !loading && !convs.length ? (
             <div className="empty-state py-7">
               <img src="/brand/empty.png" alt="" />
-              <p>暂无联系人</p>
+              <p>{props.keyword.trim() ? '没有匹配的联系人' : '暂无联系人'}</p>
             </div>
           ) : null}
         </div>

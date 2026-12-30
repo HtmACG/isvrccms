@@ -7,6 +7,7 @@
  */
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { ModalLayer } from '@/components/ui/dialog';
 import { ChatCenter } from '@/components/site/chat/center';
 
 export type MessageDialogTarget = {
@@ -27,7 +28,7 @@ export function MessageDialogProvider({ children }: { children: React.ReactNode 
       {children}
       <DialogPrimitive.Root open={!!target} onOpenChange={(v) => { if (!v) setTarget(null); }}>
         <DialogPrimitive.Portal>
-          <div className="modal-layer">
+          <ModalLayer>
             <DialogPrimitive.Overlay className="overlay-anim pointer-events-auto absolute inset-0 bg-black/40" />
             <div className="absolute inset-0 flex items-center justify-center p-4 max-md:items-end max-md:p-0">
               <DialogPrimitive.Content
@@ -48,7 +49,7 @@ export function MessageDialogProvider({ children }: { children: React.ReactNode 
                 </React.Suspense>
               </DialogPrimitive.Content>
             </div>
-          </div>
+          </ModalLayer>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
     </Ctx.Provider>

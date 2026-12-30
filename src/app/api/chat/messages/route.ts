@@ -5,7 +5,7 @@ import { query, execute, one, withTransaction } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
 import { notify } from '@/lib/audit';
 import { moderate } from '@/lib/sensitive';
-import { decorateMsg, excludeHidden, hiddenIds, isBlockedPair, isTempConversation, msgPreview, VOICE_MAX_SECONDS } from '@/lib/chat';
+import { decorateMsg, isBlockedPair, isTempConversation, msgPreview, VOICE_MAX_SECONDS } from '@/lib/chat';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,15 +20,18 @@ export async function GET(request: NextRequest) {
     const member = await one('SELECT id FROM conversation_members WHERE conversation_id=? AND user_id=?', [conversationId, viewer.id]);
     if (!member) throw new ApiError(403, '没有权限', 'forbidden');
     const before = Number(url.searchParams.get('before') || 0);
-    if (!Number.isSafeInteger(before) || before < 0) throw new ApiError(400, '游标无效');
+    const after = Number(url.searchParams.get('after') || 0);
+    const forward = url.searchParams.has('after');
+    if ((forward && url.searchParams.has('before')) || ![after,before].every(n => Number.isSafeInteger(n) && n >= 0)) throw new ApiError(400, '游标无效');
     // MySQL 5.7 在选择消息正文时偏向旧的时间索引，按会话、状态和 id 翻页可直接倒序取 50 条。
     const rows = await query<any>(
       `SELECT m.*,${voiceTTL},u.nickname,u.avatar FROM messages m USE INDEX (idx_messages_visible)
        LEFT JOIN users u ON u.id=m.sender_id
-       WHERE m.conversation_id=? AND (?=0 OR m.id<?) AND m.status='sent'
+       WHERE m.conversation_id=? AND ${forward ? 'm.id>?' : '(?=0 OR m.id<?)'} AND m.status='sent'
        AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.user_id=? AND h.message_id=m.id)
-       ORDER BY m.id DESC LIMIT 50`,[conversationId,before,before,viewer.id]);
-    return ok(rows.reverse().map(decorateMsg));
+       ORDER BY m.id ${forward ? 'ASC' : 'DESC'} LIMIT 50`,
+      forward ? [conversationId,after,viewer.id] : [conversationId,before,before,viewer.id]);
+    return ok((forward ? rows : rows.reverse()).map(decorateMsg));
   } catch (error) { return fail(error); }
 }
 
@@ -41,7 +44,12 @@ export async function PATCH(request: NextRequest) {
     const result = await execute(
       `UPDATE conversation_members cm JOIN messages m ON m.conversation_id=cm.conversation_id
        LEFT JOIN chat_message_hides h ON h.user_id=cm.user_id AND h.message_id=m.id
-       SET cm.last_read_message_id=GREATEST(COALESCE(cm.last_read_message_id,0),m.id)
+       LEFT JOIN notifications n ON n.user_id=cm.user_id AND n.is_read=0 AND n.category='message'
+         AND n.link=CONCAT('/chat?conv=',cm.conversation_id)
+         AND NOT EXISTS (SELECT 1 FROM messages newer WHERE newer.conversation_id=cm.conversation_id
+           AND newer.id>m.id AND newer.status='sent' AND newer.sender_id<>cm.user_id
+           AND NOT EXISTS (SELECT 1 FROM chat_message_hides hidden WHERE hidden.message_id=newer.id AND hidden.user_id=cm.user_id))
+       SET n.is_read=1, cm.last_read_message_id=GREATEST(COALESCE(cm.last_read_message_id,0),m.id)
        WHERE cm.user_id=? AND cm.conversation_id=? AND m.id=? AND m.status='sent' AND h.id IS NULL`,
       [viewer.id,conversationId,messageId]);
     if (!result.affectedRows) throw new ApiError(403,'消息不可见');
