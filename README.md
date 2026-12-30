@@ -6,7 +6,7 @@
 <p align="center"><strong>为兴趣社区和创作者搭建的论坛与内容管理系统</strong></p>
 <p align="center">在板块里发起讨论，用图文展示作品，把经验整理成文章或视频。</p>
 <p align="center">
-  <a href="docs/releases/v2.5.2.md">2.5.2 更新与实测</a> ·
+  <a href="docs/releases/v2.5.3.md">2.5.3 更新与实测</a> ·
   <a href="#三端预览">三端预览</a> ·
   <a href="docs/testing/ui-comparisons.md">红框对比</a> ·
   <a href="#社区功能">社区功能</a> ·
@@ -18,7 +18,7 @@
 
 ## 三端预览
 
-**实测版本 2.5.2** · [电脑原图](docs/images/desktop.png) · [平板原图](docs/images/tablet.png) · [手机原图](docs/images/phone.png)
+**实测版本 2.5.3** · [电脑原图](docs/images/desktop.png) · [平板原图](docs/images/tablet.png) · [手机原图](docs/images/phone.png)
 
 ### 电脑端 · 1366 × 900
 
@@ -44,7 +44,7 @@
 
 以上为示例社区加载完成后的 Chromium 页面截图。手机和平板采用触控视口模拟。
 
-[2.5.2 私信收发与未读 · 22 组红框对比](docs/releases/v2.5.2.md) · [历次对比](docs/testing/ui-comparisons.md)
+[2.5.3 认证与帮助 · 8 组红框对比](docs/releases/v2.5.3.md) · [历次对比](docs/testing/ui-comparisons.md)
 
 ## 社区功能
 
@@ -80,6 +80,7 @@
 | [查询与性能](docs/archive/phase3.md) | 首页并行加载，减少列表重复数据，优化私信索引和历史翻页 | [第三阶段](https://github.com/HtmACG/isvrccms/compare/d70559b...eb7b2f1) |
 | [手机与平板](docs/testing/mobile-ui.md) | 调整首屏、板块停靠、触控手势和安全区，加入示例数据 | [历史回顾 #2](https://github.com/HtmACG/isvrccms/pull/2) |
 | [社区界面与个人设置](docs/testing/ui-comparisons.md) | 收紧手机按钮和筛选栏，调整电脑首页、设置弹窗及表单控件 | [设置弹窗](docs/images/compare/refresh-settings.png) · [下拉菜单](docs/images/select-open.png) |
+| [2.5.3 首屏与安全](docs/releases/v2.5.3.md) | 访客首屏直出，复用站点配置，完善收录、媒体隔离与认证页立绘 | [8 组实测对比](docs/releases/v2.5.3.md) |
 | [2.5.2 私信收发与未读](docs/releases/v2.5.2.md) | 自动接收新消息，切换会话保留各自的输入，发送失败可原地重试 | [22 组实测对比](docs/releases/v2.5.2.md) |
 | [2.5.1 个人主页、轮播与私信](docs/releases/v2.5.1.md) | 支持关注与粉丝列表、独立认证页和轮播布局，私信语音限时 24 小时 | [29 组实测对比](docs/releases/v2.5.1.md) |
 | [2.5.0 投稿、审核与恢复](docs/releases/v2.5.0.md) | 修复视频预览、过期操作和旧通知，改进小屏审核及重提 | [31 组实测对比](docs/releases/v2.5.0.md) |
