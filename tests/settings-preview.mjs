@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const page = await browser.newPage({
-  baseURL: 'http://127.0.0.1:4300', viewport: { width: 1280, height: 800 },
+  baseURL: process.env.CMS_TEST_LOCAL === '1' ? 'http://127.0.0.1:14327' : 'http://127.0.0.1:4300', viewport: { width: 1280, height: 800 },
   hasTouch: true, reducedMotion: 'reduce'
 });
 page.setDefaultTimeout(9000);

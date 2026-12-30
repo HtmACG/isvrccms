@@ -26,7 +26,7 @@ function useNotificationCounts() {
   });
 }
 
-type Summary = { unread: number; byCategory: Record<string, number> };
+type Summary = { unread: number; byCategory?: Record<string, number> };
 const UnreadContext = createContext<{ total: number; summary?: Summary }>({ total: 0 });
 export const useMessageUnread = () => useContext(UnreadContext);
 
@@ -43,7 +43,7 @@ export function UnreadProvider({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: true,
   });
   // 同一条私信还会生成提醒，入口只按私信正文计一次。通知页仍保留提醒记录。
-  const n = Math.max(0, (notify.data?.unread || 0) - (notify.data?.byCategory.message || 0));
+  const n = Math.max(0, (notify.data?.unread || 0) - (notify.data?.byCategory?.message || 0));
   const d = dm.data?.unread || 0;
   const value = useMemo(() => ({ total: n + d, summary: notify.data }), [n, d, notify.data]);
   return createElement(UnreadContext.Provider, { value }, children);
