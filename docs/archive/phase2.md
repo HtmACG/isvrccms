@@ -31,7 +31,7 @@ GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1;
 SELECT status, COUNT(*) AS n FROM contents GROUP BY status;
 ```
 
-2. 在宝塔停止项目，备份数据库、环境文件和两类上传目录。此次本机迁移前的备份位于受限目录 `/root/IsvrcCMS-before-P1.ZBjci4/`，独立于 Git。对已有第一阶段库执行一次 [phase2.sql](../db/phase2.sql)。MySQL 的 DDL 会隐式提交，中断时先检查实际列和索引，不能直接重复执行。旧定时记录一律转待审。新建空库按 [README](../README.md) 初始化，跳过该增量脚本。
+2. 在宝塔停止项目，备份数据库、环境文件和两类上传目录。此次本机迁移前的备份位于受限目录 `/root/IsvrcCMS-before-P1.ZBjci4/`，独立于 Git。对已有第一阶段库执行一次 [phase2.sql](../../db/phase2.sql)。MySQL 的 DDL 会隐式提交，中断时先检查实际列和索引，不能直接重复执行。旧定时记录一律转待审。新建空库按 [README](../../README.md) 初始化，跳过该增量脚本。
 3. 按 README 同步构建前后台，经宝塔启动，验证首页、后台、初始化接口、登录和上传。若需回退，先停止写入并备份新增数据，配套恢复源码、后台产物、库与文件。禁止直接覆盖有新增业务数据的库，私信附件不得复制到公开目录。保留第一阶段的敏感信息保护。
 
 ## 验收结果

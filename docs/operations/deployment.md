@@ -1,6 +1,6 @@
 # 用宝塔部署 IsvrcCMS
 
-[项目首页](../README.md) · [存量升级](#存量升级) · [交接与回退](#交接与回退)
+[项目首页](../../README.md) · [存量升级](#存量升级) · [交接与回退](#交接与回退)
 
 主站、API 和管理后台共用一个 Node 项目。后台源代码位于 `geeker-admin/`，生产资源由主站的 `public/admin/` 提供。不要将源码根目录发布为静态站点。
 
@@ -28,7 +28,7 @@ chmod 600 .env
 )
 ```
 
-初始化脚本用 [schema.sql](../db/schema.sql) 建表。表名齐全且已有超级管理员时会跳过，其他非空库会中止。脚本不检查旧表的列和索引。空库初始化成功后跳过增量 SQL，直接构建。
+初始化脚本用 [schema.sql](../../db/schema.sql) 建表。表名齐全且已有超级管理员时会跳过，其他非空库会中止。脚本不检查旧表的列和索引。空库初始化成功后跳过增量 SQL，直接构建。
 
 ## 构建与启动
 
@@ -50,9 +50,9 @@ npm run build
 
 | 起点 | 操作 |
 | --- | --- |
-| 第一阶段库 | 按[第二阶段说明](phase2.md)执行一次 [phase2.sql](../db/phase2.sql)，再执行下一行 |
-| 第二阶段库 | 按[第三阶段说明](phase3.md)核对并补齐 [phase3.sql](../db/phase3.sql) 中的索引，包括私信索引 `idx_messages_visible` |
-| 2.5.0 及以前的存量库 | 检查 messages 的 media_url 索引，缺少时执行一次 [chat-voice.sql](../db/chat-voice.sql) |
+| 第一阶段库 | 按[第二阶段说明](../archive/phase2.md)执行一次 [phase2.sql](../../db/phase2.sql)，再执行下一行 |
+| 第二阶段库 | 按[第三阶段说明](../archive/phase3.md)核对并补齐 [phase3.sql](../../db/phase3.sql) 中的索引，包括私信索引 `idx_messages_visible` |
+| 2.5.0 及以前的存量库 | 检查 messages 的 media_url 索引，缺少时执行一次 [chat-voice.sql](../../db/chat-voice.sql) |
 | 已是最新结构 | 跳过建库与迁移 |
 
 2.5.1 起，私信语音自发送满 24 小时起禁止读取。保持宝塔启动脚本的定时任务开启，服务启动后及每分钟回收已到期的私信录音，每轮最多 100 个。旧录音也适用。删除后的录音无法通过回滚代码恢复，备份副本需另按保留周期处理。
