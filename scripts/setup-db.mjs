@@ -33,7 +33,7 @@ async function bootstrap() {
   try {
     const [role] = await conn.execute("INSERT INTO admin_roles(code,name,permissions,data_scope) VALUES ('super','超级管理员',?,'all')", [JSON.stringify(['*'])]);
     await conn.execute("INSERT INTO users(fur_id,username,nickname,password,role,admin_role_id) VALUES (20001,'admin','站点管理员',?,'super',?)", [hash, role.insertId]);
-    await conn.execute("INSERT INTO settings(skey,svalue) VALUES ('site_name','IsvrcCMS'),('site_status','1'),('custom_code_enable','0'),('api_enable','0'),('session_timeout','1440')");
+    await conn.execute("INSERT INTO settings(skey,svalue) VALUES ('site_name','IsvrcCMS'),('site_status','1'),('card_radius','12'),('custom_code_enable','0'),('api_enable','0'),('session_timeout','1440')");
     await conn.execute("INSERT INTO cert_templates(name,code) VALUES ('创作者','creator')");
     await conn.commit();
     console.log('初始化完成，共 %d 张表。请移除初始化密码并为 admin 绑定二步验证。', expected.length);

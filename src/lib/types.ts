@@ -154,6 +154,8 @@ export interface SiteInit {
     status: number;
     closeNotice: string;
     themeColor?: string;
+    /** 前台全局圆角（px），来自后台「站点信息 → 前台圆角角度」 */
+    cardRadius?: number;
   };
   footer: Record<string, string>;
   home: { heroTitle: string; heroDesc: string; announcement: string };

@@ -140,6 +140,7 @@ console.log(greeting); // 代码字体预览</pre>
                     :min="field.min ?? 0"
                     :max="field.max ?? 999999"
                     controls-position="right"
+                    @update:model-value="(v: any) => (form[field.key] = v === undefined || v === null ? '' : String(v))"
                   />
                   <el-select v-else-if="field.type === 'select'" v-model="form[field.key]">
                     <el-option v-for="opt in field.options" :key="opt.value" :label="opt.label" :value="opt.value" />
@@ -263,7 +264,15 @@ const settingTabs: { key: string; label: string; fields: FieldGroup[]; test?: Ta
           { key: "site_logo_light", label: "浅色 Logo", type: "media", placeholder: "留空则复用上方 Logo", hint: "浅色模式下优先使用" },
           { key: "site_logo_dark", label: "深色 Logo", type: "media", placeholder: "留空则复用上方 Logo", hint: "深色模式下优先使用" },
           { key: "site_favicon", label: "Favicon", type: "media", placeholder: "/favicon.ico" },
-          { key: "theme_color", label: "主题色", type: "color", hint: "前台主色（按钮 / 链接 / 选中态），深浅色模式统一生效" }
+          { key: "theme_color", label: "主题色", type: "color", hint: "前台主色（按钮 / 链接 / 选中态），深浅色模式统一生效" },
+          {
+            key: "card_radius",
+            label: "前台圆角角度",
+            type: "number",
+            min: 0,
+            max: 32,
+            hint: "单位 px，统一作用于卡片、按钮、搜索框、轮播图、下拉框、弹窗等前台元素；0 为直角，默认 12"
+          }
         ]
       },
       {
@@ -804,6 +813,7 @@ const FIELD_DEFAULTS: Record<string, string> = {
   site_status: "1",
   site_logo_mode: "combo",
   link_target_blank: "0",
+  card_radius: "12",
   // 注册登录
   register_enabled: "1",
   register_email_verify: "1",

@@ -18,6 +18,7 @@ const ranges: Record<string, [number, number]> = {
   upload_image_max_count: [1, 18],
   upload_video_max_size: [1, 2048],
   creator_quota_mb: [0, 1048576],
+  card_radius: [0, 32],
 };
 const choices: Record<string, string[]> = {
   site_logo_mode: ["combo", "image"],

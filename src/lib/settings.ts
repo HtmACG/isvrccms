@@ -105,6 +105,8 @@ export function siteInfo(s: RawSettings) {
     status: Number(s.site_status ?? 1),
     closeNotice: text(s.site_close_notice),
     themeColor: /^#[0-9a-fA-F]{6}$/.test(text(s.theme_color)) ? s.theme_color : '#1e80ff',
+    // 前台全局圆角：0~32px，缺省 12px；由 SiteProvider 写入 --card-radius，卡片/控件/浮层统一读取
+    cardRadius: Math.min(32, Math.max(0, Math.round(numeric(s.card_radius, 12)))),
   };
 }
 
