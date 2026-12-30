@@ -1,4 +1,5 @@
-import { realpath, stat } from 'node:fs/promises';
+import { localMediaPath } from './upload-files';
+import { stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import path from 'node:path';
@@ -10,18 +11,22 @@ const types = new Map(Object.entries({
   mp3: 'audio/mpeg', ogg: 'audio/ogg', m4a: 'audio/mp4', wav: 'audio/wav', aac: 'audio/aac',
 }));
 
-// New files are absent from Next's static file snapshot until restart.
+// The caller authorizes private chat files before resolving their paths.
 export async function serveUpload(request: Request, parts: string[], chat=false) {
   const ext = path.extname(parts.at(-1) || '').slice(1).toLowerCase();
   const type = chat && ext === 'webm' ? 'audio/webm' : types.get(ext);
   const missing = () => new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
-  if (!type || parts.some(part => !/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part))) return missing();
-  const root = path.resolve(chat ? 'storage/chat' : 'public/uploads');
-  const file = await realpath(path.join(root, ...parts)).catch(() => '');
-  if (!file.startsWith(root + path.sep)) return missing();
+  const file = type && await localMediaPath(parts, chat);
+  if (!file) return missing();
   const info = await stat(file).catch(() => null);
   if (!info?.isFile() || !info.size) return missing();
   const headers = new Headers({ 'Content-Type': type, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' });
+  headers.set('Cache-Control', chat ? 'private, no-store' : 'public, max-age=300, must-revalidate');
+  if (!chat) {
+    const etag = 'W/"' + info.size + '-' + info.mtimeMs + '"';
+    headers.set('ETag', etag);
+    if (request.headers.get('if-none-match') === etag) return new Response(null, { status:304, headers });
+  }
   const range = request.headers.get('range');
   let start = 0, end = info.size - 1;
   if (range) {

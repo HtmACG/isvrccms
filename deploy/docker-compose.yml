@@ -58,6 +58,7 @@ services:
     volumes:
       # 上传文件落宿主机，重建容器不丢
       - ./uploads:/app/public/uploads
+      - ./storage:/app/storage
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:

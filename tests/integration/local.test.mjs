@@ -26,7 +26,7 @@ test('宝塔本机专用验收库', async t => {
   t.after(async () => {
     try {
       if (upload && /^\/uploads\/[0-9/]+[\w-]+\.(png|webp|jpg)$/.test(upload)) {
-        await unlink('public' + upload).catch(e => { if (e.code !== 'ENOENT') throw e; });
+        await unlink('storage' + upload).catch(e => { if (e.code !== 'ENOENT') throw e; });
       }
       if (ids.length) {
         for (const table of ['password_resets', 'admin_2fa', 'notifications', 'view_history', 'media_files', 'comments', 'likes', 'favorites']) {
@@ -294,7 +294,7 @@ test('宝塔本机专用验收库', async t => {
       await sql('DELETE FROM conversations WHERE id=?',[conv]);
       for(const url of files) {
         assert.match(url,/^\/(uploads\/[0-9/]+|api\/chat\/files\/)[\w-]+\.(png|webp|jpg)$/);
-        await unlink(url.startsWith('/uploads/')?'public'+url:'storage/chat/'+url.split('/').at(-1)).catch(e=>{if(e.code!=='ENOENT') throw e;});
+        await unlink(url.startsWith('/uploads/')?'storage'+url:'storage/chat/'+url.split('/').at(-1)).catch(e=>{if(e.code!=='ENOENT') throw e;});
       }
     }
   });

@@ -1,3 +1,4 @@
+import { localMediaPath } from '@/lib/upload-files';
 import type { NextRequest } from 'next/server';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -36,9 +37,8 @@ export async function GET(request: NextRequest) {
   // 仅站内上传目录的位图（gif 需保动画、svg 有安全约束，均不在此处理，前端也不会为它们生成 srcset）
   if (!src.startsWith('/uploads/') || src.includes('\0') || src.includes('..') || src.includes('\\')) return bad('bad request');
   const rel = src.slice('/uploads/'.length);
-  const root = path.join(process.cwd(), 'public', 'uploads');
-  const target = path.resolve(root, rel);
-  if (!rel || !target.startsWith(root + path.sep)) return bad('bad request');
+  const target = await localMediaPath(rel.split('/'));
+  if (!target) return bad('not found', 404);
   const ext = (target.split('.').pop() || '').toLowerCase();
   const type = TYPES[ext];
   if (!type) return bad('unsupported');

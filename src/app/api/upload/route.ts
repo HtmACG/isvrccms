@@ -1,3 +1,4 @@
+import { uploadExtension } from '@/lib/upload-files';
 import { storeMedia } from '@/lib/media';
 import type { NextRequest } from 'next/server';
 import { mkdir } from 'node:fs/promises';
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
     const maxMb = numeric(isVideo ? settings.upload_video_max_size : isAudio ? settings.upload_audio_max_size : settings.upload_image_max_size, isVideo ? 100 : isAudio ? 20 : 10);
     if (file.size > maxMb * 1024 * 1024) throw new ApiError(400, `文件不能超过 ${maxMb}MB`, 'bad_request');
     // 扩展名仅保留字母数字：杜绝 ../ 路径穿越与双扩展名绕过；MIME 由客户端可控，不能作为类型依据
-    const ext = (file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const ext = uploadExtension(file);
     const SERVER_IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
     const SERVER_VIDEO_EXT = ['mp4', 'webm', 'mov', 'm4v'];
     const SERVER_AUDIO_EXT = ['webm', 'ogg', 'mp3', 'm4a', 'wav', 'aac'];
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest) {
           return { url: bed.url, driver: 'lsky' };
         } catch { console.warn('[upload] 图床上传失败，回退本地'); }
       }
-      const dir = chat ? path.resolve('storage/chat') : path.resolve('public/uploads',folder);
+      const dir = chat ? path.resolve('storage/chat') : path.resolve('storage/uploads',folder);
       await mkdir(dir,{recursive:true,mode:0o700});
       return { file:path.join(dir,name), driver:chat ? 'chat' : 'local', url:chat ? '/api/chat/files/'+name : '/uploads/'+folder+'/'+name };
     }, {name:file.name.slice(0,255),kind,width,height,duration,ip:clientIp(request)});

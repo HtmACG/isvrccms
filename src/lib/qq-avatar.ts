@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execute } from './db';
@@ -25,13 +26,24 @@ export async function resolveQqAvatar(uid: string, rawUrl: string | null | undef
     return null;
   }
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(url, { redirect: 'error', headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) return url;
-    const buf = Buffer.from(await r.arrayBuffer());
-    if (buf.length <= 0 || buf.length >= 5 * 1024 * 1024) return url;
-    const ct = String(r.headers.get('content-type') || '').toLowerCase();
-    const ext = ct.includes('png') ? 'png' : ct.includes('webp') ? 'webp' : 'jpg';
-    const dir = path.join(process.cwd(), 'public', 'uploads', 'avatars');
+    if (!r.body || !/^image\/(jpeg|png|webp|gif)(;|$)/i.test(r.headers.get('content-type') || '')) return url;
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = r.body.getReader();
+    while (true) {
+      const { done, value: chunk } = await reader.read();
+      if (done) break;
+      size += chunk.length;
+      if (size > 5 * 1024 * 1024) { await reader.cancel(); return url; }
+      chunks.push(chunk);
+    }
+    const image = sharp(Buffer.concat(chunks), { limitInputPixels: 16_000_000 });
+    if (!['jpeg','png','webp','gif'].includes((await image.metadata()).format || '')) return url;
+    const buf = await image.rotate().resize(640,640,{fit:'inside',withoutEnlargement:true}).webp().toBuffer();
+    const ext = 'webp';
+    const dir = path.resolve('storage/uploads/avatars');
     await mkdir(dir, { recursive: true });
     const file = `oauth-qq-${uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 24)}.${ext}`;
     await writeFile(path.join(dir, file), buf);

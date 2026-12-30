@@ -1,3 +1,4 @@
+import { uploadExtension } from '@/lib/upload-files';
 import type { NextRequest } from 'next/server';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
       throw new ApiError(400, '图片无法解析，请重新选择', 'bad_request');
     }
     const fmt = String(meta.format || '');
-    if (!['png', 'jpeg', 'webp'].includes(fmt)) throw new ApiError(400, '头像仅支持裁剪后的 PNG / JPG / WEBP 图片', 'bad_request');
+    if (!['png', 'jpeg', 'webp'].includes(fmt) || uploadExtension(file).replace(/^jpg$/, 'jpeg') !== fmt) throw new ApiError(400, '头像仅支持裁剪后的 PNG / JPG / WEBP 图片', 'bad_request');
     const w = Number(meta.width || 0);
     const h = Number(meta.height || 0);
     if (!w || !h || w !== h) throw new ApiError(400, '头像必须为正方形，请重新裁切', 'bad_request');
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
     const height = outMeta.height || h;
     const now = new Date();
     const folder = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const root = path.join(process.cwd(), 'public', 'uploads');
+    const root = path.join(process.cwd(), 'storage', 'uploads');
     const dir = path.join(root, folder);
     await mkdir(dir, { recursive: true });
     const target = path.resolve(dir, `${randomUUID()}.png`);

@@ -19,8 +19,15 @@ export function db() {
   return pool;
 }
 
+// Never print SQL, arguments, credentials or content in performance logs.
+function slow(operation: string, start: number) {
+  const ms = Date.now() - start;
+  if (ms >= 300) console.warn('[db] slow', { operation, ms });
+}
+
 export async function query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
-  const [rows] = await db().query(sql, params);
+  const start = Date.now();
+  const [rows] = await db().query(sql, params).finally(() => slow('query', start));
   return rows as T[];
 }
 
@@ -30,7 +37,8 @@ export async function one<T = Record<string, unknown>>(sql: string, params: unkn
 }
 
 export async function execute(sql: string, params: any[] = []) {
-  const [result] = await db().execute(sql, params);
+  const start = Date.now();
+  const [result] = await db().execute(sql, params).finally(() => slow('execute', start));
   return result as mysql.ResultSetHeader;
 }
 

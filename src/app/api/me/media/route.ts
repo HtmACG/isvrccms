@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { deleteMedia } from '@/lib/media';
 import { query, one } from '@/lib/db';
-import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { limitWrites, currentUser, fail, ok, ApiError } from '@/lib/http';
 import { assertCreator } from '@/lib/creator';
 import { POST as uploadPost } from '@/app/api/upload/route';
 
@@ -49,6 +49,7 @@ export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    await limitWrites('me/media',viewer.id,90);
     await assertCreator(viewer.id, !viewer.adminPending);
     const ct = request.headers.get('content-type') || '';
     if (!ct.includes('multipart/form-data')) throw new ApiError(400, '请选择文件', 'bad_request');
@@ -73,6 +74,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    await limitWrites('me/media',viewer.id,90);
     await assertCreator(viewer.id, !viewer.adminPending);
     const body = await request.json().catch(() => null);
     const url = String(body?.url || '');

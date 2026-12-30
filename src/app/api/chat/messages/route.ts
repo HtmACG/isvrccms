@@ -2,7 +2,7 @@ import { voiceTTL, voiceCutoff } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { query, execute, one, withTransaction } from '@/lib/db';
-import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { limitWrites, currentUser, fail, ok, ApiError } from '@/lib/http';
 import { notify } from '@/lib/audit';
 import { moderate } from '@/lib/sensitive';
 import { decorateMsg, isBlockedPair, isTempConversation, msgPreview, VOICE_MAX_SECONDS } from '@/lib/chat';
@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    await limitWrites('chat/messages',viewer.id,90);
     const body = await request.json();
     const conversationId = Number(body.conversationId || 0);
     const member = await one('SELECT id FROM conversation_members WHERE conversation_id=? AND user_id=?', [conversationId, viewer.id]);

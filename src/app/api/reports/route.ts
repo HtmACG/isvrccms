@@ -1,12 +1,13 @@
 import type { NextRequest } from 'next/server';
 import { execute, one } from '@/lib/db';
-import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { limitWrites, currentUser, fail, ok, ApiError } from '@/lib/http';
 import { safeUrl } from '@/lib/sanitize';
 
 export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    await limitWrites('reports',viewer.id,12);
     const body = await request.json();
     const targetType = ['content', 'comment', 'user'].includes(body.targetType) ? body.targetType : 'content';
     const targetId = Number(body.targetId || 0);
