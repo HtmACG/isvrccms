@@ -46,7 +46,7 @@ npm run build
 
 ## 存量升级
 
-先记录当前提交，备份数据库、`public/uploads/`、`storage/chat/` 和私密配置。在宝塔停止项目，再按当前数据库版本补齐迁移。
+先记录当前提交，备份数据库、`public/uploads/`、`storage/uploads/`、`storage/chat/` 和私密配置。在宝塔停止项目，再按当前数据库版本补齐迁移。
 
 | 起点 | 操作 |
 | --- | --- |
@@ -79,3 +79,9 @@ git bundle verify "$HOME/IsvrcCMS.bundle"
 ```
 
 接收方可用 `git clone IsvrcCMS.bundle IsvrcCMS` 还原并核对提交。回退应用变更优先用 `git revert` 保留历史。数据库和文件需使用对应的迁移或备份恢复，Git 回退不会恢复它们。
+
+## 本地媒体与缓存
+
+自 2.5.3 起，新上传和头像保存在 `storage/uploads/`，仍通过 `/uploads/` 地址访问。旧的 `public/uploads/` 继续可读，无需搬迁或改表。私信文件仅经鉴权接口读取 `storage/chat/`。仅允许项目用户写入这些目录，反代需将 `/uploads/` 交给 Node 处理，不要给 `storage/` 添加静态别名或脚本执行规则。容器备用方案需让挂载的两个目录对容器运行用户可写。
+
+回滚前如已有新版新增媒体，保留两个上传目录。旧版只能读取 `public/uploads/`，需要先核对同名冲突并将新增的公开文件按相对路径复制到旧目录，严禁复制私信文件。缓存操作见[缓存与回源](cache.md)。

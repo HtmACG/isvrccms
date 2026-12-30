@@ -5,7 +5,7 @@
 | 目录 | 放什么 | 入口 |
 | --- | --- | --- |
 | `features/` | 当前功能、页面、接口与权限边界 | [功能路径](features/README.md) |
-| `operations/` | 现行部署、维护、排错与回滚步骤 | [部署](operations/deployment.md) |
+| `operations/` | 现行部署、维护、排错与回滚步骤 | [部署](operations/deployment.md) · [缓存与回源](operations/cache.md) |
 | `testing/` | 跨版本的测试方法和验收索引 | [移动端复测](testing/mobile-ui.md) · [界面对比](testing/ui-comparisons.md) |
 | `releases/` | 每一版的改动、测试结果、限制与截图 | [2.1.1 示例](releases/v2.1.1.md) · [全部版本](releases/) |
 | `plans/` | 目标和设计方案 | [后端规划](plans/plan.md) · [投稿与保存](plans/goal-2.2.0.md) · [内容生命周期](plans/goal-content-lifecycle.md) |
