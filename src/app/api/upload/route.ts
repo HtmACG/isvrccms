@@ -146,7 +146,8 @@ export async function POST(request: NextRequest) {
       }
       const dir = chat ? path.resolve('storage/chat') : path.resolve('storage/uploads',folder);
       await mkdir(dir,{recursive:true,mode:0o700});
-      return { file:path.join(dir,name), driver:chat ? 'chat' : 'local', url:chat ? '/api/chat/files/'+name : '/uploads/'+folder+'/'+name };
+      const filePath = chat ? path.join(process.cwd(),'storage/chat',name) : path.join(process.cwd(),'storage/uploads',folder,name);
+      return { file:filePath, driver:chat ? 'chat' : 'local', url:chat ? '/api/chat/files/'+name : '/uploads/'+folder+'/'+name };
     }, {name:file.name.slice(0,255),kind,width,height,duration,ip:clientIp(request)});
     const { url,driver } = result;
     return ok({ id: result.insertId, url, name: file.name, kind, storage: driver, size: buffer.length, width, height, duration }, '上传成功', 201);

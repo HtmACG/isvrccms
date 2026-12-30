@@ -21,6 +21,7 @@ coverage/
 /public/uploads/
 /uploads/
 /deploy/uploads/
+/deploy/storage/
 /deploy/redis-data/
 /redis-data/
 *.rdb

@@ -1,3 +1,4 @@
+import { auditWrite } from '@/lib/audit';
 import { voiceTTL, voiceCutoff } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
@@ -171,6 +172,7 @@ export async function POST(request: NextRequest) {
       } catch { /* 提醒失败绝不影响消息发送 */ }
     }
     const row = await one<any>(`SELECT m.*, ${voiceTTL}, u.nickname, u.avatar FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id=?`, [result.insertId]);
+    await auditWrite(request,viewer.id,'message.send','message',row.id);
     return ok(decorateMsg(row), 'ok', 201);
   } catch (error) { return fail(error); }
 }

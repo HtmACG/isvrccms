@@ -1,3 +1,4 @@
+import { auditWrite } from '@/lib/audit';
 import { cacheBump } from '@/lib/cache';
 import { consumeCode } from '@/lib/accounts';
 import { withTransaction } from '@/lib/db';
@@ -126,6 +127,7 @@ export async function PATCH(request: NextRequest) {
       await conn.execute('UPDATE users SET ' + assignments + ' WHERE id=?', [...Object.values(fields), viewer.id]);
     });
     await cacheBump('home');
+    await auditWrite(request,viewer.id,'profile.update','user',viewer.id);
     return ok(publicUser(await one('SELECT u.*, (SELECT COUNT(*) FROM cert_applications WHERE user_id=u.id AND status=\'approved\') > 0 certified FROM users u WHERE u.id=?', [viewer.id]), true), '保存成功');
   } catch (error) { return fail(error); }
 }

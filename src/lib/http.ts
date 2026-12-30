@@ -209,8 +209,10 @@ export async function requireSuper(request: NextRequest) {
 }
 
 export function pageParams(url: URL, defaultLimit = 12) {
-  const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-  const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || defaultLimit)));
+  const n = Number(url.searchParams.get('page') || 1);
+  const size = Number(url.searchParams.get('limit') || defaultLimit);
+  const page = Number.isSafeInteger(n) && n > 0 && n <= Number.MAX_SAFE_INTEGER / 50 ? n : 1;
+  const limit = Number.isSafeInteger(size) ? Math.min(50,Math.max(1,size)) : defaultLimit;
   return { page, limit, offset: (page - 1) * limit };
 }
 

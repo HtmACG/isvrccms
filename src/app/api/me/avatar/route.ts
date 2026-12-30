@@ -1,7 +1,7 @@
 import { cacheBump } from '@/lib/cache';
 import { uploadExtension } from '@/lib/upload-files';
 import type { NextRequest } from 'next/server';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp, { type Metadata } from 'sharp';

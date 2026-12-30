@@ -1,3 +1,4 @@
+import { auditWrite } from '@/lib/audit';
 import { NextRequest } from 'next/server';
 import { deleteMedia } from '@/lib/media';
 import { query, one } from '@/lib/db';
@@ -82,6 +83,7 @@ export async function DELETE(request: NextRequest) {
     const row = await one<any>('SELECT id,url,storage_driver FROM media_files WHERE url=? AND user_id=?', [url, viewer.id]);
     if (!row) throw new ApiError(404, '文件不存在或不属于你', 'not_found');
     await deleteMedia(row.id,viewer.id);
+    await auditWrite(request,viewer.id,'media.delete','media',row.id);
     return ok({ id: row.id }, '已删除');
   } catch (error) { return fail(error); }
 }
