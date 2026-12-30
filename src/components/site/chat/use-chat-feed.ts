@@ -9,7 +9,7 @@ export function useConversations(userId: number, active: boolean) {
   const client = useQueryClient();
   const key = ['chat', 'conversations', userId];
   const list = useQuery({
-    queryKey: key, enabled: !!userId, gcTime: 0, retry: false,
+    queryKey: key, enabled: !!userId && active, staleTime: 0, gcTime: 0, retry: false,
     refetchInterval: active ? 4000 : false,
     refetchOnWindowFocus: 'always',
     queryFn: async ({ signal, queryKey }) => {

@@ -97,7 +97,7 @@ export function AvatarPickerDialog({
   const isCreator = isCreatorUser(user);
   const [tab, setTab] = React.useState<'upload' | 'cloud' | 'qq'>('upload');
   const oauthQuery = useQuery({
-    queryKey: ['me-oauth'],
+    queryKey: ['me-oauth', user?.id],
     queryFn: () => api<{ configured: boolean; bound: boolean; qqAvatar: string | null }>('/me/oauth'),
     enabled: open,
     staleTime: 0,

@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, post } from '@/lib/client';
 import type { User } from '@/lib/types';
 
@@ -16,24 +16,31 @@ interface AuthContextValue {
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
+export const sessionQuery = queryOptions({
+  queryKey: ['auth'],
+  queryFn: ({ signal }) => api<User | null>('/auth/me', { signal }),
+  retry: false,
+  staleTime: 30_000,
+});
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
-  const query = useQuery({
-    queryKey: ['auth'],
-    queryFn: () => api<User | null>('/auth/me'),
-    retry: false,
-    staleTime: 30_000,
-  });
+  const query = useQuery(sessionQuery);
+  const setUser = (user: User | null) => {
+    // 不让登录前发出的慢请求覆盖新的会话。
+    void qc.cancelQueries({ queryKey: sessionQuery.queryKey });
+    qc.setQueryData(sessionQuery.queryKey, user);
+  };
   const refresh = () => qc.invalidateQueries({ queryKey: ['auth'] });
   const login = async (username: string, password: string, captcha?: { id: string; code: string }) => {
     const data = await post<{ user: User }>('/auth/login', { username, password, captchaId: captcha?.id, captchaCode: captcha?.code });
-    qc.setQueryData(['auth'], data.user);
+    setUser(data.user);
     return data.user;
   };
   const register = async (input: Record<string, unknown>) => {
     const data = await post<{ user: User; pending?: boolean }>('/auth/register', input);
     // 注册审核模式下不签发会话，前端也不应缓存登录态
-    if (!data.pending) qc.setQueryData(['auth'], data.user);
+    if (!data.pending) setUser(data.user);
     return data;
   };
   const logout = async () => {
@@ -43,10 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (key.startsWith('isvrc-editor:')) sessionStorage.removeItem(key);
       }
     } catch { /* 浏览器禁用会话存储时仍可退出 */ }
-    qc.setQueryData(['auth'], null);
+    setUser(null);
     qc.clear();
   };
-  const setUser = (user: User | null) => qc.setQueryData(['auth'], user);
   return (
     <AuthContext.Provider value={{ user: query.data ?? null, loading: query.isLoading, login, register, logout, refresh, setUser }}>
       {children}

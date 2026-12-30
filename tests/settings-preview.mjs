@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const page = await browser.newPage({
-  baseURL: 'http://127.0.0.1:4300', viewport: { width: 1280, height: 800 },
+  baseURL: process.env.CMS_TEST_LOCAL === '1' ? 'http://127.0.0.1:14327' : 'http://127.0.0.1:4300', viewport: { width: 1280, height: 800 },
   hasTouch: true, reducedMotion: 'reduce'
 });
 page.setDefaultTimeout(9000);
@@ -22,6 +22,8 @@ await page.route('**/api/**', route => {
   const path = new URL(request.url()).pathname;
   const reply = data => route.fulfill({ json: { code: 200, message: 'ok', data } });
   if (path === '/api/auth/me') return reply(profile);
+  // 空白验收库没有板块，提供一个测试选项以覆盖发帖选择框。
+  if (process.env.CMS_TEST_LOCAL === '1' && path === '/api/boards') return reply([{ id: 1, name: '验收板块', slug: 'qa' }]);
   if (path === '/api/me/oauth') return reply({ configured: false, bound: false });
   if (path === '/api/me/profile' && request.method() === 'PATCH') {
     changes.push(request.postDataJSON());

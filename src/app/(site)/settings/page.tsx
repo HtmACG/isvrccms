@@ -17,8 +17,7 @@ import { api } from '@/lib/client';
 import { useProfileForm } from '@/components/site/use-profile-form';
 import { cn } from '@/lib/utils';
 import { useSettingsDialog } from '@/components/site/settings-dialog';
-import { AvatarPickerDialog } from '@/components/site/avatar-picker-dialog';
-import { CloudDrivePicker } from '@/components/site/cloud-drive-picker';
+import { AvatarPickerDialog, CloudDrivePicker } from '@/components/site/settings-pickers';
 import { ProfileCoverPicker } from '@/components/site/profile-cover-picker';
 import { useSite } from '@/components/site-provider';
 import { ChangePasswordDialog } from '@/components/site/change-password-dialog';
@@ -58,7 +57,7 @@ export default function SettingsPage() {
   }, [loading, openLogin, user]);
   const { openSettings } = useSettingsDialog();
   const oauthQuery = useQuery({
-    queryKey: ['me-oauth'],
+    queryKey: ['me-oauth', user?.id],
     queryFn: () => api<{ configured: boolean; bound: boolean; qqAvatar: string | null }>('/me/oauth'),
     enabled: Boolean(user),
     staleTime: 0,

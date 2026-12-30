@@ -20,7 +20,7 @@ import { useLoginDialog } from '@/components/site/login-dialog';
 import { useShareSheet } from '@/components/site/share-sheet';
 import { VideoPlayer } from '@/components/video-player';
 import { EmojiPicker, renderCommentContent } from '@/components/comment-emoji';
-import { MentionPicker } from '@/components/mention-picker';
+import { memberQuery, MentionPicker } from '@/components/mention-picker';
 import { RichContent, TocCollapse, type TocItem } from '@/components/rich-content';
 import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets';
 import { FloatingActions } from '@/components/site/floating-actions';
@@ -307,7 +307,6 @@ export function CommentSection({ contentId, enabled, modal = false }: { contentI
   const [mentionQuery, setMentionQuery] = React.useState('');
   const mentionInput = React.useRef(false);
   const taRef = React.useRef<HTMLTextAreaElement>(null);
-  const relations = useQuery({ queryKey: ['me-relations', user?.id], queryFn: () => api<{ following: User[]; followers: User[] }>('/me/relations'), enabled: Boolean(user), staleTime: 60_000 });
   const insert = (t: string) => {
     const el = taRef.current;
     if (!el) { setValue((v) => (v + t).slice(0, 2000)); return; }
@@ -390,10 +389,15 @@ export function CommentSection({ contentId, enabled, modal = false }: { contentI
     if (!value.trim()) return;
     // 把 @昵称 转成 [at:fur_id:昵称] 令牌：渲染为成员主页链接，后端据此通知被@者
     let text = value.trim();
-    const pool = [...(relations.data?.following || []), ...(relations.data?.followers || [])].sort((a, b) => b.nickname.length - a.nickname.length);
-    for (const u of pool) text = text.split(`@${u.nickname}`).join(`[at:${u.fur_id}:${u.nickname}]`);
     try {
       setSending(true);
+      if (text.includes('@')) {
+        // 粘贴的昵称也需要解析。与选择面板合并请求，失败时保留草稿。
+        const { following, followers } = await cache.fetchQuery(memberQuery(user.id));
+        if (cache.getQueryData<User>(['auth'])?.id !== user.id) return;
+        const pool = [...following, ...followers].sort((a, b) => b.nickname.length - a.nickname.length);
+        for (const u of pool) text = text.split(`@${u.nickname}`).join(`[at:${u.fur_id}:${u.nickname}]`);
+      }
       const saved = await post<Comment & { total?: number }>(`/contents/${contentId}/comments`, { content: text, parentId: replyTo?.id || null });
       pendingFocus.current = saved.id;
       if (saved.total !== undefined) cache.setQueryData(['comment-count', contentId, user?.id], saved.total);
@@ -432,7 +436,7 @@ export function CommentSection({ contentId, enabled, modal = false }: { contentI
                 <button type="button" aria-label="插入表情" aria-expanded={picker} title="表情" onClick={(e) => { setPickerPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setPicker((v) => !v); setMention(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', picker && 'bg-accent text-primary')}><SmilePlus className="size-4" /></button>
                 <button type="button" aria-label="艾特成员" aria-expanded={mention} title="@ 粉丝或关注的人" onClick={(e) => { mentionInput.current = false; setMentionQuery(''); setMentionPlace(e.currentTarget.getBoundingClientRect().top < 320 ? 'down' : 'up'); setMention((v) => !v); setPicker(false); }} className={cn('grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-md:size-9', mention && 'bg-accent text-primary')}><AtSign className="size-4" /></button>
                 {picker ? <EmojiPicker onPick={insert} onClose={() => setPicker(false)} place={pickerPlace} /> : null}
-                {mention ? <MentionPicker onPick={pickMention} onClose={() => { setMention(false); mentionInput.current = false; }} place={mentionPlace} query={mentionQuery} /> : null}
+                {mention ? <MentionPicker userId={user.id} onPick={pickMention} onClose={() => { setMention(false); mentionInput.current = false; }} place={mentionPlace} query={mentionQuery} /> : null}
                 <span className="stat-num ml-auto shrink-0 text-xs text-muted-foreground/80">{value.length}/2000</span>
                 <Button size="sm" className="h-7 px-3 max-md:h-9 max-md:px-4" disabled={sending || !value.trim()} onClick={submit}><Send className="size-3.5" />{sending ? '发送中' : '发送'}</Button>
               </div>

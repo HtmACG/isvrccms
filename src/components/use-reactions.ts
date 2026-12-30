@@ -36,6 +36,7 @@ export function useReactions(content: Content | null, update: (patch: Partial<Co
 }
 
 export function useFollow() {
+  const cache = useQueryClient();
   const pending = useRef(new Set<string>());
   return async (targetType: 'board' | 'user', targetId: number, active: boolean,
     apply: (active: boolean, count?: number) => void) => {
@@ -48,6 +49,10 @@ export function useFollow() {
         action: 'follow', targetType, targetId, active,
       });
       apply(result.followed, result.count);
+      if (targetType === 'user') {
+        void cache.invalidateQueries({ queryKey: ['me-relations'] });
+        void cache.invalidateQueries({ queryKey: ['auth'], refetchType: 'none' });
+      }
     } catch (error) {
       apply(!active);
       toast.error((error as Error).message);

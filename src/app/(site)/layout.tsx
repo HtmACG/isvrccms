@@ -1,3 +1,4 @@
+import { UnreadProvider } from '@/components/use-message-unread';
 import { Header } from '@/components/site/header';
 import { Footer } from '@/components/site/footer';
 import { MobileNav } from '@/components/site/mobile-nav';
@@ -14,6 +15,7 @@ import { OpenInNewTab } from '@/components/site/open-in-new-tab';
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
+    <UnreadProvider>
     <SettingsDialogProvider>
       <LoginDialogProvider>
         <MessageDialogProvider>
@@ -32,5 +34,6 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         </MessageDialogProvider>
       </LoginDialogProvider>
     </SettingsDialogProvider>
+    </UnreadProvider>
   );
 }
