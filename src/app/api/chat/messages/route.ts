@@ -1,3 +1,4 @@
+import { voiceTTL, voiceCutoff } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { query, execute, one, withTransaction } from '@/lib/db';
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     if (!Number.isSafeInteger(before) || before < 0) throw new ApiError(400, '游标无效');
     // MySQL 5.7 在选择消息正文时偏向旧的时间索引，按会话、状态和 id 翻页可直接倒序取 50 条。
     const rows = await query<any>(
-      `SELECT m.*,u.nickname,u.avatar FROM messages m USE INDEX (idx_messages_visible)
+      `SELECT m.*,${voiceTTL},u.nickname,u.avatar FROM messages m USE INDEX (idx_messages_visible)
        LEFT JOIN users u ON u.id=m.sender_id
        WHERE m.conversation_id=? AND (?=0 OR m.id<?) AND m.status='sent'
        AND NOT EXISTS (SELECT 1 FROM chat_message_hides h WHERE h.user_id=? AND h.message_id=m.id)
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
     if (body.quoteId !== undefined && body.quoteId !== null && body.quoteId !== '') {
       const qid = Number(body.quoteId);
       const q = await one<any>(
-        `SELECT m.id, m.msg_type, m.status, m.content, u.nickname FROM messages m LEFT JOIN users u ON u.id=m.sender_id WHERE m.id=? AND m.conversation_id=?`,
+        `SELECT ${voiceTTL}, m.id, m.msg_type, m.status, m.content, u.nickname FROM messages m LEFT JOIN users u ON u.id=m.sender_id WHERE m.id=? AND m.conversation_id=?`,
         [qid, conversationId],
       );
       if (!q) throw new ApiError(404, '被引用的消息不存在', 'not_found');
@@ -132,8 +133,13 @@ export async function POST(request: NextRequest) {
 
     const result = await withTransaction(async conn => {
       if (mediaUrl) {
-        const [media] = await conn.query<any[]>("SELECT id FROM media_files WHERE user_id=? AND storage_driver='chat' AND url=? AND kind=? FOR UPDATE",
+        const [media] = await conn.query<any[]>(`SELECT id FROM media_files WHERE user_id=? AND storage_driver='chat' AND url=? AND kind=?
+          AND (kind<>'audio' OR created_at>${voiceCutoff}) FOR UPDATE`,
           [viewer.id,mediaUrl,type === 'voice' ? 'audio' : 'image']);
+        if (media.length && type === 'voice') {
+          const [sent] = await conn.query<any[]>('SELECT id FROM messages WHERE media_url=? LIMIT 1 FOR UPDATE',[mediaUrl]);
+          if (sent.length) throw new ApiError(400,'请重新录制语音');
+        }
         if (!media.length) throw new ApiError(403,'请使用本人上传的会话附件');
       }
       const [inserted] = await conn.execute<ResultSetHeader>(
@@ -155,7 +161,7 @@ export async function POST(request: NextRequest) {
         }
       } catch { /* 提醒失败绝不影响消息发送 */ }
     }
-    const row = await one<any>('SELECT m.*, u.nickname, u.avatar FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id=?', [result.insertId]);
+    const row = await one<any>(`SELECT m.*, ${voiceTTL}, u.nickname, u.avatar FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id=?`, [result.insertId]);
     return ok(decorateMsg(row), 'ok', 201);
   } catch (error) { return fail(error); }
 }

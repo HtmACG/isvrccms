@@ -1,3 +1,4 @@
+import { voiceTTL } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import { query, one, execute } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
     const lastById = new Map<number, any>();
     if (lastIds.length) {
       const lph = lastIds.map(() => '?').join(',');
-      const lasts = await query<any>(`SELECT * FROM messages WHERE id IN (${lph})`, lastIds);
+      const lasts = await query<any>(`SELECT m.*, ${voiceTTL} FROM messages m WHERE id IN (${lph})`, lastIds);
       for (const m of lasts) lastById.set(Number(m.id), m);
     }
     for (const conv of rows) {
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
       let last = conv.last_message_id ? lastById.get(Number(conv.last_message_id)) || null : null;
       if (last && (last.status !== 'sent' || hidden.has(Number(last.id)))) {
         const prev = await query<any>(
-          `SELECT * FROM messages x WHERE x.status='sent' AND x.conversation_id=?${ex.sql} ORDER BY x.id DESC LIMIT 1`,
+          `SELECT m.*, ${voiceTTL} FROM messages m WHERE m.status='sent' AND m.conversation_id=?${excludeHidden(hidden, 'm').sql} ORDER BY m.id DESC LIMIT 1`,
           [conv.id, ...ex.params],
         );
         last = prev[0] || null;

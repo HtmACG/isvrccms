@@ -12,7 +12,8 @@ const types = new Map(Object.entries({
 
 // New files are absent from Next's static file snapshot until restart.
 export async function serveUpload(request: Request, parts: string[], chat=false) {
-  const type = types.get(path.extname(parts.at(-1) || '').slice(1).toLowerCase());
+  const ext = path.extname(parts.at(-1) || '').slice(1).toLowerCase();
+  const type = chat && ext === 'webm' ? 'audio/webm' : types.get(ext);
   const missing = () => new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   if (!type || parts.some(part => !/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part))) return missing();
   const root = path.resolve(chat ? 'storage/chat' : 'public/uploads');

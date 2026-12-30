@@ -14,7 +14,24 @@ const isRecalled = (m: Msg) => !!m.recalled || (m as any).status === 'recalled';
 /** 全局单例播放：同一时刻只有一条语音在播（旧版 new Audio + onended 移除 playing） */
 let currentStop: (() => void) | null = null;
 
-function VoiceBubbleOld({ src, duration }: { src: string; duration: number }) {
+function VoiceBubble({ message }: { message: Msg }) {
+  const deadline = message.voiceExpiresAt;
+  const [expired, setExpired] = React.useState(() => deadline <= Date.now());
+  React.useEffect(() => {
+    const check = () => setExpired(Date.now() >= deadline);
+    check();
+    const timer = setTimeout(check, Math.max(0, deadline - Date.now()));
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [deadline]);
+  if (expired || !message.media_url) return <span className="text-xs text-muted-foreground">语音已过期</span>;
+  return <VoicePlayer src={message.media_url} duration={Number(message.duration) || 0} />;
+}
+
+function VoicePlayer({ src, duration }: { src: string; duration: number }) {
   const [playing, setPlaying] = React.useState(false);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const d = Math.max(0, Number(duration) || 0);
@@ -71,7 +88,7 @@ function BubbleBody({ m, mine }: { m: Msg; mine: boolean }) {
   const type = msgType(m);
   const quote = <QuoteCard q={(m as any).quote} />;
   if (type === 'voice') {
-    return <>{quote}<VoiceBubbleOld src={String((m as any).url || m.media_url || '')} duration={Number(m.duration) || 0} /></>;
+    return <>{quote}<VoiceBubble message={m} /></>;
   }
   if (type === 'image') {
     const url = String((m as any).url || m.media_url || String(m.content || '').trim());
