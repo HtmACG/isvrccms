@@ -46,6 +46,28 @@ await withSite(async ({writer, other, editor, fan, guest, admin, sql}) => {
         assert.ok(await preview.locator(".banner-grid a[aria-hidden=false] img").evaluateAll(images => images.length > 0 && images.every(i => i.complete && i.naturalWidth > 0)));
         assert.equal(await preview.locator('.banner-grid a[aria-hidden=false]').count(),mode==='single'?1:3,key+' '+mode);
         assert.equal(await preview.locator('.banner-grid a').count(),3);
+        if(mode==='single' && key==='home') {
+          // 模拟慢图：第二张解码前旧图、标题及链接保持一致。
+          const current = preview.locator('.banner-grid a[aria-hidden=false] img');
+          const first = await current.getAttribute('src');
+          assert.equal(await preview.locator('.banner-grid img').count(),1);
+          const release = Promise.withResolvers();
+          await preview.route('**/brand/demo/scenes/*.webp',async route=>{
+            await release.promise;
+            await route.continue();
+          },{times:1});
+          try {
+            await Promise.all([
+              preview.waitForRequest('**/brand/demo/scenes/*.webp'),
+              preview.locator('.banner-dots button').nth(1).click()
+            ]);
+            assert.equal(await current.getAttribute('src'),first);
+          } finally { release.resolve(); }
+          await preview.waitForFunction(src=>{
+            const i=document.querySelector('.banner-grid a[aria-hidden=false] img');
+            return i && i.getAttribute('src')!==src && i.complete && i.naturalWidth>0;
+          }, first);
+        }
         if(mode==='triple') {
           await preview.setViewportSize({width:320,height:640});
           await preview.waitForFunction(()=>document.querySelectorAll('.banner-grid a[aria-hidden=false]').length===1);

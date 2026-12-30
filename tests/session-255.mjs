@@ -1,0 +1,71 @@
+// 仅限独立宝塔验收项目，账号与文章由 fixture 负责清理。
+import assert from 'node:assert/strict';
+import { withSite } from './lifecycle-fixture.mjs';
+
+await withSite(async ({sql, writer, fan, seed}) => {
+  const item = await seed('post','published','按需加载验收');
+  const [{fur_id}] = await sql('SELECT fur_id FROM users WHERE id=?',[writer.id]);
+  const page = await fan.page();
+  const calls=[], errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  page.on('request',r=>calls.push(new URL(r.url()).pathname));
+  const count = path => calls.filter(p=>p==='/api/'+path).length;
+  const visit = path => page.goto(path,{waitUntil:'networkidle'});
+  await visit('/mine');
+  assert.equal(count('auth/me'),1);
+  assert.equal(count('notifications'),1);
+  assert.equal(count('chat/unread'),1);
+  await page.locator('header [aria-label="用户菜单"]').hover();
+  // 模拟分包下载比页面交互慢，关闭后迟到的模块不得重新打开弹窗。
+  const slow = async route => {
+    await new Promise(resolve=>setTimeout(resolve,900));
+    await route.continue();
+  };
+  await page.route('**/_next/static/**/*.js',slow);
+  await page.getByText('账号设置',{exact:true}).first().click();
+  await page.getByRole('dialog',{name:'正在加载'}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForLoadState('networkidle');
+  await page.unrouteAll({behavior:'wait'});
+  await page.waitForTimeout(350);
+  assert.equal(await page.getByRole('button',{name:'更换头像'}).count(),0);
+  await page.locator('header [aria-label="用户菜单"]').hover();
+  await page.getByText('账号设置',{exact:true}).first().click();
+  await page.getByRole('button',{name:'更换头像'}).click();
+  await page.getByText('点击选择本地图片',{exact:false}).first().waitFor();
+  console.log('单次会话与未读请求、首次打开设置和头像选择通过');
+
+  await visit('/detail/'+item.id);
+  const comment=page.locator('#comments textarea').first();
+  await comment.waitFor();
+  assert.equal(count('me/relations'),0);
+  await page.locator('#comments [aria-label="艾特成员"]').click();
+  await page.getByRole('dialog',{name:'选择要@的成员'}).getByText('山海画室',{exact:true}).click();
+  const sent=page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/api/contents/'+item.id+'/comments');
+  await page.locator('#comments').getByRole('button',{name:'发送',exact:true}).click();
+  const response=await sent;
+  assert.equal(response.status(),201);
+  assert.ok(response.request().postDataJSON().content.includes('[at:'+fur_id+':山海画室]'));
+  assert.equal(count('me/relations'),1);
+  console.log('进入评论零关系请求，选择和发送 @ 共用一次查询');
+  await visit('/furid/'+fur_id);
+  assert.equal(count('chat/conversations'),0);
+  await page.getByRole('button',{name:'私信',exact:true}).first().click();
+  const chat=page.getByRole('dialog',{name:'消息'});
+  await chat.locator('.chat-layout').waitFor();
+  await chat.getByRole('button',{name:'通知',exact:true}).first().click();
+  await page.waitForLoadState('networkidle');
+  const start=count('chat/conversations');
+  await page.waitForTimeout(4500);
+  assert.equal(count('chat/conversations'),start);
+  await Promise.all([page.waitForRequest('**/api/chat/conversations*'), chat.getByRole('button',{name:'私信',exact:true}).first().click()]);
+  await page.keyboard.press('Escape');
+  await chat.waitFor({state:'hidden'});
+  await page.locator('header [aria-label="用户菜单"]').hover();
+  await page.getByText('退出登录',{exact:true}).first().click();
+  await page.waitForURL(url=>url.pathname==='/');
+  await page.locator('header').getByText('登录',{exact:true}).waitFor();
+  assert.equal(await page.locator('header [aria-label="用户菜单"]').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('私信弹窗、通知页停轮询和返回私信更新通过');
+});
