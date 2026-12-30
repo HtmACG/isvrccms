@@ -72,13 +72,19 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
             <MediaFailure className="absolute inset-0" />
           ) : (
             <img
+              // SSR images can finish before React attaches the load listener.
+              ref={node => {
+                if (!node?.complete || loaded[b.id]) return;
+                if (node.naturalWidth) setLoaded(m => m[b.id] ? m : { ...m, [b.id]: true });
+                else setFailed(m => m[b.id] ? m : { ...m, [b.id]: true });
+              }}
               src={b.image}
               srcSet={bannerSrcSet}
               sizes={bannerSrcSet ? bannerSizes : undefined}
               alt={b.title || ''}
               className={cn('size-full object-cover transition-opacity duration-500', loaded[b.id] ? 'opacity-100' : 'opacity-0')}
               loading={i === 0 ? 'eager' : 'lazy'}
-              onLoad={() => setLoaded((m) => ({ ...m, [b.id]: true }))}
+              onLoad={() => setLoaded(m => m[b.id] ? m : { ...m, [b.id]: true })}
               onError={() => setFailed((m) => ({ ...m, [b.id]: true }))}
             />
           )}
