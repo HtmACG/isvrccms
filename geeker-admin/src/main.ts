@@ -10,8 +10,6 @@ import "element-plus/dist/index.css";
 import "element-plus/theme-chalk/dark/css-vars.css";
 // custom styles
 import "@/styles/index.scss";
-// svg icons
-import "virtual:svg-icons-register";
 
 // element icons
 import * as Icons from "@element-plus/icons-vue";

@@ -4,7 +4,6 @@ import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import vue from "@vitejs/plugin-vue";
 import jsx from "@vitejs/plugin-vue-jsx";
 import setupExtend from "unplugin-vue-setup-extend-plus/vite";
-import { createSvgIconsPlugin } from "vite-plugin-svg-icons";
 import pkg from "./package.json";
 
 export default defineConfig(({ mode }) => {
@@ -33,7 +32,6 @@ export default defineConfig(({ mode }) => {
     server: { host: "127.0.0.1", port: Number(env.VITE_PORT || 4301), proxy, open: env.VITE_OPEN === "true" },
     plugins: [
       vue(), jsx(), setupExtend({}),
-      createSvgIconsPlugin({ iconDirs: [resolve(root, "src/assets/icons")], symbolId: "icon-[name]" }),
       { name: "cms-title", transformIndexHtml: html => html.replace("<%- title %>", () => title.replace(/[<>&]/g, "")) }
     ],
     build: {
