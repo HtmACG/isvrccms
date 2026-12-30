@@ -1,22 +1,10 @@
-'use client';
-import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { PageSchema } from '@/components/page-schema';
+import { describe, pageMetadata, type Params } from '@/lib/seo';
+import View from './view';
 
-/* 社区页已合并进首页：/forum 连同 board/sort/featured 参数一起重定向到 /，旧链接不失效 */
-export default function ForumPage() {
-  return (
-    <React.Suspense fallback={null}>
-      <ForumRedirect />
-    </React.Suspense>
-  );
-}
+export const generateMetadata = pageMetadata('forum');
 
-function ForumRedirect() {
-  const router = useRouter();
-  const params = useSearchParams();
-  React.useEffect(() => {
-    const qs = params.toString();
-    router.replace(qs ? `/?${qs}` : '/', { scroll: false });
-  }, [router, params]);
-  return null;
+export default async function Page(props: Params) {
+  const data = await describe('forum', props);
+  return <><PageSchema data={data.schema} /><View /></>;
 }

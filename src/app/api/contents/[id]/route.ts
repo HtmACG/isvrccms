@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { one, query, execute } from '@/lib/db';
 import { currentUser, fail, ok, ApiError, clientIp, hasPerm } from '@/lib/http';
-import { contentFromRow, contentSelect, hydrateTags, canViewContent } from '@/lib/content';
+import { contentFromRow, contentSelect, cardSelect, hydrateTags, canViewContent } from '@/lib/content';
 import { deleteContent, editContent } from '@/lib/content-service';
 import { seenToday } from '@/lib/rate';
 
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       item.favorited = Boolean(await one('SELECT 1 FROM favorites WHERE user_id=? AND content_id=?', [viewer.id, item.id]));
       if (item.author) item.author.followed = Boolean(await one("SELECT 1 FROM follows WHERE follower_id=? AND target_type='user' AND target_id=?", [viewer.id, item.author.id]));
     }
-    const related = await query<any>(`${contentSelect} WHERE c.type=? AND c.id<>? AND c.status='published' AND c.deleted_at IS NULL AND (c.visibility IS NULL OR c.visibility='' OR c.visibility='public') ORDER BY c.view_count DESC LIMIT 4`, [row.type, row.id]);
+    const related = await query<any>(`${cardSelect} WHERE c.type=? AND c.id<>? AND c.status='published' AND c.deleted_at IS NULL AND (c.visibility IS NULL OR c.visibility='' OR c.visibility='public') ORDER BY c.view_count DESC LIMIT 4`, [row.type, row.id]);
     // 上一篇 / 下一篇：仅文章详情使用，按发布时间取相邻文章（上一篇=更早，下一篇=更新）。
     // 只取公开可见的已发布文章，私密/仅关注者内容不参与，避免向无关访客泄露其存在。
     let prev: { id: number; title: string | null; slug: string } | null = null;

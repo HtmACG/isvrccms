@@ -1,9 +1,11 @@
 'use client';
 import * as React from 'react';
 import { usePages } from '@/components/use-pages';
-import { ExplorePage } from '@/components/site/explore-page';
+import dynamic from 'next/dynamic';
 import { HomeFeed } from './home-feed';
-import { ArticlesPage } from '@/components/site/articles-page';
+
+const ExplorePage = dynamic(() => import('./explore-page').then(m => m.ExplorePage));
+const ArticlesPage = dynamic(() => import('./articles-page').then(m => m.ArticlesPage));
 
 /**
  * 站点根路径的渲染分支。

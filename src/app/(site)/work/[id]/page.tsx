@@ -1,13 +1,10 @@
-'use client';
-import { useParams } from 'next/navigation';
-import { ContentDetail } from '@/components/content-detail';
-import { WorkNotePage } from '@/components/work-modal';
-import { useDesktopViewport } from '@/components/image-viewer';
+import { PageSchema } from '@/components/page-schema';
+import { describe, pageMetadata, type Params } from '@/lib/seo';
+import View from './view';
 
-/** 图文查看：桌面端为旧版小红书式左图右文版式，移动端保留纵向详情页 */
-export default function Page() {
-  const { id } = useParams<{ id: string }>();
-  const desktop = useDesktopViewport();
-  if (desktop && id) return <WorkNotePage id={Number(id)} />;
-  return <ContentDetail type="work" />;
+export const generateMetadata = pageMetadata('work');
+
+export default async function Page(props: Params) {
+  const data = await describe('work', props);
+  return <><PageSchema data={data.schema} /><View initial={data.content} /></>;
 }

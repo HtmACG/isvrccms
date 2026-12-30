@@ -1,41 +1,35 @@
+import type { MetadataRoute } from 'next';
 import { contentHref } from '@/lib/content-path';
 import { visibilityWhere } from '@/lib/content';
-import type { MetadataRoute } from 'next';
 import { query } from '@/lib/db';
-import { getSettings } from '@/lib/settings';
-import { parsePageConfig } from '@/lib/pages';
+import { detailKey, origin, siteData } from '@/lib/seo';
 
-// 必须运行时渲染：构建期数据库不可达，静态预渲染会把 localhost 固化进 sitemap
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // 页面管理改过路径后，sitemap 也要跟着改，否则搜索引擎收录的是一堆已经不存在的地址。
-  // 只收「开放中的静态页」，详情页仍按数据单独拼。
-  const settings = await getSettings().catch(() => null);
-  // 域名优先用后台「站点设置」的站点网址，其次环境变量，杜绝硬编码 localhost 泄露到公网
-  const BASE = String(settings?.site_url || '').trim().replace(/\/+$/, '')
-    || process.env.SITE_URL
-    || process.env.NEXT_PUBLIC_SITE_URL
-    || 'http://localhost:4300';
-  const pages = settings ? parsePageConfig(settings.page_config, settings.home_page) : null;
-  const staticPaths = pages
-    ? ['explore', 'articles', 'videos']
-        .filter((k) => pages[k]?.enabled !== false)
-        .map((k) => pages[k].path)
-    : ['/explore', '/videos', '/articles'];
-
-  const statics: MetadataRoute.Sitemap = ['/', ...staticPaths, '/search', '/faq', '/links'].map((p) => ({
-    url: `${BASE}${p}`,
-    lastModified: new Date(),
-    changeFrequency: 'daily',
-    priority: p === '/' ? 1 : 0.7,
-  }));
-  try {
-    const rows = await query<{ id: number; type: string; slug: string; updated_at: string }>(
-      `SELECT id,type,slug,updated_at FROM contents c WHERE c.status='published' AND c.deleted_at IS NULL AND ${visibilityWhere(null).sql} ORDER BY updated_at DESC LIMIT 500`,
-    );
-    return [...statics, ...rows.map((r) => ({ url: `${BASE}${contentHref(r)}`, lastModified: new Date(r.updated_at), changeFrequency: 'weekly' as const, priority: 0.6 }))];
-  } catch {
-    return statics;
+  const [base,{site,pages,categories}] = await Promise.all([origin(),siteData()]);
+  if (!base || !site.status) return [];
+  const urls = new Set(['/', '/faq', '/links']);
+  for (const key of ['explore','articles','videos']) {
+    const page = pages.items[key];
+    if (page?.enabled && pages.home !== key) urls.add(page.path);
   }
+  for (const c of categories) if (c.slug) urls.add('/category/'+encodeURIComponent(c.slug));
+  const visible = "c.status='published' AND c.deleted_at IS NULL AND " + visibilityWhere(null).sql;
+  const [tags, rows] = await Promise.all([
+    query<{id:number}>(`SELECT DISTINCT t.id FROM tags t JOIN content_tags ct ON t.id=ct.tag_id
+      JOIN contents c ON c.id=ct.content_id WHERE ${visible} AND t.slug<>'' ORDER BY t.id LIMIT 5000`),
+    query<{id:number;type:string;slug:string;updated_at:string}>(
+      `SELECT id,type,slug,updated_at FROM contents c WHERE ${visible} ORDER BY updated_at DESC,id DESC LIMIT 50000`),
+  ]);
+  for (const t of tags) urls.add('/tag/'+t.id);
+  const entries:MetadataRoute.Sitemap = Array.from(urls,path=>({url:base+path}));
+  for (const row of rows) {
+    const path=contentHref(row);
+    if (pages.items[detailKey(row.type)]?.enabled === false || urls.has(path)) continue;
+    urls.add(path);
+    entries.push({url:base+path,lastModified:new Date(row.updated_at)});
+    if (entries.length >= 50000) break;
+  }
+  return entries.slice(0,50000);
 }

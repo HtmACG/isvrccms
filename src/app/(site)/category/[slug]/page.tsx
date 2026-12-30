@@ -1,11 +1,17 @@
-'use client';
-import { useParams } from 'next/navigation';
-import { useSite } from '@/components/site-provider';
+import { PublicList } from '@/components/public-list';
+import { PageSchema } from '@/components/page-schema';
+import { describe, pageMetadata, type Params } from '@/lib/seo';
+import { notFound } from 'next/navigation';
 import { ContentListPage } from '@/components/content-list';
 
-export default function Page() {
-  const { slug } = useParams<{ slug: string }>();
-  const site = useSite();
-  const category = site?.categories.find((c) => c.slug === slug);
-  return <ContentListPage type="post" title={category?.name || '分类'} description={category?.description || ''} fixedCategory={slug} blockPage="category" />;
+export const generateMetadata = pageMetadata('category');
+
+export default async function Page(props: Params) {
+  const data = await describe('category', props);
+  if (!data.taxon) notFound();
+  return <><PageSchema data={data.schema} />
+    <PublicList route="category" params={props.searchParams} slug={data.taxon.slug}>
+      <ContentListPage type="post" title={data.taxon.name} description={data.taxon.description || ''} fixedCategory={data.taxon.slug} blockPage="category" />
+    </PublicList>
+  </>;
 }

@@ -1,14 +1,21 @@
+import { siteData } from '@/lib/seo';
+import type { SiteInit } from '@/lib/types';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Providers } from '@/components/providers';
 
-export const metadata: Metadata = {
-  // 实际浏览器标签标题由后台「浏览器标签标题」(site_browser_title) 下发给 SiteTitleSync 动态写入；
-  // 这里是构建期静态兜底与子页面标题模板（如 /leave 的「外链安全提示 - …」）。
-  title: { default: 'IsvrcCMS', template: '%s - IsvrcCMS' },
-  description: 'IsvrcCMS',
-  icons: { icon: '/brand/logo.png' },
-};
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const {site} = await siteData();
+  const name = site.browserTitle || site.name;
+  return {
+    title: { default: name, template: '%s - ' + name },
+    description: site.description || site.slogan || name,
+    robots: { index: false, follow: false },
+    icons: { icon: site.favicon || '/brand/logo.png' },
+  };
+}
 
 /* 移动端 / 小程序 web-view 嵌入：覆盖安全区，允许双指缩放 */
 export const viewport: Viewport = {
@@ -17,14 +24,15 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const init = await siteData();
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('isvrc_theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}" }} />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers initialSite={{ ...init, user: null } as SiteInit}>{children}</Providers>
       </body>
     </html>
   );
