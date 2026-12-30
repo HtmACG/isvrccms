@@ -22,6 +22,8 @@ await page.route('**/api/**', route => {
   const path = new URL(request.url()).pathname;
   const reply = data => route.fulfill({ json: { code: 200, message: 'ok', data } });
   if (path === '/api/auth/me') return reply(profile);
+  // 空白验收库没有板块，提供一个测试选项以覆盖发帖选择框。
+  if (process.env.CMS_TEST_LOCAL === '1' && path === '/api/boards') return reply([{ id: 1, name: '验收板块', slug: 'qa' }]);
   if (path === '/api/me/oauth') return reply({ configured: false, bound: false });
   if (path === '/api/me/profile' && request.method() === 'PATCH') {
     changes.push(request.postDataJSON());
