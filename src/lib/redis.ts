@@ -397,6 +397,14 @@ function client(): RedisClient {
 
 /* --------------------------------- 命令层 --------------------------------- */
 
+// 计数与首次过期在一次操作内完成，已有窗口不续期，遗留无期限计数自动补齐。
+const incrementWithExpiry = `
+local n = redis.call('INCR', KEYS[1])
+if n == 1 or redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return n`;
+
 export const redis = {
   config: () => client().config,
   status: () => client().status(),
@@ -449,23 +457,14 @@ export const redis = {
     }
   },
 
-  async incr(key: string): Promise<number | null> {
+  async incrWithTTL(key: string, seconds: number): Promise<number | null> {
+    if (!Number.isSafeInteger(seconds) || seconds <= 0) return null;
     if (!(await client().ensure())) return null;
     try {
-      const reply = await client().command('INCR', key);
+      const reply = await client().command('EVAL', incrementWithExpiry, 1, key, seconds);
       return typeof reply === 'number' ? reply : null;
     } catch {
       return null;
-    }
-  },
-
-  async expire(key: string, ttlSeconds: number): Promise<boolean> {
-    if (!(await client().ensure())) return false;
-    try {
-      const reply = await client().command('EXPIRE', key, Math.round(ttlSeconds));
-      return reply === 1;
-    } catch {
-      return false;
     }
   },
 
@@ -512,17 +511,6 @@ export const redis = {
       return keys;
     }
     return keys;
-  },
-
-  /** 只删除本项目的键，绝不 FLUSHDB（同实例可能还有别的业务） */
-  async flushPrefix(): Promise<number> {
-    const { prefix } = client().config;
-    const keys = await redis.scan(`${prefix}*`);
-    let removed = 0;
-    for (let i = 0; i < keys.length; i += 100) {
-      removed += await redis.del(...keys.slice(i, i + 100));
-    }
-    return removed;
   },
 
   async info(): Promise<{ version: string; usedMemory: string; connectedClients: string; uptime: string } | null> {
