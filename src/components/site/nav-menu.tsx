@@ -168,7 +168,6 @@ function DesktopDropdown({ item, pathname, homePath }: { item: NavItemConfig; pa
           open && 'bg-muted text-foreground',
         )}
       >
-        <NavIcon item={item} className="opacity-70" />
         <NavLabel label={item.label} badge={item.badge} />
         <ChevronDown className={cn('size-3 text-muted-foreground transition-transform', open && 'rotate-180')} />
         {active ? <span className="absolute inset-x-2.5 -bottom-[13px] h-[2px] rounded-full bg-primary-ink" /> : null}
@@ -209,7 +208,6 @@ export function DesktopNav({ items, homePath = '/' }: { items: NavItemConfig[]; 
               active ? 'font-semibold text-primary-ink' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
           >
-            <NavIcon item={item} className="opacity-70" />
             <NavLabel label={item.label} badge={item.badge} />
             {active ? <span className="absolute inset-x-2.5 -bottom-[13px] h-[2px] rounded-full bg-primary-ink" /> : null}
           </NavLink>

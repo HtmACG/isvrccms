@@ -5,7 +5,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { Activity, ChartNoAxesColumn, Compass, Flame, MessageCircle, RefreshCw, Search } from 'lucide-react';
+import { Activity, MessageCircle, RefreshCw, Search } from 'lucide-react';
 import type { useListSearch } from '@/components/use-list-navigation';
 import { useSite } from '@/components/site-provider';
 import { UserAvatar } from '@/components/user-avatar';
@@ -101,7 +101,7 @@ function Deferred({ children }: { children: React.ReactNode }) {
 
 /* ---------------------------------- 通用外壳 ---------------------------------- */
 
-function Shell({ title, icon, extra, children, className, bodyClassName, loading = false }: { title?: string; icon?: React.ReactNode; extra?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string; loading?: boolean }) {
+function Shell({ title, extra, children, className, bodyClassName, loading = false }: { title?: string; extra?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string; loading?: boolean }) {
   return (
     <div className={cn('card-surface p-3.5', className)}>
       {loading ? (
@@ -112,7 +112,6 @@ function Shell({ title, icon, extra, children, className, bodyClassName, loading
         </div>
       ) : title ? (
         <div className="mb-2.5 flex items-center gap-1.5 pb-1">
-          {icon}
           <h3 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h3>
           {extra ? <div className="ml-auto flex shrink-0 items-center gap-1 text-xs">{extra}</div> : null}
         </div>
@@ -229,8 +228,7 @@ function StoryRanking({ block, label, limit, query }: {
   const views = block.type === 'videos' && blockOption(block, 'showViews', true);
   const post = block.type === 'hot-posts';
   return (
-    <Shell title={listTitle(block, label)} loading={query.isLoading} className="sidebar-stories"
-      icon={(!block.sort || block.sort === 'hot') && <Flame aria-hidden className="size-4 shrink-0 text-orange-500" />}>
+    <Shell title={listTitle(block, label)} loading={query.isLoading} className="sidebar-stories">
       {query.isLoading ? <WidgetRowsSkeleton rows={limit} variant="post" /> : rows.length ? (
         <ol className="space-y-2.5">
           {rows.map((item, i) => (
@@ -267,12 +265,12 @@ function RecentCommentsWidget({ block }: { block: BlockItem }) {
     staleTime: 30_000,
   });
   const rows = q.data || [];
-  if (q.isLoading) return <Shell title={block.title || '最近评论'} loading extra={<MessageCircle className="size-3.5 text-muted-foreground" />}><WidgetRowsSkeleton rows={limit} variant="comment" /></Shell>;
+  if (q.isLoading) return <Shell title={block.title || '最近评论'} loading><WidgetRowsSkeleton rows={limit} variant="comment" /></Shell>;
   if (!rows.length) return null;
   const href = (c: { content_type: string; content_id: number; content_slug: string | null }) =>
     c.content_type === 'article' ? `/article/${c.content_slug || c.content_id}` : c.content_type === 'work' ? `/work/${c.content_id}` : c.content_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
   return (
-    <Shell title={block.title || '最近评论'} extra={<MessageCircle className="size-3.5 text-muted-foreground" />}>
+    <Shell title={block.title || '最近评论'}>
       {rows.map((c) => (
         <Link key={c.id} href={href(c)} className="group block py-2.5 first:pt-0 last:pb-0">
           {showAvatar || showName || showTime ? (
@@ -470,7 +468,6 @@ function RandomWidget({ block, siblings, home }: { block: BlockItem; siblings: B
   if (!loading && !rows.length && ranked.size) return null;
   return (
     <Shell title={block.title || '随便看看'} loading={loading} className="sidebar-stories"
-      icon={<Compass aria-hidden className="size-4 shrink-0 text-primary" />}
       extra={showShuffle && pool.length > limit && (
         <button type="button" onClick={() => setOffset(n => (n + limit) % pool.length)}
           className="-my-2 inline-flex min-h-10 items-center gap-1 text-xs text-muted-foreground hover:text-primary-ink">
@@ -514,7 +511,7 @@ function AnnouncementWidget() {
 function StatsWidget({ block }: { block: BlockItem }) {
   const site = useSite();
   const stats = site?.stats;
-  if (!stats) return <Shell title={block.title || '站点数据'} loading extra={<ChartNoAxesColumn className="size-3.5 text-muted-foreground" />}><div className="grid grid-cols-2 gap-2">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[52px] rounded-md" />)}</div></Shell>;
+  if (!stats) return <Shell title={block.title || '站点数据'} loading><div className="grid grid-cols-2 gap-2">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[52px] rounded-md" />)}</div></Shell>;
   const rows = [
     { label: '注册用户', value: stats.users, on: blockOption(block, 'showUsers', true) },
     { label: '论坛帖子', value: stats.posts, on: blockOption(block, 'showPosts', true) },
@@ -523,7 +520,7 @@ function StatsWidget({ block }: { block: BlockItem }) {
   ].filter((row) => row.on && row.value != null);
   if (!rows.length) return null;
   return (
-    <Shell title={block.title || '站点数据'} extra={<ChartNoAxesColumn className="size-3.5 text-muted-foreground" />}>
+    <Shell title={block.title || '站点数据'}>
       <div className="grid grid-cols-2 gap-2">
         {rows.map((row) => (
           <div key={row.label} className="rounded-md bg-muted px-2.5 py-2">

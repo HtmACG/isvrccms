@@ -13,6 +13,7 @@ import { ListPagination } from '@/components/list-pagination';
 import { EmptyState, ListRetry } from '@/components/empty-state';
 import { MainBlocks, WidgetList, useSideBlocks } from '@/components/site/widgets';
 import { StickySide } from '@/components/site/sticky-side';
+import { BannerGrid, usePageBanners } from './banners';
 import { BlocksSkeleton, WorkMasonrySkeleton } from '@/components/skeletons';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MediaImage } from '@/components/media-image';
@@ -38,14 +39,17 @@ export function ExplorePage() {
       return api<{ items: Content[]; pagination: { totalPages: number } }>(`/contents?${params.toString()}`, { signal });
     },
   });
-  useListScroll(!!query.data);
+  const showBanner = page === 1 && !cat;
+  const banners = usePageBanners('explore', showBanner);
+  const loading = query.isLoading || (showBanner && banners.isLoading);
+  useListScroll(!!query.data && !loading);
   const items = query.data?.items || [];
   const tabs = [{ slug: '', name: '热门' }, ...cats.map((c) => ({ slug: c.slug, name: c.name }))];
   const sideBlocks = useSideBlocks('explore');
   /* 首屏纯骨架：页签也占位，避免刷新时真实文字混进骨架期 */
   const booted = React.useRef(false);
-  if (query.data) booted.current = true;
-  if (query.isLoading && !booted.current) {
+  if (query.data && !loading) booted.current = true;
+  if (loading && !booted.current) {
     return (
       <div className="page-wrap gallery py-4 md:py-5">
         <div className={cn('grid gap-4', sideBlocks.length && 'min-[1101px]:grid-cols-[minmax(0,1fr)_300px]')}>
@@ -68,6 +72,9 @@ export function ExplorePage() {
     <div className="page-wrap gallery py-4 md:py-5">
       <div className={cn('grid gap-4', sideBlocks.length && 'min-[1101px]:grid-cols-[minmax(0,1fr)_300px]')}>
         <div className="min-w-0">
+          {showBanner && !!banners.data?.length && (
+            <div className="mb-4"><BannerGrid page="explore" banners={banners.data} fallback={[]} /></div>
+          )}
           {/* 分类栏与首页同款下划线选项卡 */}
           <div ref={listRef} className="tab-row card-surface mb-4 scroll-mt-16 px-3" role="tablist">
             {tabs.map((t) => (

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/client';
 import type { Banner, Content } from '@/lib/types';
+import { useSite } from '@/components/site-provider';
 import { useIsMobile } from '@/lib/viewport';
 import { cn } from '@/lib/utils';
 import { MEDIA_WIDTHS, thumbSrcSet } from '@/lib/thumb';
@@ -33,7 +34,7 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
   const selected = idx % slides.length;
   const current = slides[selected];
   const currentReady = !current || loaded[current.id] || failed[current.id];
-  const bannerSizes = kind === 'main' ? '(max-width: 768px) 100vw, (max-width: 1200px) 60vw, 760px' : '(max-width: 768px) 100vw, 300px';
+  const bannerSizes = kind === 'main' ? '(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 1000px' : '(max-width: 768px) 100vw, 300px';
   return (
     <div
       className={cn('group relative overflow-hidden rounded-lg bg-muted', !currentReady && 'skeleton', className)}
@@ -112,27 +113,41 @@ function CarouselCell({ slides, interval, kind, className }: { slides: Slide[]; 
 }
 
 /** 旧版三宫格轮播：左大轮播 + 右上/右下小图，各页独立内容 */
-export function BannerGrid({ banners, fallback, loading = false }: { banners: Banner[]; fallback: Content[]; loading?: boolean }) {
-  const compact = useIsMobile();
+export function BannerGrid({ banners, fallback, loading = false, page = 'home' }: { page?: string; banners: Banner[]; fallback: Content[]; loading?: boolean }) {
+  const mobile = useIsMobile();
+  const compact = useSite()?.bannerLayouts?.[page] === 'single' || mobile;
   const toSlide = (w: Content): Slide => ({ id: -w.id, title: w.title || '', image: w.cover || w.images?.[0] || '', link: w.type === 'article' ? `/article/${w.slug || w.id}` : `/work/${w.id}` });
   const toBannerSlide = (b: Banner): Slide => ({ id: b.id, title: b.title || '', image: b.image || '', link: b.link || '#' });
   const sorted = [...banners].filter((b) => b.image).sort((a, b) => (Number(a.sort) - Number(b.sort)) || (b.id - a.id));
-  const pick = (pos: string) => sorted.filter((b) => (pos === 'main' ? b.position !== 'side_top' && b.position !== 'side_bottom' : b.position === pos));
-  const mains = pick('main');
-  const mainRaw = mains.length ? mains : sorted;
-  const mainSlides: Slide[] = mainRaw.length ? mainRaw.map(toBannerSlide) : fallback.filter((w) => w.cover || w.images?.[0]).slice(0, 3).map(toSlide);
-  const sideFallback = fallback.filter((w) => w.cover || w.images?.[0]).map(toSlide);
-  const topRaw = pick('side_top').slice(0, 1);
-  const bottomRaw = pick('side_bottom').slice(0, 1);
-  const sideTop: Slide[] = topRaw.length ? topRaw.map(toBannerSlide) : sideFallback.slice(1, 2);
-  const sideBottom: Slide[] = bottomRaw.length ? bottomRaw.map(toBannerSlide) : sideFallback.slice(2, 3);
-  // 手机只渲染一个轮播，保留配置的侧位，去掉与主位重复的回退图。
-  if (compact) {
-    for (const slide of [...sideTop, ...sideBottom]) {
-      if (!mainSlides.some(s => s.link === slide.link && s.image === slide.image)) mainSlides.push(slide);
-    }
+  const covers = fallback.filter(w => w.cover || w.images?.[0]).map(toSlide);
+  // 单图与手机端合并所有广告位；三图保留指定位置，缺图时优先用不同的投稿补位。
+  const mainSlides: Slide[] = [];
+  const sideTop: Slide[] = [];
+  const sideBottom: Slide[] = [];
+  for (const banner of sorted) {
+    const target = compact ? mainSlides : banner.position === 'side_top' ? sideTop
+      : banner.position === 'side_bottom' ? sideBottom : mainSlides;
+    if (!target.some(s => s.image === banner.image && s.link === banner.link)) target.push(toBannerSlide(banner));
   }
-  if (!mainSlides.length && !sideTop.length && !sideBottom.length) return loading ? <BannerGridSkeleton /> : null;
+  const used = new Set(sorted.map(b => b.image));
+  const spare = covers.filter(s => {
+    if (used.has(s.image)) return false;
+    used.add(s.image);
+    return true;
+  });
+  if (!mainSlides.length) mainSlides.push(...spare.splice(0, compact ? 3 : 1));
+  if (!compact) {
+    // 没有回退素材时，仍能把三张主位图直接排成一大两小。
+    if (!mainSlides.length) mainSlides.push(...(sideTop.length ? sideTop : sideBottom).splice(0,1));
+    for (const slot of [sideTop, sideBottom]) {
+      if (slot.length) continue;
+      if (spare.length) slot.push(...spare.splice(0,1));
+      else if (mainSlides.length > 1) slot.push(...mainSlides.splice(1,1));
+    }
+    if (!sideTop.length || !sideBottom.length) mainSlides.push(...sideTop.splice(0), ...sideBottom.splice(0));
+    if (!sorted.length) mainSlides.push(...spare.slice(0,2));
+  }
+  if (!mainSlides.length) return loading ? <BannerGridSkeleton /> : null;
   return (
     <section className="banner-grid animate-rise grid grid-cols-1 gap-3 min-[861px]:grid-cols-[1fr_280px] min-[861px]:gap-4 min-[993px]:grid-cols-[1fr_320px]">
       <CarouselCell slides={mainSlides} interval={5000} kind="main" className="h-[152px] min-[769px]:h-[320px]" />
@@ -146,6 +161,13 @@ export function BannerGrid({ banners, fallback, loading = false }: { banners: Ba
 
 /** 按页面取各自运营位：home 论坛 / explore 图文 / articles 文章 */
 export function PageBanners({ page, fallback, loading = false }: { page: string; fallback: Content[]; loading?: boolean }) {
-  const q = useQuery({ queryKey: ['banners', page], queryFn: () => api<Banner[]>(`/banners?page=${page}`), staleTime: 60_000 });
-  return <BannerGrid banners={q.data || []} fallback={fallback} loading={loading || q.isLoading} />;
+  const q = usePageBanners(page);
+  return <BannerGrid page={page} banners={q.data || []} fallback={fallback} loading={loading || q.isLoading} />;
+}
+
+export function usePageBanners(page: string, enabled = true) {
+  return useQuery({
+    queryKey: ['banners', page], enabled, staleTime: 60_000,
+    queryFn: ({ signal }) => api<Banner[]>(`/banners?page=${page}`, { signal }),
+  });
 }

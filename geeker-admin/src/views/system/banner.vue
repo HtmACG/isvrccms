@@ -3,6 +3,15 @@
     <ProTable ref="proTable" title="轮播设置" :columns="columns" :request-api="getTableList" :pagination="false">
       <template #tableHeader>
         <el-button type="primary" :icon="CirclePlus" @click="openDialog()">新增轮播</el-button>
+        <div class="layout-picker">
+          <el-select v-model="page" aria-label="轮播页面" style="width: 124px" :disabled="layoutSaving">
+            <el-option v-for="key in pages" :key="key" :label="pageName(key)" :value="key" />
+          </el-select>
+          <el-radio-group aria-label="轮播布局" :model-value="layouts?.[page]" :disabled="!layouts || layoutSaving" @change="changeLayout">
+            <el-radio-button value="single">单图</el-radio-button>
+            <el-radio-button value="triple">三图</el-radio-button>
+          </el-radio-group>
+        </div>
       </template>
       <template #operation="scope">
         <el-button type="primary" link :icon="EditPen" @click="openDialog(scope.row)">编辑</el-button>
@@ -71,7 +80,8 @@
 import { CirclePlus, Delete, EditPen } from "@element-plus/icons-vue";
 import type { ElForm, UploadRequestOptions } from "element-plus";
 import { ElMessage } from "element-plus";
-import { reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
+import http from "@/api";
 
 import { cmsCreate, cmsDelete, cmsList, cmsUpdate, uploadFileApi } from "@/api/modules/cms";
 import MediaInput from "@/components/MediaInput/index.vue";
@@ -83,6 +93,25 @@ const proTable = ref<ProTableInstance>();
 const getTableList = () => cmsList("banners");
 
 const pageName = (p: string) => (({ home: "论坛首页", explore: "图文页", articles: "文章页" }) as any)[p] || p;
+const pages = ["home", "explore", "articles"];
+const page = ref("home");
+const layouts = ref<Record<string, string>>();
+const layoutSaving = ref(false);
+onMounted(async () => {
+  layouts.value = (await http.get<Record<string, string>>("/admin/banner-layout")).data;
+});
+const changeLayout = async (mode: unknown) => {
+  if (!layouts.value || layoutSaving.value || typeof mode !== "string") return;
+  const key = page.value;
+  layoutSaving.value = true;
+  try {
+    await cmsUpdate("banner-layout", key, { mode });
+    layouts.value[key] = mode;
+  } finally {
+    layoutSaving.value = false;
+  }
+};
+
 const posName = (p: string) => (({ main: "左侧大轮播", side_top: "右上小图", side_bottom: "右下小图" }) as any)[p] || p;
 
 const columns = reactive<ColumnProps[]>([
@@ -171,5 +200,15 @@ const remove = async (row: any) => {
   .image-actions {
     flex: 1;
   }
+}
+</style>
+<style scoped>
+.layout-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: 14px;
+  vertical-align: middle;
 }
 </style>

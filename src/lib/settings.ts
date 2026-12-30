@@ -9,6 +9,11 @@ import { DEFAULT_PROFILE_COVERS } from './profile-covers';
 
 export type RawSettings = Record<string, string>;
 
+export const bannerPages = ['home', 'explore', 'articles'];
+export function bannerLayouts(s: RawSettings) {
+  return Object.fromEntries(bannerPages.map(page => [page, s['banner_layout_' + page] === 'single' ? 'single' : 'triple']));
+}
+
 async function loadSettings(): Promise<RawSettings> {
   const rows = await query<{ skey: string; svalue: string }>('SELECT skey, svalue FROM settings');
   return Object.fromEntries(rows.map((row) => [row.skey, row.svalue ?? '']));

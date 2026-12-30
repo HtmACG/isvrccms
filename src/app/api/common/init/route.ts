@@ -2,7 +2,7 @@ import { visibilityWhere } from '@/lib/content';
 import type { NextRequest } from 'next/server';
 import { query, one } from '@/lib/db';
 import { currentUser, ok, fail } from '@/lib/http';
-import { getSettings, siteInfo, footerInfo, featureInfo, blocksInfo, navBadgesInfo, navInfo, uploadInfo, customCodeInfo, pagesInfo, fontInfo } from '@/lib/settings';
+import { bannerLayouts, getSettings, siteInfo, footerInfo, featureInfo, blocksInfo, navBadgesInfo, navInfo, uploadInfo, customCodeInfo, pagesInfo, fontInfo } from '@/lib/settings';
 import { mapBanner, mapCategory, mapTag, publicUser } from '@/lib/serialize';
 import { cacheWrap } from '@/lib/cache';
 import { cleanHtml } from '@/lib/sanitize';
@@ -28,6 +28,7 @@ async function loadInit() {
     ),
   ]);
   return {
+    bannerLayouts: bannerLayouts(s),
     site: siteInfo(s),
     footer: footerInfo(s),
     home: {
