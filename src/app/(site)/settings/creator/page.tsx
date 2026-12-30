@@ -19,11 +19,8 @@ export default function CreatorCertPage() {
           <h1 className="text-xl font-semibold tracking-wide sm:text-3xl">创作者认证</h1>
           <p className="mt-2 max-w-64 text-sm leading-relaxed opacity-80">完成认证和实名后，即可使用创作者云盘和专属徽标。</p>
         </div>
-        <div aria-hidden="true" className="absolute -right-2 top-1/2 aspect-[1.55] w-[42%] -translate-y-1/2 sm:right-6 sm:w-[36%]">
-          <img src="/brand/demo/scenes/2.webp" alt="" className="absolute -top-[5%] right-0 h-[92%] w-[84%] rotate-[12deg] border-4 border-white object-cover sm:border-[6px]" />
-          <img src="/brand/demo/scenes/0.webp" alt="" className="absolute bottom-0 left-0 h-[92%] w-[84%] -rotate-[8deg] border-4 border-b-[12px] border-white object-cover sm:border-[6px] sm:border-b-[20px]" />
-          <span className="absolute -top-[1%] left-[25%] h-[11%] w-[30%] -rotate-[5deg] bg-[#ffe1a0]/90" />
-        </div>
+        <img src="/brand/small/frame-v1.webp" alt="" aria-hidden="true" decoding="async"
+          className="site-mascot pointer-events-none absolute bottom-0 right-[3%] h-[96%] w-[36%] select-none object-contain object-bottom sm:right-[6%]" />
       </section>
       <div className="card-surface mt-3 p-4 sm:p-6">
         {user ? <CreatorCertPanel key={user.id} userId={user.id} /> : !loading &&

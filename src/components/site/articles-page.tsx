@@ -34,7 +34,7 @@ const FEEDS = [
 
 export function ArticlesPage() {
   const site = useSite();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { openLogin } = useLoginDialog();
   const router = useRouter();
   const { params, page } = useListNavigation();
@@ -51,7 +51,8 @@ export function ArticlesPage() {
   const { share: openShare } = useShareSheet();
   const sort = FEEDS.find((f) => f.key === feed)?.sort || 'hot';
   const query = useQuery({
-    queryKey: ['articles-list', sort, tag, page],
+    queryKey: ['articles-list', sort, tag, page, user?.id ?? 0],
+    enabled: !authLoading,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ type: 'article', sort, page: String(page), limit: '10' });
       if (tag) params.set('tag', tag);
@@ -90,7 +91,7 @@ export function ArticlesPage() {
     openShare({ url: `${window.location.origin}/article/${a.slug || a.id}`, title: a.title });
     setSheetId(null);
   };
-  if (query.isLoading && !booted.current) return <ArticlesPageSkeleton sideBlocks={sideBlocks} mainBlocks={mainBlocks} />;
+  if (query.isPending && !booted.current) return <ArticlesPageSkeleton sideBlocks={sideBlocks} mainBlocks={mainBlocks} />;
   return (
     <div className="page-wrap article-channel py-4">
       <div className="card-surface mb-4 p-3 min-[961px]:hidden">{searchCard}</div>
@@ -122,7 +123,7 @@ export function ArticlesPage() {
               <article key={a.id} className="article-row group relative">
                 {(a.cover || a.images?.[0]) && (
                   <div className="article-cover">
-                    <MediaImage src={a.cover || a.images[0]} alt="" loading="lazy" sizes="(max-width: 768px) 92px, 176px" className="size-full object-cover" />
+                    <MediaImage src={a.cover || a.images[0]} alt={a.title || '文章封面'} loading="lazy" sizes="(max-width: 768px) 92px, 176px" className="size-full object-cover" />
                   </div>
                 )}
                 <div className="min-w-0">

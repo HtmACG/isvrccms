@@ -1,3 +1,4 @@
+import { rateLimit } from './rate';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { COOKIE_NAME, verifyToken, type SessionUser } from './auth';
@@ -40,6 +41,7 @@ export function ok<T>(data: T, message = 'ok', status = 200, headers?: Record<st
 export function fail(error: unknown) {
   const headers = { 'Cache-Control': 'no-store' };
   if (error instanceof ApiError) {
+    if ([403,429].includes(error.status)) console.warn('[api] rejected', error.status);
     return NextResponse.json({ code: error.status, message: error.message, data: null }, { status: error.status, headers });
   }
   // 畸形 JSON 请求体属于客户端错误，返回 400 而不是 500
@@ -82,8 +84,15 @@ export async function requireUser(request: NextRequest) {
   return user;
 }
 
+export async function limitWrites(action: string, userId: number, max: number) {
+  if (!await rateLimit('write:' + action + ':' + userId, max, 60000)) {
+    throw new ApiError(429, '操作频繁，请稍后再试', 'rate_limit');
+  }
+}
+
 export async function requireAdmin(request: NextRequest, perm?: string | string[], opts?: { skip2fa?: boolean }) {
   const user = await requireUser(request);
+  if (!['GET','HEAD'].includes(request.method)) await limitWrites('admin',user.id,180);
   if (!(['super', 'admin'].includes(user.role) || user.admin_role_id)) throw forbidden();
   // 后台二步验证：全局开关开启或本人已绑定身份验证器时，会话必须先通过动态码校验
   // （仅个人资料、二步验证自身的状态/绑定接口以 skip2fa 放行，供后台前端引导绑定或验证）
@@ -200,8 +209,10 @@ export async function requireSuper(request: NextRequest) {
 }
 
 export function pageParams(url: URL, defaultLimit = 12) {
-  const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-  const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || defaultLimit)));
+  const n = Number(url.searchParams.get('page') || 1);
+  const size = Number(url.searchParams.get('limit') || defaultLimit);
+  const page = Number.isSafeInteger(n) && n > 0 && n <= Number.MAX_SAFE_INTEGER / 50 ? n : 1;
+  const limit = Number.isSafeInteger(size) ? Math.min(50,Math.max(1,size)) : defaultLimit;
   return { page, limit, offset: (page - 1) * limit };
 }
 

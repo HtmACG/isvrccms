@@ -1,6 +1,6 @@
 {
   "name": "isvrcms",
-  "version": "2.5.2",
+  "version": "2.5.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "db:setup": "node --env-file-if-exists=.env scripts/setup-db.mjs",
     "redis:status": "node --env-file-if-exists=.env scripts/redis.mjs status",
     "redis:start": "node --env-file-if-exists=.env scripts/redis.mjs start",
+    "redis:warm": "node --env-file-if-exists=.env scripts/redis.mjs warm",
     "redis:flush": "node --env-file-if-exists=.env scripts/redis.mjs flush",
     "redis:probe": "node --env-file-if-exists=.env scripts/redis.mjs probe",
     "typecheck": "tsc --noEmit && npm --prefix geeker-admin run type:check",
@@ -41,7 +42,7 @@
     "jose": "^6.0.11",
     "lucide-react": "^0.468.0",
     "marked": "^15.0.12",
-    "mysql2": "^3.14.3",
+    "mysql2": "^3.27.0",
     "next": "^16.4.6",
     "nodemailer": "^10.6.0",
     "pinyin-pro": "^3.29.5",

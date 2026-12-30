@@ -12,9 +12,10 @@ test('宝塔本机专用验收库', async t => {
   assert.equal(process.env.CMS_TEST_LOCAL, '1', '仅在独立的本地验收库设置 CMS_TEST_LOCAL=1');
   process.loadEnvFile('.env');
   const { SITE_URL: base, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = process.env;
-  assert.equal(base, 'http://127.0.0.1:4300');
+  assert.equal(base, 'http://127.0.0.1:14327');
   assert.equal(DB_HOST, '127.0.0.1');
-  assert.equal(DB_NAME, 'isvrcms');
+  assert.match(DB_NAME, /^cmsqa[a-z0-9]{6}$/);
+  assert.equal(DB_USER, DB_NAME);
   const conn = await mysql.createConnection({ host: DB_HOST, port: Number(DB_PORT || 3306), database: DB_NAME, user: DB_USER, password: DB_PASSWORD });
   const sql = async (q, args = []) => (await conn.query(q, args))[0];
   const tag = 'qa' + randomBytes(5).toString('hex');
@@ -26,7 +27,7 @@ test('宝塔本机专用验收库', async t => {
   t.after(async () => {
     try {
       if (upload && /^\/uploads\/[0-9/]+[\w-]+\.(png|webp|jpg)$/.test(upload)) {
-        await unlink('public' + upload).catch(e => { if (e.code !== 'ENOENT') throw e; });
+        await unlink('storage' + upload).catch(e => { if (e.code !== 'ENOENT') throw e; });
       }
       if (ids.length) {
         for (const table of ['password_resets', 'admin_2fa', 'notifications', 'view_history', 'media_files', 'comments', 'likes', 'favorites']) {
@@ -294,7 +295,7 @@ test('宝塔本机专用验收库', async t => {
       await sql('DELETE FROM conversations WHERE id=?',[conv]);
       for(const url of files) {
         assert.match(url,/^\/(uploads\/[0-9/]+|api\/chat\/files\/)[\w-]+\.(png|webp|jpg)$/);
-        await unlink(url.startsWith('/uploads/')?'public'+url:'storage/chat/'+url.split('/').at(-1)).catch(e=>{if(e.code!=='ENOENT') throw e;});
+        await unlink(url.startsWith('/uploads/')?'storage'+url:'storage/chat/'+url.split('/').at(-1)).catch(e=>{if(e.code!=='ENOENT') throw e;});
       }
     }
   });

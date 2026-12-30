@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { query, one, execute } from '@/lib/db';
-import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { limitWrites, currentUser, fail, ok, ApiError } from '@/lib/http';
 import { moderate } from '@/lib/sensitive';
 import { plain } from '@/lib/sanitize';
 import { getSettings, truthy } from '@/lib/settings';
@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录后再留言', 'unauthorized');
+    await limitWrites('bottle',viewer.id,20);
     const settings = await getSettings();
     if (!truthy(settings.secret_wall_enable, true)) throw new ApiError(403, '匿名留言墙暂未开放', 'forbidden');
     if (parsePageConfig(settings.page_config, settings.home_page).bottle?.enabled === false) throw new ApiError(403, '匿名留言墙暂未开放', 'forbidden');

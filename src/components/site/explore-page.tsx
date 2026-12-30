@@ -1,5 +1,6 @@
 'use client';
 import { replaceFilters, useListScroll, useListNavigation } from '@/components/use-list-navigation';
+import { useAuth } from '@/components/auth-provider';
 import * as React from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
@@ -25,6 +26,7 @@ import { useDesktopViewport } from '@/components/image-viewer';
 
 export function ExplorePage() {
   const site = useSite();
+  const { user, loading: authLoading } = useAuth();
   const { params, page } = useListNavigation();
   const listRef = React.useRef<HTMLDivElement>(null);
   const cat = params.get('category') || '';
@@ -32,7 +34,8 @@ export function ExplorePage() {
   const desktop = useDesktopViewport();
   const cats = (site?.categories || []).filter((c) => c.kind === 'work');
   const query = useQuery({
-    queryKey: ['explore-works', cat, page],
+    queryKey: ['explore-works', cat, page, user?.id ?? 0],
+    enabled: !authLoading,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ type: 'work', sort: 'hot', page: String(page), limit: '30' });
       if (cat) params.set('category', cat);
@@ -41,7 +44,7 @@ export function ExplorePage() {
   });
   const showBanner = page === 1 && !cat;
   const banners = usePageBanners('explore', showBanner);
-  const loading = query.isLoading || (showBanner && banners.isLoading);
+  const loading = query.isPending || (showBanner && banners.isLoading);
   useListScroll(!!query.data && !loading);
   const items = query.data?.items || [];
   const tabs = [{ slug: '', name: '热门' }, ...cats.map((c) => ({ slug: c.slug, name: c.name }))];

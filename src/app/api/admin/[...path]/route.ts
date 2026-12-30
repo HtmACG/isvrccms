@@ -698,8 +698,11 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
 
 /** 后台资源 → 需要失效的缓存域（未列出的资源不影响公开端缓存） */
 const CACHE_TAGS_BY_RESOURCE: Record<string, string[]> = {
-  contents: ['content'],
-  recycle: ['content'],
+  contents: ['content','taxonomy','home'],
+  recycle: ['content','taxonomy','home'],
+  comments: ['home'],
+  users: ['home','content'],
+  'cert-applications': ['home'],
   media: ['content'],
   votes: ['content'],
   categories: ['taxonomy'],

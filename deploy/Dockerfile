@@ -22,7 +22,7 @@ COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/db ./db
 COPY --from=builder --chown=node:node /app/scripts ./scripts
-RUN mkdir -p /app/public/uploads && chown node:node /app/public/uploads
+RUN mkdir -p /app/public/uploads /app/storage && chown node:node /app/public/uploads /app/storage
 USER node
 EXPOSE 4300
 CMD ["node", "--require", "./scripts/server-wrap.cjs", "server.js"]

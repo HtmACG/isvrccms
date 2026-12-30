@@ -42,6 +42,8 @@ await withSite(async ({writer, other, editor, fan, guest, admin, sql}) => {
         await preview.goto(key==='home'?'/':'/'+key);
         await preview.locator('.banner-grid').first().waitFor();
         await preview.waitForLoadState('networkidle');
+        await preview.locator(".banner-grid .skeleton").first().waitFor({state:"hidden"});
+        assert.ok(await preview.locator(".banner-grid a[aria-hidden=false] img").evaluateAll(images => images.length > 0 && images.every(i => i.complete && i.naturalWidth > 0)));
         assert.equal(await preview.locator('.banner-grid a[aria-hidden=false]').count(),mode==='single'?1:3,key+' '+mode);
         assert.equal(await preview.locator('.banner-grid a').count(),3);
         if(mode==='triple') {

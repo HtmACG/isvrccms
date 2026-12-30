@@ -1,8 +1,9 @@
+import { auditWrite } from '@/lib/audit';
 import { voiceTTL, voiceCutoff } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { query, execute, one, withTransaction } from '@/lib/db';
-import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { limitWrites, currentUser, fail, ok, ApiError } from '@/lib/http';
 import { notify } from '@/lib/audit';
 import { moderate } from '@/lib/sensitive';
 import { decorateMsg, isBlockedPair, isTempConversation, msgPreview, VOICE_MAX_SECONDS } from '@/lib/chat';
@@ -61,6 +62,7 @@ export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    await limitWrites('chat/messages',viewer.id,90);
     const body = await request.json();
     const conversationId = Number(body.conversationId || 0);
     const member = await one('SELECT id FROM conversation_members WHERE conversation_id=? AND user_id=?', [conversationId, viewer.id]);
@@ -170,6 +172,7 @@ export async function POST(request: NextRequest) {
       } catch { /* 提醒失败绝不影响消息发送 */ }
     }
     const row = await one<any>(`SELECT m.*, ${voiceTTL}, u.nickname, u.avatar FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.id=?`, [result.insertId]);
+    await auditWrite(request,viewer.id,'message.send','message',row.id);
     return ok(decorateMsg(row), 'ok', 201);
   } catch (error) { return fail(error); }
 }

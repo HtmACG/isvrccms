@@ -1,7 +1,7 @@
 import { voiceTTL } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import { query, one, execute } from '@/lib/db';
-import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { limitWrites, currentUser, fail, ok, ApiError } from '@/lib/http';
 import { decorateMsg, isOnlineAt, markTemp, msgPreview } from '@/lib/chat';
 
 export const dynamic = 'force-dynamic';
@@ -64,6 +64,7 @@ export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    await limitWrites('chat/conversations',viewer.id,60);
     const body = await request.json();
     const otherId = Number(body.userId || 0);
     if (!otherId || otherId === viewer.id) throw new ApiError(400, '请选择聊天对象', 'bad_request');

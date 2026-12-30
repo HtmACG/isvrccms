@@ -194,10 +194,11 @@ try {
     await $(selector).waitFor();
     await noOverflow();
   }
+  // 首页默认列表已服务端预取，切换热门筛选以实际触发浏览器请求与 503 重试。
   await p.route('**/api/contents?*',route => route.fulfill({
     status:503, contentType:'application/json', body:JSON.stringify({code:503,message:'测试错误'})
   }),{ times:1 });
-  await p.goto('/');
+  await p.goto('/?sort=hot');
   await $('.feed-list [role=alert] button').tap();
   await $('.post-actions').waitFor();
   await noOverflow();

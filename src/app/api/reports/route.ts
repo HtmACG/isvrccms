@@ -1,12 +1,14 @@
+import { auditWrite } from '@/lib/audit';
 import type { NextRequest } from 'next/server';
 import { execute, one } from '@/lib/db';
-import { currentUser, fail, ok, ApiError } from '@/lib/http';
+import { limitWrites, currentUser, fail, ok, ApiError } from '@/lib/http';
 import { safeUrl } from '@/lib/sanitize';
 
 export async function POST(request: NextRequest) {
   try {
     const viewer = await currentUser(request);
     if (!viewer) throw new ApiError(401, '请先登录', 'unauthorized');
+    await limitWrites('reports',viewer.id,12);
     const body = await request.json();
     const targetType = ['content', 'comment', 'user'].includes(body.targetType) ? body.targetType : 'content';
     const targetId = Number(body.targetId || 0);
@@ -21,6 +23,7 @@ export async function POST(request: NextRequest) {
     // N-05：举报附图统一过 safeUrl（站内 /uploads 或 https 外链），过滤非法值并限量
     const images = (Array.isArray(body.images) ? body.images : []).map((x: unknown) => safeUrl(x)).filter(Boolean).slice(0, 9);
     const result = await execute('INSERT INTO reports (reporter_id,target_type,target_id,reason,detail,images) VALUES (?,?,?,?,?,?)', [viewer.id, targetType, targetId, reason, String(body.detail || '').slice(0, 500), JSON.stringify(images)]);
+    await auditWrite(request,viewer.id,'report.create','report',result.insertId);
     return ok({ id: result.insertId }, '举报已提交', 201);
   } catch (error) { return fail(error); }
 }

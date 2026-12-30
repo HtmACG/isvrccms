@@ -67,7 +67,7 @@ function HomeFeedInner() {
   const composerRef = React.useRef<HTMLInputElement>(null);
 
   const home = useQuery({ queryKey: ['home'], queryFn: () => api<HomeData>('/home?view=widgets') });
-  const boards = useQuery({ queryKey: ['forum-boards', user?.id], queryFn: () => api<Board[]>('/boards') });
+  const boards = useQuery({ queryKey: ['forum-boards', user?.id], enabled: !loading, queryFn: () => api<Board[]>('/boards') });
   const boardList = boards.data || [];
   const strip = React.useRef<HTMLDivElement>(null);
   const activeBoard = boardList.find((b) => b.slug === boardSlug) || null;
@@ -126,7 +126,7 @@ function HomeFeedInner() {
   /* 首屏（首页聚合 + 板块 + 首屏 feed）全部落地前整页纯骨架，刷新不混排真实 chips / 页签 / 发布框 */
   const booted = React.useRef(false);
   const feedSettled = Boolean(feed.data) || feed.isError || ((sort === 'following' || sort === 'subscribed') && !user);
-  if (home.isFetched && boards.isFetched && !loading && feedSettled) booted.current = true;
+  if (home.isFetched && boards.isFetched && (!loading || feed.data) && feedSettled) booted.current = true;
 
   const showFeed = booted.current;
   React.useEffect(() => {

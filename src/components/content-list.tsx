@@ -44,7 +44,7 @@ export function ContentListPage({
   blockPage?: string;
 }) {
   const site = useSite();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const target = fixedCategory ? site?.categories.find((c) => c.slug === fixedCategory) : fixedTag ? site?.tags.find((t) => t.slug === fixedTag) : null;
   const [followed, setFollowed] = React.useState(false);
   React.useEffect(() => { setFollowed(Boolean((target as any)?.followed)); }, [target]);
@@ -69,7 +69,8 @@ export function ContentListPage({
   const search = useListSearch(q);
   const categories = (site?.categories || []).filter((c) => c.kind === (type === 'article' ? 'article' : type === 'work' ? 'work' : 'post'));
   const query = useQuery({
-    queryKey: ['contents', type, sort, category, fixedTag, page, q],
+    queryKey: ['contents', type, sort, category, fixedTag, page, q, user?.id ?? 0],
+    enabled: !authLoading,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ type, page: String(page), limit: mode === 'list' ? '10' : '12', sort });
       if (category) params.set('category', category);
@@ -92,7 +93,7 @@ export function ContentListPage({
       <input {...search.input} placeholder="搜索内容" className="h-9 w-full rounded-md border border-transparent bg-muted pl-8 pr-3 text-sm max-md:text-base outline-none focus:border-primary/40 focus:bg-card" />
     </form>
   );
-  if (query.isLoading && !booted.current) {
+  if (query.isPending && !booted.current) {
     return (
       <div className="page-wrap py-4">
         {bannerPage ? <div className="mb-4"><BannerGridSkeleton /></div> : null}

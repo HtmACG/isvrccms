@@ -11,8 +11,10 @@ export async function withNotices(run) {
   const { CMS_TEST_LOCAL, DB_HOST, DB_NAME, DB_USER, DB_PASSWORD, DB_PORT } = process.env;
   assert.equal(CMS_TEST_LOCAL, '1');
   assert.equal(DB_HOST, '127.0.0.1');
-  assert.equal(DB_NAME, 'isvrcms');
+  assert.match(DB_NAME, /^cmsqa[a-z0-9]{6}$/);
+  assert.equal(DB_USER, DB_NAME);
   const { origin: baseURL, hostname } = new URL(process.env.SITE_URL);
+  assert.equal(baseURL, 'http://127.0.0.1:14327');
   assert.ok(Object.values(networkInterfaces()).flat().some(x => x.address === hostname));
   const db = await mysql.createConnection({ host: DB_HOST, database: DB_NAME, user: DB_USER, password: DB_PASSWORD, port: Number(DB_PORT || 3306) });
   const query = async (sql, values) => (await db.query(sql, values))[0];

@@ -150,6 +150,7 @@ const nextConfig = {
       { source: '/uploads/:path(.*\\.[sS][vV][gG])', headers: [{ key: 'Content-Disposition', value: 'attachment' }] },
       // 品牌素材（看板娘 / 贴纸）开发期常调整：60s 强缓存 + 1h 后台重验证，兼顾刷新风暴与改动可见性
       { source: '/brand/:path*', headers: cache(60, 3600) },
+      { source: '/brand/small/:name-v1.webp', headers: cache(365 * DAY, 365 * DAY) },
       { source: '/favicon.ico', headers: cache(DAY, 7 * DAY) },
       // 说明：/_next/static 生产环境由 Next 自动加 immutable 长缓存；开发环境保持 no-store 以保障 HMR。
       // 接口缓存由 lib/http 统一控制：默认 no-store（含登录态），纯公开接口在路由内显式声明 PUBLIC_CACHE_HEADERS。

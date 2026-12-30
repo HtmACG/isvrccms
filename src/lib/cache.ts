@@ -25,34 +25,63 @@ interface L1Entry {
   expire: number;
 }
 
-const l1 = new Map<string, L1Entry>();
-const inflight = new Map<string, Promise<unknown>>();
-const localVer: Record<string, number> = {};
+// Next may load separate copies for route handlers and server components.
+// Share invalidation state and counters within the Node process.
+function newState() {
+  return {
+    l1:new Map<string,L1Entry>(), inflight:new Map<string,Promise<unknown>>(),
+    localVer:{} as Record<string,number>, pending:new Set<string>(),
+    stats:{ hits:0, redisHits:0, misses:0, loads:0, errors:0, coalesced:0 },
+    lastWarning:0, generation:0, at:0,
+    reading:undefined as Promise<Record<string,number>> | undefined,
+  };
+}
+const store = globalThis as typeof globalThis & { isvrcCache?: ReturnType<typeof newState> };
+const state = store.isvrcCache ??= newState();
+const { l1, inflight, localVer, pending, stats } = state;
 
-const stats = { hits: 0, redisHits: 0, misses: 0, loads: 0, errors: 0 };
-
-let verState: { at: number; map: Record<string, number> } = { at: 0, map: {} };
+function cacheError() {
+  stats.errors++;
+  if (Date.now() - state.lastWarning > 60000) {
+    state.lastWarning = Date.now();
+    console.warn('[cache] 数据库回源', { ...stats });
+  }
+}
 
 function versionKey() {
   return `${redis.config().prefix}${redis.versionKey}`;
 }
 
-/** 读取各域当前版本号：本地值 + Redis 值取大，Redis 不可用时退化为纯本地 */
-async function versions(): Promise<Record<string, number>> {
-  const now = Date.now();
-  if (now - verState.at < 1000) return verState.map;
-  const map: Record<string, number> = { ...localVer };
-  const remote = await redis.hgetall(versionKey());
-  if (remote) {
-    for (const [field, raw] of Object.entries(remote)) {
-      const value = Number(raw) || 0;
-      if (value > (map[field] || 0)) map[field] = value;
+async function versions() {
+  if (Date.now() - state.at < 1000) return localVer;
+  if (!state.reading) {
+    const task = readVersions(state.generation).finally(() => {
+      if (state.reading === task) state.reading = undefined;
+    });
+    state.reading = task;
+  }
+  return state.reading;
+}
+
+async function readVersions(generation: number) {
+  const remote = await redis.hgetall(versionKey()).catch(() => null);
+  if (!remote && redis.config().enabled) cacheError();
+  if (remote && generation === state.generation) {
+    for (const tag of pending) {
+      const next = await redis.hincrby(versionKey(),tag,1).catch(() => null);
+      if (generation !== state.generation) return localVer;
+      if (next !== null) {
+        remote[tag] = String(next);
+        pending.delete(tag);
+        l1.clear();
+      }
+    }
+    for (const tag of CACHE_TAGS) {
+      if (!pending.has(tag) && remote[tag] !== undefined) localVer[tag] = Number(remote[tag]) || 0;
     }
   }
-  for (const [field, value] of Object.entries(localVer)) map[field] = Math.max(value, map[field] || 0);
-  Object.assign(localVer, map);
-  verState = { at: now, map };
-  return map;
+  if (generation === state.generation) state.at = Date.now();
+  return localVer;
 }
 
 async function fullKey(key: string, tags: string[]): Promise<string> {
@@ -101,7 +130,7 @@ export async function cacheGet<T>(key: string, tags: string[] = [], pinned?: str
       stats.hits++;
       return local.value as T;
     }
-    const raw = await redis.get(full);
+    const raw = tags.some(t => pending.has(t)) ? null : await redis.get(full);
     if (raw === null) {
       stats.misses++;
       return undefined;
@@ -110,19 +139,19 @@ export async function cacheGet<T>(key: string, tags: string[] = [], pinned?: str
     try {
       value = JSON.parse(raw);
     } catch {
-      stats.errors++;
+      cacheError();
       return undefined;
     }
-    l1Set(full, value, raw.length);
+    l1Set(full, value, Buffer.byteLength(raw));
     stats.redisHits++;
     return value as T;
   } catch {
-    stats.errors++;
+    cacheError();
     return undefined;
   }
 }
 
-/** 写缓存：ttl 单位秒，0 或负数表示不过期 */
+/** 写缓存：ttl 单位秒，有限寿命并错开过期时间 */
 export async function cacheSet<T>(key: string, value: T, ttlSeconds = 60, tags: string[] = [], pinned?: string): Promise<void> {
   if (value === undefined) return;
   try {
@@ -131,13 +160,18 @@ export async function cacheSet<T>(key: string, value: T, ttlSeconds = 60, tags: 
     try {
       payload = JSON.stringify(value);
     } catch {
-      stats.errors++;
+      cacheError();
       return;
     }
-    l1Set(full, value, payload.length);
-    await redis.set(full, payload, ttlSeconds);
+    const size = Buffer.byteLength(payload);
+    if (size > 512 * 1024) return;
+    l1Set(full, value, size);
+    if (tags.some(t => pending.has(t))) return;
+    const ttl = Math.max(1, Math.min(3600, Number.isFinite(ttlSeconds) ? ttlSeconds : 60));
+    const seconds = Math.ceil(ttl * (0.9 + Math.random() * 0.1));
+    if (!await redis.set(full, payload, seconds) && redis.config().enabled) cacheError();
   } catch {
-    stats.errors++;
+    cacheError();
   }
 }
 
@@ -149,13 +183,16 @@ export async function cacheWrap<T>(
   tags: string[] = [],
 ): Promise<T> {
   const full = await fullKey(key, tags);
-  const cached = await cacheGet<T>(key, tags, full);
-  if (full !== await fullKey(key,tags)) return cacheWrap(key,ttlSeconds,loader,tags);
-  if (cached !== undefined) return cached;
   const existing = inflight.get(full);
-  if (existing) return existing as Promise<T>;
+  if (existing) {
+    stats.coalesced++;
+    return existing as Promise<T>;
+  }
   const task = (async () => {
     try {
+      const cached = await cacheGet<T>(key, tags, full);
+      if (full !== await fullKey(key,tags)) return cacheWrap(key,ttlSeconds,loader,tags);
+      if (cached !== undefined) return cached;
       stats.loads++;
       const value = await loader();
       if (full !== await fullKey(key,tags)) return cacheWrap(key,ttlSeconds,loader,tags);
@@ -167,30 +204,24 @@ export async function cacheWrap<T>(
   return task;
 }
 
-/** 按域失效：内容/设置/分类变更后调用，跨进程立即生效 */
+/** 按域失效：内容/设置/分类变更后调用，跨进程最多约一秒同步 */
 export async function cacheBump(...tags: string[]): Promise<void> {
   if (!tags.length) return;
-  try {
-    for (const tag of tags) {
-      const next = await redis.hincrby(versionKey(), tag, 1);
-      localVer[tag] = Math.max(next || 0, (localVer[tag] || 0) + 1);
-    }
-    verState = { at: 0, map: {} };
-    l1.clear();
-  } catch {
-    stats.errors++;
-  }
+  await Promise.all([...new Set(tags)].map(async tag => {
+    const next = await redis.hincrby(versionKey(), tag, 1).catch(() => null);
+    if (next === null && redis.config().enabled) { pending.add(tag); cacheError(); }
+    localVer[tag] = Math.max(next || 0, (localVer[tag] || 0) + 1);
+  }));
+  state.generation++;
+  state.reading = undefined;
+  state.at = 0;
 }
 
-/** 清空本项目全部缓存键（不影响同实例的其他业务） */
-export async function cacheFlush(): Promise<number> {
+/** 只推进业务版本，保留同前缀的限流与去重计数。 */
+export async function cacheFlush() {
   l1.clear();
-  verState = { at: 0, map: {} };
-  for (const tag of Object.keys(localVer)) delete localVer[tag];
-  const removed = await redis.flushPrefix();
-  // 版本号本身也被清掉了：重新推进一轮，保证多进程下次读到同一个新版本
   await cacheBump(...CACHE_TAGS);
-  return removed;
+  return pending.size === 0;
 }
 
 export interface CacheStats {
@@ -209,7 +240,7 @@ export interface CacheStats {
     autoStart: boolean;
   };
   local: { entries: number; max: number; ttlMs: number };
-  counters: typeof stats;
+  counters: typeof stats & { hitRate: number };
 }
 
 export async function cacheStats(): Promise<CacheStats> {
@@ -231,7 +262,7 @@ export async function cacheStats(): Promise<CacheStats> {
       autoStart: config.autoStart,
     },
     local: { entries: l1.size, max: L1_MAX, ttlMs: L1_TTL_MS },
-    counters: { ...stats },
+    counters: { ...stats, hitRate: (stats.hits + stats.redisHits) / Math.max(1, stats.hits + stats.redisHits + stats.misses) },
   };
 }
 

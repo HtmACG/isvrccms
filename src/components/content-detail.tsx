@@ -33,20 +33,21 @@ import { DetailPageSkeleton } from '@/components/skeletons';
 interface AdjacentArticle { id: number; title: string | null; slug: string }
 interface DetailData { content: Content; related: Content[]; vote: any; prev?: AdjacentArticle | null; next?: AdjacentArticle | null }
 
-export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'article' }) {
+export function ContentDetail({ type, initial }: { type: Content['type']; initial?: Content }) {
   const params = useParams<{ id?: string; slug?: string }>();
   const key = params.id || params.slug || '';
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const site = useSite();
   const { openLogin } = useLoginDialog();
   const { share: openShare } = useShareSheet();
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
-  const detail = useQuery({ queryKey: ['content', type, key, user?.id, preview], queryFn: () => api<DetailData>(`/contents/${key}` + '?preview=' + Number(preview) + (params.slug ? '&type=' + type : '')) });
+  const placeholder = React.useMemo(() => initial && !preview ? { content:initial, related:[], vote:null } : undefined, [initial, preview]);
+  const detail = useQuery<DetailData>({ enabled: !loading, placeholderData: placeholder, queryKey: ['content', type, key, user?.id, preview], queryFn: () => api<DetailData>(`/contents/${key}` + '?preview=' + Number(preview) + (params.slug ? '&type=' + type : '')) });
   const authorId = detail.data?.content?.author?.id;
   const authorProfile = useQuery({
     queryKey: ['author-profile', authorId, user?.id],
     queryFn: () => api<{ user: User; contents: Content[]; articles: Content[] }>(`/users/${authorId}?recent=1`),
-    enabled: Boolean(authorId),
+    enabled: !loading && Boolean(authorId),
   });
   const [content, setContent] = React.useState<Content | null>(() => detail.data?.content ?? null);
   const [reportOpen, setReportOpen] = React.useState(false);
@@ -75,7 +76,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
   const react = useReactions(content, fields => setContent(prev => prev && prev.id === content?.id ? { ...prev, ...fields } : prev));
   const toggleFollow = useFollow();
   const commentCount = useCommentCount(content);
-  if (detail.isLoading || (!detail.isError && detail.data?.content && content?.id !== detail.data.content.id)) return <DetailPageSkeleton />;
+  if ((loading && !content) || detail.isLoading || (!detail.isError && detail.data?.content && content?.id !== detail.data.content.id)) return <DetailPageSkeleton />;
   if (detail.isError || !content) {
     return <DetailError error={detail.error} retry={() => void detail.refetch()} login={() => openLogin()} />;
   }
@@ -186,7 +187,7 @@ export function ContentDetail({ type }: { type: 'post' | 'work' | 'video' | 'art
                       <div className="mt-4 space-y-3">
                         {gallery.map((src, i) => (
                           <button type="button" key={i} aria-label={`预览配图 ${i + 1}`} onClick={() => setViewer(i)} className="mx-auto block max-w-full cursor-zoom-in overflow-hidden rounded-lg">
-                            <MediaImage src={src} alt="" loading="lazy" sizes="(max-width: 900px) 100vw, 804px" className="mx-auto block h-auto max-h-[75vh] max-w-full object-contain" />
+                            <MediaImage src={src} alt={content.title || '帖子配图'} loading="lazy" sizes="(max-width: 900px) 100vw, 804px" className="mx-auto block h-auto max-h-[75vh] max-w-full object-contain" />
                           </button>
                         ))}
                       </div>

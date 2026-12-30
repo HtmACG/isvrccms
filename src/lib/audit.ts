@@ -59,3 +59,8 @@ export async function setSetting(key: string, value: unknown) {
     [key, raw],
   );
 }
+
+/** Record successful writes without recording message text, filenames or account fields. */
+export async function auditWrite(request: NextRequest, userId: number, action: string, resource: string, id: number) {
+  await audit(request,userId,action,resource,id).catch(() => console.warn('[audit] 记录失败',action));
+}

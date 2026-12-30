@@ -20,8 +20,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const action = String(body.action || 'test');
     if (action === 'flush') {
-      const removed = await cacheFlush();
-      return ok({ removed }, `已清理 ${removed} 个缓存键`);
+      const synced = await cacheFlush();
+      return ok({ removed: 0, synced }, synced ? '业务缓存已失效' : '本机已清理，等待 Redis 同步');
     }
     if (action === 'start') {
       const result = await redis.startLocal();

@@ -1,3 +1,4 @@
+import { cacheBump } from '@/lib/cache';
 import { contentHref } from '@/lib/content-path';
 import { changeReaction } from '@/lib/interactions';
 import type { NextRequest } from 'next/server';
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
       const row = await one<any>("SELECT id,type,slug,user_id,visibility FROM contents WHERE id=? AND status='published' AND deleted_at IS NULL",[targetId]);
       if (!row || !(await canViewContent(row,viewer))) throw new ApiError(404,'内容不存在');
       const {active,count,changed} = await changeReaction(action,viewer.id,targetId,body.active,body.folderId);
+      if (changed) await cacheBump('home');
       if (changed && active) await notify({
         userId:row.user_id,actorId:viewer.id,category:action,title:action === 'like' ? '收到新喜欢' : '收到新收藏',
         content:viewer.nickname + (action === 'like' ? ' 喜欢了你的内容' : ' 收藏了你的内容'),link:contentHref(row),targetType:'content',targetId
@@ -42,6 +44,7 @@ export async function POST(request: NextRequest) {
         else await conn.execute('DELETE FROM follows WHERE id=?', [rows[0].id]);
         return { followed, changed: true };
       });
+      if (changed) await cacheBump(targetType === 'user' ? 'home' : 'taxonomy');
       if (changed && followed && targetType === 'user') await notify({
         userId: targetId, actorId: viewer.id, category: 'follow', title: '新粉丝',
         content: viewer.nickname + ' 关注了你', link: '/furid/' + viewer.fur_id, targetType: 'user', targetId: viewer.id,

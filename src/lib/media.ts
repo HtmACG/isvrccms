@@ -1,6 +1,6 @@
 import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import { unlink, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { localMediaPath } from './upload-files';
 import { withTransaction } from './db';
 import { ApiError } from './http';
 
@@ -60,12 +60,10 @@ export async function deleteMedia(id: number, owner?: number) {
     }
     if (row.storage_driver === 'local' || row.storage_driver === 'chat') {
       const chat = row.storage_driver === 'chat';
-      const root = chat ? 'storage/chat' : 'public/uploads';
       const prefix = chat ? '/api/chat/files/' : '/uploads/';
       if (!url.startsWith(prefix) || !/^[\w./-]+$/.test(url) || url.includes('..')) throw new ApiError(400,'无效文件地址');
-      const target = path.resolve(root,url.slice(prefix.length));
-      if (!target.startsWith(path.resolve(root) + path.sep)) throw new ApiError(400,'无效文件地址');
-      await unlink(target).catch(error => { if (error.code !== 'ENOENT') throw new ApiError(503,'文件删除失败，请重试'); });
+      const target = await localMediaPath(url.slice(prefix.length).split('/'), chat);
+      if (target) await unlink(target).catch(error => { if (error.code !== 'ENOENT') throw new ApiError(503,'文件删除失败，请重试'); });
     }
     await conn.execute('DELETE FROM media_files WHERE id=?',[id]);
     return { id };

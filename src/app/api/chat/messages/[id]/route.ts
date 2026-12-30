@@ -1,3 +1,4 @@
+import { auditWrite } from '@/lib/audit';
 import type { NextRequest } from 'next/server';
 import { execute, one, query } from '@/lib/db';
 import { currentUser, fail, ok, ApiError } from '@/lib/http';
@@ -18,6 +19,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       await execute('DELETE FROM messages WHERE id=?', [msg.id]);
       const last = await query<any>('SELECT id FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 1', [msg.conversation_id]);
       await execute('UPDATE conversations SET last_message_id=? WHERE id=?', [last[0]?.id || null, msg.conversation_id]);
+      await auditWrite(request,viewer.id,'message.delete','message',msg.id);
       return ok(null, '已删除');
     }
     await execute('INSERT INTO chat_message_hides (user_id, message_id) VALUES (?,?) ON DUPLICATE KEY UPDATE message_id=VALUES(message_id)', [viewer.id, msg.id]);

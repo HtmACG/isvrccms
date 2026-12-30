@@ -1,7 +1,7 @@
 <template>
   <div class="card content-box">
     <el-alert
-      title="SVG 图标目前使用 vite-plugin-svg-icons 插件完成，官方文档请查看 ：https://github.com/vbenjs/vite-plugin-svg-icons"
+      title="SVG 图标由 Vite 从 src/assets/icons 目录加载。"
       type="warning"
       :closable="false"
     />

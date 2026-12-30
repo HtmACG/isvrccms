@@ -1,3 +1,5 @@
+import { rateLimit } from '@/lib/rate';
+import { cacheBump } from '@/lib/cache';
 import { createAccount } from '@/lib/accounts';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
@@ -14,6 +16,7 @@ import { collectRegInfo } from '@/lib/reg-info';
 
 export async function POST(request: NextRequest) {
   try {
+    if (!await rateLimit('register:' + clientIp(request), 30, 60000)) throw new ApiError(429, '请稍后再试');
     const body = await request.json();
     const settings = await getSettings();
     if (!truthy(settings.register_enabled, true)) throw new ApiError(403, '注册暂未开放', 'forbidden');
@@ -52,6 +55,7 @@ export async function POST(request: NextRequest) {
     if (pending) {
       return NextResponse.json({ code: 200, message: '注册成功，请等待管理员审核', data: { pending: true, user: publicUser(user, true) } });
     }
+    await cacheBump('content');
     const token = await signToken(user);
     const response = NextResponse.json({ code: 200, message: '注册成功', data: { user: publicUser(user, true) } });
     response.cookies.set(COOKIE_NAME, token, cookieOptions());

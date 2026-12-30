@@ -1,3 +1,4 @@
+import { cacheBump } from '@/lib/cache';
 import { moderateComment } from '@/lib/interactions';
 import type { NextRequest } from 'next/server';
 import { execute, one } from '@/lib/db';
@@ -12,6 +13,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     if (!comment) throw new ApiError(404, '评论不存在', 'not_found');
     if (comment.user_id !== viewer.id && !(await hasPerm(viewer, ['comment:delete', 'comment:edit', 'comment:review']))) throw new ApiError(403, '没有权限', 'forbidden');
     await moderateComment(id,'hidden');
+    await cacheBump('home');
     return ok({ id }, '已删除');
   } catch (error) { return fail(error); }
 }

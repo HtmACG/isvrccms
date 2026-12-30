@@ -8,7 +8,6 @@ import { LazyMediaProvider } from '@/components/lazy-media-provider';
 import { CustomCode } from '@/components/custom-code';
 import { FontSettings } from '@/components/font-settings';
 import { ClientGeoCollector } from '@/components/client-geo';
-import { SiteTitleSync } from '@/components/site-title-sync';
 import type { SiteInit } from '@/lib/types';
 
 export function Providers({ children, initialSite }: { children: React.ReactNode; initialSite?: SiteInit | null }) {
@@ -23,7 +22,6 @@ export function Providers({ children, initialSite }: { children: React.ReactNode
             <FontSettings />
             <CustomCode />
             <ClientGeoCollector />
-            <SiteTitleSync />
             {children}
             <Toaster position="top-center" richColors closeButton />
           </SiteProvider>
