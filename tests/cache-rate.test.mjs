@@ -19,16 +19,16 @@ for (const connected of [true,false]) {
     t.mock.method(Date,'now',()=>now);
     t.mock.method(redis,'config',()=>({prefix:'test:'}));
     const counts = new Map();
-    t.mock.method(redis,'incr',async key=>{
+    const increment = t.mock.method(redis,'incrWithTTL',async key=>{
       if (!connected) return null;
       const count = 1 + (counts.get(key) || 0);
       counts.set(key,count);
       return count;
     });
-    const expire = t.mock.method(redis,'expire',async()=>true);
     const limit = () => rateLimit('upload:'+connected,1,3600000);
     assert.equal(await limit(),true);
-    if (connected) assert.equal(expire.mock.calls[0].arguments[1],3601);
+    assert.equal(increment.mock.calls[0].arguments[1],3601);
+    assert.doesNotMatch(increment.mock.calls[0].arguments[0], /upload/);
     now += 3600;
     assert.equal(await limit(),false);
     now = 7199999;
@@ -71,10 +71,10 @@ test('同键并发只读写一次，失效不清限流计数，失败能回源',
   t.mock.method(redis,'hincrby',async()=>1);
   const get=t.mock.method(redis,'get',async()=>null);
   const write=t.mock.method(redis,'set',async()=>true);
-  const flush=t.mock.method(redis,'flushPrefix',async()=>0);
+  const del=t.mock.method(redis,'del',async()=>0);
   const { cacheFlush }=await import('../src/lib/cache.ts');
   await cacheFlush();
-  assert.equal(flush.mock.callCount(),0);
+  assert.equal(del.mock.callCount(),0);
   let loads=0;
   const read=()=>cacheWrap('public',30,async()=>++loads,['taxonomy']);
   assert.deepEqual(await Promise.all(Array.from({length:30},read)),Array(30).fill(1));
@@ -84,4 +84,25 @@ test('同键并发只读写一次，失效不清限流计数，失败能回源',
   await cacheBump('taxonomy');
   get.mock.mockImplementation(async()=>{throw Error('offline')});
   assert.equal(await read(),2);
+});
+
+test('失效写失败时不读取旧共享值，恢复后补推版本',async t=>{
+  t.mock.method(redis,'config',()=>({prefix:'reconnect:',enabled:true}));
+  let online=false;
+  t.mock.method(redis,'hgetall',async()=>online ? {settings:'8'} : null);
+  const bump=t.mock.method(redis,'hincrby',async()=>online ? 9 : null);
+  const get=t.mock.method(redis,'get',async()=>'"stale"');
+  const set=t.mock.method(redis,'set',async()=>true);
+  await cacheBump('settings');
+  const read=()=>cacheWrap('init',30,async()=>'new',['settings']);
+  assert.equal(await read(),'new');
+  assert.equal(get.mock.callCount(),0);
+  assert.equal(set.mock.callCount(),0);
+  online=true;
+  const later=Date.now()+2000;
+  t.mock.method(Date,'now',()=>later);
+  get.mock.mockImplementation(async()=>null);
+  assert.equal(await read(),'new');
+  assert.equal(bump.mock.callCount(),2);
+  assert.equal(set.mock.calls[0].arguments[0],'reconnect:settings9:init');
 });
