@@ -29,12 +29,13 @@ export function useMessageUnread() {
   const notify = useNotificationCounts();
   const dm = useQuery({
     queryKey: ['chat', 'unread', user?.id],
-    queryFn: () => api<{ unread: number }>('/chat/unread'),
+    queryFn: ({ signal }) => api<{ unread: number }>('/chat/unread', { signal }),
     enabled: Boolean(user),
     staleTime: 15_000,
     refetchInterval: 60_000,
   });
-  const n = notify.data?.unread || 0;
+  // 同一条私信还会生成提醒，入口只按私信正文计一次。通知页仍保留提醒记录。
+  const n = Math.max(0, (notify.data?.unread || 0) - (notify.data?.byCategory.message || 0));
   const d = dm.data?.unread || 0;
   return { notify: n, dm: d, total: n + d };
 }

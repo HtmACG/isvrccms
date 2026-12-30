@@ -4,6 +4,7 @@
  * 与「右键菜单跟随光标」逻辑同构移植。语音气泡宽度/波形高度公式与旧版逐字一致。
  */
 import * as React from 'react';
+import { toast } from 'sonner';
 import { UserAvatar } from '@/components/user-avatar';
 import { emojiSrc, isStandaloneEmoji, splitContent, timeGroupLabel, type Msg } from './shared';
 
@@ -125,7 +126,11 @@ function BubbleBody({ m, mine }: { m: Msg; mine: boolean }) {
 
 export function ChatThread(props: {
   messages: Msg[];
-  earlier?: () => void;
+  earlier?: () => Promise<void>;
+  paging: boolean;
+  loading: boolean;
+  retry?: () => void;
+  onEndChange: (end: boolean) => void;
   meId: number;
   peerLabel: string;
   onAreaClick: () => void;
@@ -138,17 +143,40 @@ export function ChatThread(props: {
   const areaRef = React.useRef<HTMLDivElement | null>(null);
   const [ctx, setCtx] = React.useState<{ m: Msg; x: number; y: number } | null>(null);
 
-  const previousHeight = React.useRef(0);
-  const previousTail = React.useRef<number | string | undefined>(undefined);
+  const pinned = React.useRef(true);
+  const anchor = React.useRef<{ id: number; top: number } | null>(null);
   React.useLayoutEffect(() => {
-    const el = areaRef.current;
-    if (!el) return;
-    const tail = messages.at(-1)?.id;
-    if (previousTail.current !== tail) el.scrollTop = el.scrollHeight;
-    else if (el.scrollHeight > previousHeight.current) el.scrollTop += el.scrollHeight - previousHeight.current;
-    previousHeight.current = el.scrollHeight;
-    previousTail.current = tail;
-  }, [messages]);
+    const el = areaRef.current!;
+    const report = () => {
+      if (!el.clientHeight) return;
+      pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 12;
+      props.onEndChange(pinned.current);
+    };
+    const resize = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight;
+      report();
+    });
+    resize.observe(el);
+    el.addEventListener('scroll', report, { passive: true });
+    return () => { el.removeEventListener('scroll', report); resize.disconnect(); };
+  }, [props.onEndChange]);
+
+  // 在历史页前插时按原首条的位置补偿，即使底部同时收到新消息也不跳动。
+  React.useLayoutEffect(() => {
+    const el = areaRef.current!;
+    const first = messages[0]?.id;
+    const prev = anchor.current;
+    if (prev && first && first < prev.id) {
+      const old = el.querySelector('[data-msg-id="' + prev.id + '"]');
+      if (old) {
+        const top = old.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+        el.scrollTop += top - prev.top;
+      }
+    } else if (pinned.current) el.scrollTop = el.scrollHeight;
+    const row = el.querySelector('.msg-row');
+    anchor.current = row ? { id: first, top: row.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop } : null;
+    props.onEndChange(pinned.current);
+  }, [messages, props.onEndChange]);
 
   // 旧版全局关闭钩子：空白 mousedown / Esc / 滚动 / resize
   React.useEffect(() => {
@@ -211,7 +239,7 @@ export function ChatThread(props: {
         onClick={props.onAreaClick}
         onContextMenu={onAreaContextMenu}
       >
-        {props.earlier && <button className="mx-auto block text-xs text-muted-foreground" onClick={props.earlier}>更早消息</button>}
+        {props.earlier && <button className="mx-auto block text-xs text-muted-foreground" disabled={props.paging} onClick={() => props.earlier?.().catch(() => toast.error('未能加载历史消息'))}>更早消息</button>}
         {groups.map((g, gi) => (
           <React.Fragment key={gi}>
             <div className="time-divider"><span>{g.label}</span></div>
@@ -238,7 +266,11 @@ export function ChatThread(props: {
             })}
           </React.Fragment>
         ))}
-        {!messages.length ? (
+        {props.loading ? (
+          <div className="skeleton mx-auto my-6 h-4 w-32" aria-label="加载中" aria-busy="true" />
+        ) : props.retry ? (
+          <div className="chat-load-error">消息加载失败<button onClick={props.retry}>重新加载</button></div>
+        ) : !messages.length ? (
           <div className="empty-state py-7">
             <img src="/brand/empty.png" alt="" />
             <p>还没有消息，说点什么吧</p>

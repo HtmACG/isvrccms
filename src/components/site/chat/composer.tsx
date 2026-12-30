@@ -2,7 +2,7 @@
 /**
  * 迁移页输入区 —— 旧版 index.vue 模板 327–458 行 + 录音引擎（MediaRecorder，
  * mime 优先级 / 200ms 计时 / 60s 上限自动停）与表情面板（4 分包）同构移植。
- * 对外暴露 ref：closePanels / cancelVoice / areaClick / resetForConvSwitch。
+ * 对外暴露 ref：closePanels / cancelVoice / areaClick。
  */
 import * as React from 'react';
 import { Image as ImageIcon, Mic, Quote, Send, Smile, X } from 'lucide-react';
@@ -13,7 +13,6 @@ export interface ComposerHandle {
   closePanels: () => void;
   cancelVoice: () => void;
   areaClick: () => void;
-  resetForConvSwitch: () => void;
 }
 
 const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
@@ -21,6 +20,9 @@ const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;code
 export const ChatComposer = React.forwardRef<ComposerHandle, {
   temp: boolean;
   hasConv: boolean;
+  pending: boolean;
+  text: string;
+  onText: (text: string) => void;
   quoteDraft: Msg | null;
   onClearQuote: () => void;
   onSendText: (text: string) => Promise<void> | void;
@@ -28,7 +30,8 @@ export const ChatComposer = React.forwardRef<ComposerHandle, {
   onSendVoice: (blob: Blob, duration: number) => Promise<void>;
   uploading: boolean;
 }>(function ChatComposer(props, ref) {
-  const [text, setText] = React.useState('');
+  const {text, onText: setText} = props;
+  const composing = React.useRef(false);
   const [showEmoji, setShowEmoji] = React.useState(false);
   const [showVoice, setShowVoice] = React.useState(false);
   const [pack, setPack] = React.useState(EMOJI_PACKS[0].key);
@@ -88,11 +91,6 @@ export const ChatComposer = React.forwardRef<ComposerHandle, {
       const s = stateRef.current;
       if (s.showVoice && (s.recording || s.duration > 0)) { cancelVoice(); return; }
       if (s.showVoice || s.showEmoji) closePanels();
-    },
-    resetForConvSwitch: () => {
-      const s = stateRef.current;
-      if (s.recording || s.showVoice) cancelVoice();
-      else closePanels();
     },
   }), [cancelVoice, closePanels]);
 
@@ -192,20 +190,17 @@ export const ChatComposer = React.forwardRef<ComposerHandle, {
     if (showVoice) cancelVoice();
     else setShowEmoji(false);
   };
-  const insertEmoji = (id: string) => setText((t) => t + `#EMOJI:${pack}/${id}#`);
-  const send = async () => {
-    const t = text.trim();
-    if (!t || !props.hasConv) return;
-    await props.onSendText(t);
-    setText('');
-    if (taRef.current) taRef.current.style.height = '';
+  const insertEmoji = (id: string) => setText(text + `#EMOJI:${pack}/${id}#`);
+  const send = () => {
+    if (!text.trim() || !props.hasConv || props.pending || composing.current) return;
+    void props.onSendText(text);
   };
-  const autosize = () => {
+  React.useLayoutEffect(() => {
     const el = taRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(120, Math.max(44, el.scrollHeight))}px`;
-  };
+    el.style.height = Math.min(120, Math.max(44, el.scrollHeight + 2)) + 'px';
+  }, [text]);
   const currentPack = EMOJI_PACKS.find((p) => p.key === pack) || EMOJI_PACKS[0];
   const lockTitle = props.temp ? '临时对话仅支持文字消息' : '';
 
@@ -286,12 +281,15 @@ export const ChatComposer = React.forwardRef<ComposerHandle, {
           ) : null}
           <textarea
             ref={taRef}
-            rows={2}
+            rows={1}
             value={text}
             placeholder="输入消息..."
-            onChange={(e) => { setText(e.target.value); autosize(); }}
-            onKeyUp={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); void send(); }
+            onChange={e => setText(e.target.value)}
+            onCompositionStart={() => { composing.current = true; }}
+            onCompositionEnd={() => { composing.current = false; }}
+            onKeyDown={(e) => {
+              if (composing.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+              if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (!e.repeat) send(); }
               if (e.key === 'Escape') closePanels();
             }}
           />
@@ -302,7 +300,7 @@ export const ChatComposer = React.forwardRef<ComposerHandle, {
                 className={`tool-btn${props.uploading ? ' busy' : ''}${props.temp ? ' is-locked' : ''}`}
                 title={lockTitle || '发送图片'}
                 aria-label="发送图片"
-                onClick={() => { if (!blockTempMedia() && !props.uploading) fileRef.current?.click(); }}
+                onClick={() => { if (props.hasConv && !blockTempMedia() && !props.uploading) fileRef.current?.click(); }}
               >
                 <ImageIcon />
               </button>
@@ -337,7 +335,7 @@ export const ChatComposer = React.forwardRef<ComposerHandle, {
                 <Mic />
               </button>
             </div>
-            <button type="button" className="send-btn bg-primary text-primary-foreground" onClick={() => void send()}>发送</button>
+            <button type="button" className="send-btn bg-primary text-primary-foreground" onClick={send} disabled={!props.hasConv || props.pending || !text.trim()}>发送</button>
           </div>
         </div>
       </div>

@@ -13,12 +13,12 @@ export const DialogClose = DialogPrimitive.Close;
 export const SHEET_CLASS = '';
 
 // 部分移动浏览器在键盘弹出时只缩小可视视口，固定定位的抽屉仍贴着布局视口底部。
-function ModalLayer({ children }: React.PropsWithChildren) {
+export function useKeyboardLayer(enabled = true) {
   const ref = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const viewport = window.visualViewport;
     const layer = ref.current;
-    if (!viewport || !layer) return;
+    if (!enabled || !viewport || !layer) return;
     const sync = () => {
       const inset = viewport.scale === 1 && innerHeight - viewport.height > 80;
       layer.classList.toggle('keyboard-open', inset);
@@ -38,7 +38,12 @@ function ModalLayer({ children }: React.PropsWithChildren) {
       viewport.removeEventListener('resize', sync);
       viewport.removeEventListener('scroll', sync);
     };
-  }, []);
+  }, [enabled]);
+  return ref;
+}
+
+export function ModalLayer({ children }: React.PropsWithChildren) {
+  const ref = useKeyboardLayer();
   return <div ref={ref} className="modal-layer">{children}</div>;
 }
 

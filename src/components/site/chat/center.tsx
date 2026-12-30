@@ -5,7 +5,8 @@
  * 图片/语音上传发送、路由 ?conv/?user/?tab/?cat 同步、手机端单栏切换。
  * 外观与 DOM 结构以旧版为准（chat.css 为旧 scoped 样式转译）。
  */
-import { apiFetch } from '@/lib/client';
+import { useKeyboardLayer } from '@/components/ui/dialog';
+import { apiFetch, post, del } from '@/lib/client';
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { updateNoticeCache, useNotificationCounts } from '@/components/use-message-unread';
@@ -18,14 +19,15 @@ import { UserAvatar } from '@/components/user-avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown';
 import { ReportDialog } from '@/components/content-detail';
 import { NOTICE_GROUPS, loginPayload } from '@/components/site/notice-groups';
-import { api, patch, post, del } from '@/lib/client';
+import { useConversations, useChatHistory } from './use-chat-feed';
+import { useIsMobile } from '@/lib/viewport';
 import { ChatSidebar } from './sidebar';
 import { ChatThread } from './thread';
 import { ChatComposer, type ComposerHandle } from './composer';
 import { ChatNoticeView, ChatLoginDetail, noticeTargetOf } from './notice';
 import { useChatConfirm } from './confirm';
 import {
-  getConvId, isOnline, mutedMap, normalizeMsg, peerAvatar, peerId, peerName, pinnedMap,
+  getConvId, isOnline, mutedMap, peerAvatar, peerId, peerName, pinnedMap,
   type Conv, type Msg, type Notice,
 } from './shared';
 import './chat.css';
@@ -42,18 +44,6 @@ async function uploadMedia(fd: FormData): Promise<{ url: string }> {
 const audioExt = (type: string) =>
   type.includes('webm') ? 'webm' : type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : type.includes('mpeg') ? 'mp3' : type.includes('wav') ? 'wav' : 'webm';
 
-function useIsMobile() {
-  const [mobile, setMobile] = React.useState(false);
-  React.useEffect(() => {
-    const mq = window.matchMedia('(max-width: 768px)');
-    const on = () => setMobile(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return mobile;
-}
-
 export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId = 0, initialTab, initialCat }: {
   /** 对话框内嵌模式：不读写 URL、通知点击不新开页面（消息一律就地显示） */
   embedded?: boolean;
@@ -67,22 +57,19 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const router = useRouter();
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
+  const pageRef = useKeyboardLayer(!embedded);
   const confirm = useChatConfirm();
   const composerRef = React.useRef<ComposerHandle | null>(null);
   const qc = useQueryClient();
-  const refreshBadges = () => {
-    void qc.invalidateQueries({ queryKey: ['chat', 'unread'] });
-    void qc.invalidateQueries({ queryKey: ['notifications'] });
-  };
-
   const [tab, setTab] = React.useState<'chat' | 'notice'>(initialTab ?? 'chat');
   const [noticeCat, setNoticeCat] = React.useState(initialCat ?? 'all');
   const [keyword, setKeyword] = React.useState('');
   const [sortBy, setSortBy] = React.useState<'time' | 'name'>('time');
-  const [convs, setConvs] = React.useState<Conv[]>([]);
-  const [loading, setLoading] = React.useState(false);
-  const [currentConv, setCurrentConv] = React.useState<Conv | null>(null);
-  const [messages, setMessages] = React.useState<Msg[]>([]);
+  const [selected, setSelected] = React.useState(0);
+  const [dismissed, setDismissed] = React.useState<number[]>([]);
+  const [drafts, setDrafts] = React.useState<Record<number, string>>({});
+  const sending = React.useRef(new Set<number>());
+  const [pending, setPending] = React.useState<number[]>([]);
   const counts = useNotificationCounts();
   const unreadByCat = counts.data?.byCategory || {};
   const [markingAll, setMarkingAll] = React.useState(false);
@@ -111,92 +98,30 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const isPinned = (c: Conv) => pinnedMap().has(getConvId(c));
   const bumpFlags = () => setFlagsVer((v) => v + 1);
 
-  // ===== 加载 =====
-  const selected = React.useRef(0);
-  const generation = React.useRef(0);
-  const [hasEarlier, setHasEarlier] = React.useState(false);
-  const [loadingEarlier,setLoadingEarlier] = React.useState(false);
-  const earlier = async () => {
-    if (loadingEarlier || !messages.length) return;
-    const seq = generation.current;
-    setLoadingEarlier(true);
-    try {
-      const rows = await api<any[]>('/chat/messages?conversationId=' + selected.current + '&before=' + messages[0].id);
-      if (seq !== generation.current) return;
-      setHasEarlier(rows.length === 50);
-      setMessages(prev => [...rows.map(normalizeMsg), ...prev]);
-    } catch { toast.error('未能加载历史消息'); }
-    finally { setLoadingEarlier(false); }
-  };
-  const lastVisible = messages.at(-1)?.id;
-  React.useEffect(() => {
-    if (!lastVisible || tab !== 'chat' || !currentConv || (isMobile && !mobileShowChat)) return;
-    const conversationId = Number(getConvId(currentConv));
-    const confirmRead = () => {
-      if (document.visibilityState !== 'visible' || selected.current !== conversationId) return;
-      void patch('/chat/messages',{conversationId,messageId:Number(lastVisible)}).then(() => {
-        setConvs(rows => rows.map(c => getConvId(c) === conversationId ? {...c,unread:0} : c));
-        refreshBadges();
-      }).catch(()=>{});
-    };
-    const frame = requestAnimationFrame(confirmRead);
-    document.addEventListener('visibilitychange',confirmRead);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange',confirmRead); };
-  }, [lastVisible, currentConv, tab, isMobile, mobileShowChat]);
-  const selectConv = React.useCallback(async (c: Conv) => {
-    const id = getConvId(c);
-    if (!id) { toast.warning('无效的会话ID'); return; }
-    const seq = ++generation.current;
-    selected.current = Number(id);
-    setMessages([]);
-    setHasEarlier(false);
-    setCurrentConv({ ...c, id });
+  const { list, reload: loadConvs } = useConversations(meId, tab === 'chat');
+  const convs = (list.data ?? []).filter(c => !dismissed.includes(Number(c.id)) || c.last_message);
+  const currentConv = convs.find(c => Number(c.id) === selected) ?? null;
+  const visible = tab === 'chat' && (!isMobile || mobileShowChat);
+  const history = useChatHistory(meId, currentConv, visible, list.dataUpdatedAt);
+  const { messages, change: setMessages } = history;
+
+  const selectConv = React.useCallback((c: Conv) => {
+    setSelected(Number(c.id));
+    setTab('chat');
     setMobileShowChat(true);
     setQuoteDraft(null);
-    composerRef.current?.resetForConvSwitch();
-    try {
-      const res = await api<any>(`/chat/messages?conversationId=${id}&page=1&pageSize=50`);
-      const list: any[] = Array.isArray(res) ? res : res?.list || res?.data || [];
-      if (generation.current !== seq) return;
-      setHasEarlier(list.length === 50);
-      setMessages(list.map(normalizeMsg));
-      if (!Array.isArray(res) && res?.temp !== undefined) setCurrentConv((cur) => (cur ? { ...cur, temp: Number(res.temp) ? 1 : 0 } : cur));
-      refreshBadges();
-    } catch (e: any) {
-      if (generation.current !== seq) return;
-      setMessages([]);
-      toast.error('加载消息失败：' + (e?.message || '未知错误'));
-    }
   }, []);
-  const loadConvs = React.useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    try {
-      const res = await api<any>('/chat/conversations');
-      const list: any[] = Array.isArray(res) ? res : res?.list || res?.data || [];
-      const mapped = list.map((item) => ({ ...item, id: getConvId(item) }));
-      setConvs(mapped);
-      const convId = embedded ? initialConvId : Number(searchParams.get('conv'));
-      if (convId && !currentConv) {
-        const c = mapped.find((x) => Number(x.id) === convId);
-        if (c) { await selectConv(c); return; }
-      }
-      // PC 默认打开第一个会话（仅当前未选中时，避免刷新预览把正在聊的会话拽走）
-      if (mapped.length && !isMobile && !currentConv) await selectConv(mapped[0]);
-      else if (!mapped.length) { setCurrentConv(null); setMessages([]); }
-    } catch (e: any) {
-      toast.error('加载会话列表失败：' + (e?.message || '未知错误'));
-    } finally {
-      setLoading(false);
-    }
-  }, [user, isMobile, searchParams, selectConv, currentConv]);
 
   React.useEffect(() => {
+    setSelected(0);
+    setDismissed([]);
+    setDrafts({});
+    sending.current.clear();
+    setPending([]);
     setLoginDetail(null);
-    if (!user) { setConvs([]); setMessages([]); setCurrentConv(null); return; }
-    void loadConvs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+    setQuoteDraft(null);
+    handledConv.current = '';
+  }, [meId]);
 
   // 路由 ?tab/?cat 同步（查询串指纹守卫，避免对象身份变化拽回 tab）；内嵌对话框模式不读 URL
   React.useEffect(() => {
@@ -215,66 +140,43 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
       setNoticeCat(k);
     }
   }, [searchParams, embedded]);
-  // 路由 ?conv / ?user：会话列表就绪后定位/创建；内嵌模式改用 initialConvId / initialUserId
+  // 深链与内嵌入口共用选择逻辑。后台更新会话列表时不重复打开已退出的聊天。
+  const convParam = embedded ? initialConvId : Number(searchParams.get('conv'));
+  const userParam = embedded ? initialUserId : Number(searchParams.get('user'));
   React.useEffect(() => {
-    if (embedded || !user || !convs.length) return;
-    const convParam = searchParams.get('conv') || '';
-    const userParam = searchParams.get('user') || '';
-    const key = `${convParam}|${userParam}`;
-    if (!key || key === '|' || key === handledConv.current) return;
-    if (convParam) {
-      const c = convs.find((x) => Number(x.id) === Number(convParam));
-      if (c) { handledConv.current = key; void selectConv(c); }
+    if (!meId || !list.data || tab !== 'chat') return;
+    const key = meId + ':' + convParam + ':' + userParam;
+    if (handledConv.current === key) return;
+    handledConv.current = key;
+    if (userParam && !convParam) {
+      void post<{id:number}>('/chat/conversations', { userId: userParam }).then(async created => {
+        await qc.invalidateQueries({ queryKey: ['chat','conversations',meId] });
+        if (handledConv.current === key) selectConv({ id: created.id });
+      }).catch(e => toast.error(e.message || '创建会话失败'));
       return;
     }
-    if (userParam) {
-      handledConv.current = key;
-      void (async () => {
-        try {
-          const created = await post<{ id: number }>('/chat/conversations', { userId: Number(userParam) });
-          const res = await api<any>('/chat/conversations');
-          const list: any[] = Array.isArray(res) ? res : res?.list || [];
-          const mapped = list.map((item) => ({ ...item, id: getConvId(item) }));
-          setConvs(mapped);
-          const c = mapped.find((x) => Number(x.id) === Number(created?.id));
-          if (c) await selectConv(c);
-        } catch (e: any) { toast.error(e?.message || '创建会话失败'); }
-      })();
-    }
-  }, [user, convs, searchParams, selectConv]);
+    const target = list.data.find(c => Number(c.id) === convParam);
+    if (target) selectConv(target);
+    else if (!isMobile && !selected && list.data.length) selectConv(list.data[0]);
+  }, [meId, list.data, tab, convParam, userParam, qc, selectConv, selected, isMobile]);
 
-  // 内嵌模式：按 initialUserId 就地创建/定位会话（个人主页「私信」按钮入口，不新开页面）
-  const handledEmbeddedUser = React.useRef(0);
-  React.useEffect(() => {
-    if (!embedded || !initialUserId || !user || handledEmbeddedUser.current === initialUserId) return;
-    handledEmbeddedUser.current = initialUserId;
-    void (async () => {
-      try {
-        const created = await post<{ id: number }>('/chat/conversations', { userId: initialUserId });
-        const res = await api<any>('/chat/conversations');
-        const list: any[] = Array.isArray(res) ? res : res?.list || [];
-        const mapped = list.map((item) => ({ ...item, id: getConvId(item) }));
-        setConvs(mapped);
-        const c = mapped.find((x) => Number(x.id) === Number(created?.id));
-        if (c) await selectConv(c);
-      } catch (e: any) { toast.error(e?.message || '创建会话失败'); }
-    })();
-  }, [embedded, initialUserId, user, selectConv]);
-
-  // ===== 会话动作 =====
   const sendText = async (text: string) => {
-    if (!currentConv) return;
+    if (!currentConv || sending.current.has(selected)) return;
+    sending.current.add(selected);
+    setPending(ids => [...ids, selected]);
     try {
-      const msg = await post<any>('/chat/messages', {
-        conversationId: Number(getConvId(currentConv)),
-        content: text,
-        msgType: 'text',
-        quoteId: quoteDraft?.id,
+      const msg = await post<Msg>('/chat/messages', {
+        conversationId: selected, content: text.trim(), msgType: 'text', quoteId: quoteDraft?.id,
       });
-      if (selected.current === Number(getConvId(currentConv))) setMessages((m) => [...m, normalizeMsg(msg)]);
-      setQuoteDraft(null);
+      history.append(msg);
+      setQuoteDraft(q => q === quoteDraft ? null : q);
+      setDrafts(all => all[selected] === text ? { ...all, [selected]: '' } : all);
       void loadConvs();
     } catch (e: any) { toast.error('发送失败：' + (e?.message || '未知错误')); }
+    finally {
+      sending.current.delete(selected);
+      setPending(ids => ids.filter(id => id !== selected));
+    }
   };
   const sendImages = async (files: File[]) => {
     if (!currentConv) return;
@@ -287,7 +189,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
         const msg = await post<any>('/chat/messages', {
           conversationId: Number(getConvId(currentConv)), msgType: 'image', mediaUrl: up.url, content: '',
         });
-        if (selected.current === Number(getConvId(currentConv))) setMessages((m) => [...m, normalizeMsg(msg)]);
+        history.append(msg);
       }
       void loadConvs();
     } catch (e: any) { toast.error('图片发送失败：' + (e?.message || '未知错误')); }
@@ -302,8 +204,8 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     const msg = await post<any>('/chat/messages', {
       conversationId: Number(getConvId(currentConv)), msgType: 'voice', mediaUrl: up.url, duration, content: '',
     });
-    if (selected.current === Number(getConvId(currentConv))) setMessages((m) => [...m, normalizeMsg(msg)]);
-    setQuoteDraft(null);
+    history.append(msg);
+    setQuoteDraft(q => q === quoteDraft ? null : q);
     void loadConvs();
     toast.success('语音已发送');
   };
@@ -322,8 +224,11 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     if (!ok) return;
     try {
       await post(`/chat/conversations/${getConvId(c)}/clear`);
-      setConvs((list) => list.filter((x) => String(getConvId(x)) !== String(getConvId(c))));
-      if (String(getConvId(currentConv)) === String(getConvId(c))) { setCurrentConv(null); setMessages([]); setMobileShowChat(false); }
+      const id = Number(c.id);
+      setDismissed(ids => [...ids, id]);
+      setDrafts(all => ({ ...all, [id]: '' }));
+      if (id === selected) { setSelected(0); setMobileShowChat(false); }
+      void loadConvs();
       toast.success('会话已删除');
     } catch (e: any) { toast.error(e?.message || '删除失败'); }
   };
@@ -334,7 +239,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     if (cmd === 'clear') {
       const ok = await confirm.ask({ title: '清空聊天记录', message: '确定要清空与该会话的所有聊天记录吗？', okText: '清空', danger: true });
       if (!ok) return;
-      try { await post(`/chat/conversations/${id}/clear`); setMessages([]); void loadConvs(); toast.success('聊天记录已清空'); }
+      try { await post(`/chat/conversations/${id}/clear`); setMessages(() => []); void loadConvs(); toast.success('聊天记录已清空'); }
       catch (e: any) { toast.error(e?.message || '清空失败'); }
     } else if (cmd === 'pin') togglePin(c);
     else if (cmd === 'mute') toggleMute(c);
@@ -389,6 +294,13 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
     // 登录提醒：就地展开详情（严禁新开页面）；其余通知内嵌模式就地显示，页面模式沿用旧版跳转原文
     if (loginPayload(n)) { setLoginDetail(n); setMobileShowChat(true); return; }
     const target = noticeTargetOf(n);
+    const chat = n.category === 'message' && target?.match(/^\/chat\?conv=(\d+)$/);
+    if (chat) {
+      setKeyword('');
+      selectConv({id:Number(chat[1])});
+      void loadConvs();
+      return;
+    }
     if (target && !embedded) router.push(target);
   };
   const deleteNotice = async (n: Notice) => {
@@ -447,7 +359,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const isTempConv = Number(currentConv?.temp) === 1;
 
   return (
-    <div className="chat-page">
+    <div ref={pageRef} className="chat-page">
       <div className={`chat-layout${mobileShowChat ? ' mobile-show-chat' : ''}`}>
         <ChatSidebar
           user={user}
@@ -458,7 +370,8 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
           sortBy={sortBy}
           onSort={setSortBy}
           convs={sortedConvs}
-          loading={loading}
+          loading={!!meId && list.isPending}
+          retry={list.isError && !list.data ? () => void list.refetch() : undefined}
           currentId={currentConv ? getConvId(currentConv) : null}
           onSelect={(c) => void selectConv(c)}
           isMuted={isMuted}
@@ -514,7 +427,11 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
               </header>
               <ChatThread
                 key={currentConv.id}
-                earlier={hasEarlier && !loadingEarlier ? earlier : undefined}
+                earlier={history.earlier}
+                paging={history.paging}
+                onEndChange={history.setAtEnd}
+                loading={history.loading}
+                retry={history.failed ? () => void history.retry() : undefined}
                 messages={messages}
                 meId={meId}
                 peerLabel={peerName(currentConv)}
@@ -525,9 +442,13 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
                 onDelete={(m) => void deleteMsg(m)}
               />
               <ChatComposer
+                key={'composer-' + selected}
                 ref={composerRef}
+                text={drafts[selected] ?? ''}
+                onText={text => setDrafts(all => ({ ...all, [selected]: text }))}
+                pending={pending.includes(selected)}
                 temp={isTempConv}
-                hasConv={!!currentConv}
+                hasConv={!history.loading && !history.failed}
                 quoteDraft={quoteDraft}
                 onClearQuote={() => setQuoteDraft(null)}
                 onSendText={sendText}
@@ -538,11 +459,12 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
             </>
           ) : tab === 'chat' ? (
             <div className="chat-empty">
+              {(meId && list.isPending) || list.isError ? null : (
               <div className="empty-state">
                 <MessageCircle />
                 <h3>{user ? '开始聊天' : '登录后查看消息'}</h3>
                 <p>{user ? '从左侧选择一个联系人开始对话' : '登录后即可收发私信、查看通知'}</p>
-              </div>
+              </div>)}
             </div>
           ) : user ? (
             <>
