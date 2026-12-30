@@ -1,1 +1,0 @@
-import{_ as r,M as s}from"./index-CTLbxHmt.js";const u=async(e,t={},a,n="warning")=>!await r.confirm(`是否${a}？`,"确认操作",{confirmButtonText:"确定",cancelButtonText:"取消",type:n,draggable:!0}).then(()=>!0,()=>!1)||!await e(t)?!1:(s.success("操作成功"),!0);export{u};

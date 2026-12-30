@@ -304,6 +304,7 @@ const settingTabs: { key: string; label: string; fields: FieldDef[] }[] = [
     { key: 'profile_default_covers', label: '主页默认封面', type: 'textarea', full: true, placeholder: '每行一个图片 URL，共 3 个', hint: '普通用户的主页背景仅可选这 3 个默认封面或自定义纯色；留空使用内置默认封面' },
     { key: 'site_logo', label: 'Logo 地址' }, { key: 'site_logo_light', label: '浅色 Logo' }, { key: 'site_logo_dark', label: '深色 Logo' },
     { key: 'site_status', label: '站点开放', type: 'switch' }, { key: 'theme_color', label: '主题色' },
+    { key: 'card_radius', label: '前台圆角角度', type: 'number', hint: '单位 px，作用于卡片、按钮、搜索框、轮播图、下拉框、弹窗等；0 为直角' },
     { key: 'site_close_notice', label: '维护公告', type: 'textarea', full: true },
     { key: 'home_hero_title', label: '首页标题' }, { key: 'home_hero_desc', label: '首页描述' },
     { key: 'announcement', label: '站点公告', type: 'textarea', full: true },

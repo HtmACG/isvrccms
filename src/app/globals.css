@@ -35,6 +35,8 @@
   --admin: #1e80ff;
   --admin-soft: #eaf2ff;
   --radius: 0.25rem;
+  /* 前台全局圆角：后台「站点信息 → 前台圆角角度」写入 --card-radius，缺省 12px */
+  --card-radius: 12px;
 }
 
 .dark {
@@ -93,10 +95,12 @@
   --font-sans: var(--site-font-sans);
   --font-mono: var(--site-font-mono);
   /* 标签、控件、浮层按尺寸递增。 */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
+  /* 前台全局圆角统一跟随后台「前台圆角角度」设置；圆形头像 / 开关等 rounded-full 不受影响。 */
+  --radius-sm: var(--card-radius);
+  --radius-md: var(--card-radius);
+  --radius-lg: var(--card-radius);
+  --radius-xl: var(--card-radius);
+  --radius-2xl: var(--card-radius);
   --shadow-card: none;
   /* 应用户要求去除卡片/浮层投影：保留 1px 实描边保证边缘锋利，投影统一置 none */
   --shadow-pop: none;
@@ -143,7 +147,8 @@ html body[data-scroll-locked] {
 
 @layer components {
   .card-surface {
-    @apply rounded-xl bg-card;
+    @apply bg-card;
+    border-radius: var(--card-radius);
     /* 主板块卡片不做入场动画：容器半透明/位移会让表单与内容看起来溢出、错位，保持静态最稳 */
   }
   .article-row {
@@ -206,10 +211,12 @@ html body[data-scroll-locked] {
   /* 分段式筛选 tab（评论区排序 / 文章页 feed 共用）：灰底圆角容器，
      选中项白卡+阴影+主题色加粗，未选中灰字；样式参考用户图、配色走站点主题 */
   .seg-tabs {
-    @apply inline-flex shrink-0 items-center gap-1 rounded-[10px] bg-muted p-1;
+    @apply inline-flex shrink-0 items-center gap-1 bg-muted p-1;
+    border-radius: var(--card-radius);
   }
   .seg-tabs > button {
-    @apply rounded-[7px] px-4 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground;
+    @apply px-4 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground;
+    border-radius: var(--card-radius);
   }
   .seg-tabs > button[data-active='true'] {
     @apply bg-card font-medium text-primary-ink;
@@ -662,7 +669,7 @@ html.reading-mode [data-reading-hide] {
 @media (max-width: 1023.98px) {
   .community .card-surface, .gallery .card-surface, .article-channel .card-surface,
   .board-strip, .banner-grid > :first-child, .banner-grid > :nth-child(2) > * {
-    border-radius: 9px;
+    border-radius: var(--card-radius);
   }
   .board-strip {
     padding: 4px 8px;
@@ -685,7 +692,7 @@ html.reading-mode [data-reading-hide] {
     position: absolute;
     inset: 7px 0;
     z-index: -1;
-    border-radius: 6px;
+    border-radius: var(--card-radius);
     background: var(--muted);
   }
   .board-strip button[aria-pressed="true"] { color: var(--primary-ink); font-weight: 600; }
@@ -694,7 +701,7 @@ html.reading-mode [data-reading-hide] {
   .community .tab-row, .gallery .tab-row {
     min-height: 48px;
     gap: clamp(0px, 1.6vw, 14px);
-    border-radius: 9px;
+    border-radius: var(--card-radius);
     padding-inline: 10px;
     background: var(--card);
     border: 0;
@@ -718,13 +725,13 @@ html.reading-mode [data-reading-hide] {
   .post-card > div:first-child > div > div a { font-size: 14px; font-weight: 500; }
   .post-card h2 { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
   .post-card h2 + p { font-size: 14px; line-height: 1.6; color: var(--secondary-foreground); }
-  .post-card > .grid { border-radius: 10px; }
+  .post-card > .grid { border-radius: var(--card-radius); }
   .post-card > .grid img { max-height: min(56vh, 420px); }
   .post-actions { gap: 0; padding-top: 0; margin-top: 10px; font-size: 13px; color: var(--secondary-foreground); }
   .post-actions > * { min-width: 44px; min-height: 44px; flex: 1; gap: 6px; justify-content: center; }
   .post-actions svg { width: 18px; height: 18px; }
   .post-actions [aria-pressed="true"] { color: var(--primary); }
-  .quick-post > :is(button,input), .article-channel form :is(input,button) { height: 36px; border-radius: 7px; }
+  .quick-post > :is(button,input), .article-channel form :is(input,button) { height: 36px; border-radius: var(--card-radius); }
   .quick-post button, .article-channel form button { position: relative; padding-inline: 12px; font-size: 13px; }
   .quick-post button::after, .article-channel form button::after { content: ''; position: absolute; inset: -4px 0; }
   .quick-post > a { min-width: 44px; }
@@ -794,9 +801,9 @@ html.reading-mode [data-reading-hide] {
     padding-inline: 3px;
     font-size: 12px;
   }
-  .feed-list > .text-center button { min-height: 44px; padding-inline: 18px; border-radius: 6px; }
+  .feed-list > .text-center button { min-height: 44px; padding-inline: 18px; border-radius: var(--card-radius); }
   .gallery .tab-row, .article-channel .mb-4 { margin-bottom: 10px; }
-  .gallery-item { background: var(--card); border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
+  .gallery-item { background: var(--card); border-radius: var(--card-radius); overflow: hidden; margin-bottom: 10px; }
   .gallery-item > div:first-child { border-radius: 0; }
   .gallery-item > p { margin-top: 9px; padding-inline: 10px; }
   .gallery-item > div:last-child { padding: 0 10px 11px; gap: 4px; }
@@ -807,7 +814,7 @@ html.reading-mode [data-reading-hide] {
   .mobile-nav a[aria-current] { color: var(--primary-ink); }
   .mobile-nav a[aria-current] svg { fill: var(--accent); }
   .community .skeleton { background-color: color-mix(in srgb, var(--muted-foreground) 14%, var(--card)); }
-  .community .board-strip > .skeleton { margin-block: 7px; border-radius: 6px; }
+  .community .board-strip > .skeleton { margin-block: 7px; border-radius: var(--card-radius); }
   .community .trend-strip + .feed-list { margin-top: 0; }
   .modal-layer .dialog-anim {
     max-height: 85vh;
@@ -828,7 +835,7 @@ html.reading-mode [data-reading-hide] {
 
 @media (max-width: 767.98px) {
   .site-shell .page-wrap:not(.reading-wrap) > .card-surface,
-  .content-view .card-surface, .search-view .card-surface { border-radius: 9px; }
+  .content-view .card-surface, .search-view .card-surface { border-radius: var(--card-radius); }
   .content-view:not(.reading-wrap), .search-view { padding: 10px; overflow-wrap: anywhere; }
   .content-view .card-surface:not(.reading-card) { padding: 14px; }
   .content-view h1 { font-size: 18px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
@@ -839,12 +846,12 @@ html.reading-mode [data-reading-hide] {
   .detail-actions > button span { display: none; }
   .detail-actions > span { padding-inline: 4px; }
   #comments.card-surface { margin-top: 10px; padding-top: 0; }
-  #comments .seg-tabs { padding: 2px; gap: 2px; border-radius: 7px; }
+  #comments .seg-tabs { padding: 2px; gap: 2px; border-radius: var(--card-radius); }
   #comments .seg-tabs > button {
     position: relative;
     min-height: 26px;
     padding: 3px 8px;
-    border-radius: 5px;
+    border-radius: var(--card-radius);
     font-size: 12px;
   }
   /* 排序按钮视觉高度 26px，上下各扩展 9px 供触摸。 */
@@ -879,14 +886,14 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
 .settings-panel > button:last-child { border-radius: 50%; padding: 6px; }
 .settings-panel .scroll-thin { scrollbar-width: thin; }
 .settings-panel aside button[aria-current] { background: color-mix(in srgb, var(--primary) 11%, var(--card)); }
-.dropdown-shadow, .nav-drop-panel { border-radius: 12px; }
+.dropdown-shadow, .nav-drop-panel { border-radius: var(--card-radius); }
 @media (min-width: 768px) {
   .site-shell > header { background-color: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(16px); }
-  .site-shell > header form input { border-radius: 18px; }
+  .site-shell > header form input { border-radius: var(--card-radius); }
   .site-shell > header nav[aria-label="主导航"] :is(a,button):where(:not(.nav-drop-panel *)) { color: var(--secondary-foreground); }
   .site-shell > header nav[aria-label="主导航"] :is(a,button):is(.font-semibold,:hover) { color: var(--primary-ink); }
-  .site-shell .card-surface, .community .tab-row, .board-strip { border-radius: 12px; border: 0; }
-  .banner-grid > :first-child, .banner-grid > :nth-child(2) > * { border-radius: 14px; }
+  .site-shell .card-surface, .community .tab-row, .board-strip { border-radius: var(--card-radius); border: 0; }
+  .banner-grid > :first-child, .banner-grid > :nth-child(2) > * { border-radius: var(--card-radius); }
   .banner-grid a > span:last-child { bottom: 14px; left: 16px; font-size: 15px; }
   .banner-grid > :first-child a > span:last-child { bottom: 25px; left: 22px; font-size: clamp(18px,1.65vw,23px); font-weight: 600; }
   .banner-grid > :first-child a > span:first-of-type { height: 42%; }
@@ -898,21 +905,21 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
   .community .trend-strip { padding: 0 6px; border: 0; background: transparent; margin: 8px 0; }
   .community .trend-strip + .feed-list { margin-top: 0; }
   .community .trend-strip > svg { color: #ed7142; }
-  .community .trend-strip .chip { padding: 5px 10px; font-size: 12px; background-color: var(--card); border-radius: 16px; color: var(--secondary-foreground); }
+  .community .trend-strip .chip { padding: 5px 10px; font-size: 12px; background-color: var(--card); border-radius: var(--card-radius); color: var(--secondary-foreground); }
   .community .trend-strip .chip:hover { color: var(--primary-ink); background-color: var(--accent); }
   .post-card { padding: 18px 20px 12px; }
   .post-card h2 { font-size: 18px; line-height: 1.55; }
   .post-card h2 + p { font-size: 14px; color: var(--secondary-foreground); }
-  .post-card > .grid { border-radius: 9px; gap: 6px; }
-  .post-card > .grid > a { border-radius: 8px; }
+  .post-card > .grid { border-radius: var(--card-radius); gap: 6px; }
+  .post-card > .grid > a { border-radius: var(--card-radius); }
   .community .sticky-side .card-surface { padding: 16px 18px; }
   .sticky-side .card-surface.sidebar-stories { padding-inline: 14px; }
   .community .sticky-side h3 { font-size: 16px; }
-  .gallery-item { border-radius: 12px; background: var(--card); padding-bottom: 14px; overflow: hidden; }
+  .gallery-item { border-radius: var(--card-radius); background: var(--card); padding-bottom: 14px; overflow: hidden; }
   .gallery-item > div:first-child { border-radius: 0; }
   .gallery-item > p, .gallery-item > div:last-child { padding-inline: 12px; }
   .gallery-item > p { font-size: 16px; }
-  .dialog-anim { border-radius: 16px; }
+  .dialog-anim { border-radius: var(--card-radius); }
 }
 @media (min-width: 1024px) {
   /* 页面居中后，已有的右侧留白可抵扣浮动工具栏占用的宽度。 */
@@ -922,7 +929,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
   .banner-grid > :nth-child(2) { gap: 12px; }
   .banner-grid > :nth-child(2) > * { height: auto; min-height: 0; }
   .board-strip { padding: 10px 14px; gap: 6px; }
-  .board-strip button { border: 0; border-radius: 8px; color: var(--secondary-foreground); font-size: 13px; }
+  .board-strip button { border: 0; border-radius: var(--card-radius); color: var(--secondary-foreground); font-size: 13px; }
   .board-strip button:is([aria-pressed="true"],:hover) { color: var(--primary-ink); background-color: var(--accent); }
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
@@ -932,7 +939,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
 @media (max-width: 767.98px) {
   .mobile-settings { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .mobile-settings header { min-height: calc(46px + env(safe-area-inset-top)); }
-  .mobile-settings .card-surface { border-radius: 10px; }
+  .mobile-settings .card-surface { border-radius: var(--card-radius); }
   .article-channel .seg-tabs > button::after, .search-view form button[type=submit]::after { content: ''; position: absolute; inset: -6px 0; }
   .search-view .card-surface button:not(.tab-item) { overflow-wrap: anywhere; max-width: 100%; }
   .article-channel article button, .article-channel article h2 { min-width: 0; max-width: 100%; }

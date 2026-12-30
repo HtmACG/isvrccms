@@ -17,6 +17,16 @@ export function SiteProvider({ children, initial }: { children: React.ReactNode;
   // 否则只改 --primary 会出现「紫边粉底」这类配色割裂。
   // 用注入样式表而非内联变量：内联会压过 .dark，导致深色模式拿不到对应的深色派生值。
   const themeColor = data?.site?.themeColor;
+  const cardRadius = data?.site?.cardRadius;
+  // 后台「站点信息 → 前台圆角角度」：写入全局 CSS 变量，前台卡片、控件、浮层统一读取该变量。
+  React.useEffect(() => {
+    if (typeof cardRadius === 'number' && Number.isFinite(cardRadius)) {
+      const radius = Math.min(32, Math.max(0, Math.round(cardRadius)));
+      document.documentElement.style.setProperty('--card-radius', `${radius}px`);
+    } else {
+      document.documentElement.style.removeProperty('--card-radius');
+    }
+  }, [cardRadius]);
   React.useEffect(() => {
     const id = 'site-theme-color';
     let el = document.getElementById(id) as HTMLStyleElement | null;
