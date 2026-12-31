@@ -704,9 +704,40 @@
   .chat-page .notice-item.is-login-card .n-icon { display: none; }
 }
 
+/* ========== PC 窗口最大化 ========== */
+.chat-page.is-maximized {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  margin: 0;
+  background: var(--background);
+}
+.chat-page.is-maximized .chat-layout { border-radius: 0; }
+.chat-page.is-maximized .bubble .msg-image-wrap { max-width: min(420px, 48vw); }
+.chat-page.is-maximized .bubble .msg-image { max-height: min(480px, 56dvh); }
+.chat-page.is-maximized .msg-content { max-width: min(72%, 760px); }
+
+.chat-dialog-host.is-maximized {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+}
+
 /* ========== 对话框内嵌宿主（消息严禁新开页面） ========== */
 .chat-dialog-host .chat-page { width: 100%; max-width: none; height: 100%; padding: 0; margin: 0; }
 .chat-dialog-host .chat-layout { height: 100%; border: none; border-radius: 0; box-shadow: none; }
+/* 内嵌对话框最大化由外框 .chat-dialog-host.is-maximized 承担，内部页面不再 fixed，避免层级与圆角冲突 */
+.chat-dialog-host.is-maximized .chat-page.is-maximized { position: static; width: 100%; height: 100%; background: transparent; }
 @media (max-width: 767.98px) {
   .chat-dialog-host .chat-page { height: 100%; }
   .chat-dialog-host .sidebar { padding: 10px 12px; }

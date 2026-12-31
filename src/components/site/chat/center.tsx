@@ -11,7 +11,7 @@ import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { updateNoticeCache, useMessageUnread } from '@/components/use-message-unread';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, MessageCircle, MoreHorizontal, Wifi, WifiOff } from 'lucide-react';
+import { ArrowLeft, Maximize2, MessageCircle, Minimize2, MoreHorizontal, Wifi, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/auth-provider';
 import { useLoginDialog } from '@/components/site/login-dialog';
@@ -44,13 +44,15 @@ async function uploadMedia(fd: FormData): Promise<{ url: string }> {
 const audioExt = (type: string) =>
   type.includes('webm') ? 'webm' : type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : type.includes('mpeg') ? 'mp3' : type.includes('wav') ? 'wav' : 'webm';
 
-export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId = 0, initialTab, initialCat }: {
+export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId = 0, initialTab, initialCat, onMaximizedChange }: {
   /** 对话框内嵌模式：不读写 URL、通知点击不新开页面（消息一律就地显示） */
   embedded?: boolean;
   initialConvId?: number;
   initialUserId?: number;
   initialTab?: 'chat' | 'notice';
   initialCat?: string;
+  /** PC 模式最大化状态变化（内嵌对话框用于同步外框尺寸） */
+  onMaximizedChange?: (maximized: boolean) => void;
 } = {}) {
   const { user, loading: authLoading } = useAuth();
   const { openLogin } = useLoginDialog();
@@ -77,6 +79,25 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const [quoteDraft, setQuoteDraft] = React.useState<Msg | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const [mobileShowChat, setMobileShowChat] = React.useState(embedded && initialTab === 'notice');
+  const [maximized, setMaximized] = React.useState(false);
+  const onMaxRef = React.useRef(onMaximizedChange);
+  onMaxRef.current = onMaximizedChange;
+  const toggleMaximize = React.useCallback(() => {
+    setMaximized((v) => {
+      const next = !v;
+      onMaxRef.current?.(next);
+      return next;
+    });
+  }, []);
+  React.useEffect(() => {
+    if (!isMobile) return;
+    setMaximized((v) => {
+      if (!v) return v;
+      onMaxRef.current?.(false);
+      return false;
+    });
+  }, [isMobile]);
+  React.useEffect(() => () => { onMaxRef.current?.(false); }, []);
   const [loginDetail, setLoginDetail] = React.useState<Notice | null>(null);
   const [, setFlagsVer] = React.useState(0);
   const [report, setReport] = React.useState<{ id: number; name: string } | null>(null);
@@ -359,7 +380,7 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
   const isTempConv = Number(currentConv?.temp) === 1;
 
   return (
-    <div ref={pageRef} className="chat-page">
+    <div ref={pageRef} className={`chat-page${maximized && !isMobile ? ' is-maximized' : ''}`}>
       <div className={`chat-layout${mobileShowChat ? ' mobile-show-chat' : ''}`}>
         <ChatSidebar
           user={user}
@@ -408,6 +429,18 @@ export function ChatCenter({ embedded = false, initialConvId = 0, initialUserId 
                   </div>
                 </div>
                 <div className="header-actions">
+                  {!isMobile && tab === 'chat' && currentConv ? (
+                    <button
+                      type="button"
+                      className="action-btn"
+                      title={maximized ? '还原窗口' : '最大化窗口'}
+                      aria-label={maximized ? '还原窗口' : '最大化窗口'}
+                      aria-pressed={maximized}
+                      onClick={toggleMaximize}
+                    >
+                      {maximized ? <Minimize2 /> : <Maximize2 />}
+                    </button>
+                  ) : null}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button type="button" className="action-btn" title="更多操作" aria-label="更多操作">

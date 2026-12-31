@@ -72,6 +72,8 @@ export function WorkNotePage({ id }: { id: number }) {
 function NotePanel({ id }: { id: number }) {
   const { user } = useAuth();
   const site = useSite();
+  // 后台「关闭全局评论区」时，作品弹窗同步隐藏评论区与评论入口
+  const commentsOpen = site?.features.comment !== false;
   const { openLogin } = useLoginDialog();
   const { share: openShare } = useShareSheet();
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
@@ -195,9 +197,9 @@ function NotePanel({ id }: { id: number }) {
             {content.ip_location ? ` · IP属地：${content.ip_location}` : ''}
             {content.location ? ` · ${content.location}` : ''}
           </p>
-          {published && <div className="mt-4 border-t border-border">
+          {published && commentsOpen ? <div className="mt-4 border-t border-border">
             <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} modal />
-          </div>}
+          </div> : null}
         </div>
         {published && <div className="flex shrink-0 items-center gap-2.5 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground">
           {(site?.features.like !== false || content.liked) && <button onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors', content.liked ? 'bg-accent text-primary' : 'bg-muted hover:text-primary')} aria-label="喜欢">
@@ -206,9 +208,9 @@ function NotePanel({ id }: { id: number }) {
           {(site?.features.favorite !== false || content.favorited) && <button onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 rounded-full px-3 py-1.5 transition-colors', content.favorited ? 'bg-accent text-primary' : 'bg-muted hover:text-primary')} aria-label="收藏">
             <Bookmark className={cn('size-[18px]', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}
           </button>}
-          <button onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="stat-num inline-flex items-center gap-1 p-1.5 transition-colors hover:text-primary" aria-label="评论">
+          {commentsOpen ? <button onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="stat-num inline-flex items-center gap-1 p-1.5 transition-colors hover:text-primary" aria-label="评论">
             <MessageCircle className="size-[18px]" /><CommentCount item={content} />
-          </button>
+          </button> : null}
           {(site?.features.share !== false) && <button onClick={share} className="ml-auto inline-flex items-center gap-1 transition-colors hover:text-primary" aria-label="分享">
             <Share2 className="size-[18px]" />分享
           </button>}

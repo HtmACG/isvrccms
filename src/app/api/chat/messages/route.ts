@@ -144,13 +144,13 @@ export async function POST(request: NextRequest) {
     const result = await withTransaction(async conn => {
       if (mediaUrl) {
         const [media] = await conn.query<any[]>(`SELECT id FROM media_files WHERE user_id=? AND storage_driver='chat' AND url=? AND kind=?
-          AND (kind<>'audio' OR created_at>${voiceCutoff}) FOR UPDATE`,
+          AND created_at>${voiceCutoff} FOR UPDATE`,
           [viewer.id,mediaUrl,type === 'voice' ? 'audio' : 'image']);
         if (media.length && type === 'voice') {
           const [sent] = await conn.query<any[]>('SELECT id FROM messages WHERE media_url=? LIMIT 1 FOR UPDATE',[mediaUrl]);
           if (sent.length) throw new ApiError(400,'请重新录制语音');
         }
-        if (!media.length) throw new ApiError(403,'请使用本人上传的会话附件');
+        if (!media.length) throw new ApiError(403, type === 'voice' ? '语音已过期，请重新录制' : '图片已过期，请重新上传');
       }
       const [inserted] = await conn.execute<ResultSetHeader>(
         'INSERT INTO messages (conversation_id,sender_id,content,msg_type,media_url,duration,quote_id,quote_snapshot,mentions) VALUES (?,?,?,?,?,?,?,?,?)',

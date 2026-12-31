@@ -16,6 +16,7 @@ import { SearchResultsSkeleton } from '@/components/skeletons';
 import { ListPagination } from '@/components/list-pagination';
 import { EmptyState, ListRetry } from '@/components/empty-state';
 import { useAuth } from '@/components/auth-provider';
+import { useSite } from '@/components/site-provider';
 
 interface SearchResult {
   contents: Content[];
@@ -46,6 +47,7 @@ function Highlight({ text, q }: { text?: string | null; q: string }) {
 }
 
 function ContentRow({ item, q }: { item: Content; q: string }) {
+  const site = useSite();
   const thumb = item.cover || item.images?.[0];
   const title = item.title || item.summary || KIND_LABEL[item.type];
   return (
@@ -74,7 +76,7 @@ function ContentRow({ item, q }: { item: Content; q: string }) {
         <span>{KIND_LABEL[item.type]}</span>
         <span className="hidden items-center gap-1 md:inline-flex"><Eye className="size-3.5" />{formatCount(item.view_count)}</span>
         <span className="inline-flex items-center gap-1 max-md:ml-auto"><Heart className="size-3.5" />{formatCount(item.like_count)}</span>
-        <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>
+        {site?.features.comment !== false && <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={item} /></span>}
       </div>
     </Link>
   );

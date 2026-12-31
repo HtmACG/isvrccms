@@ -735,7 +735,16 @@ function EditorForm({ kind, id: sourceId, board }: { kind: Kind; id: string | nu
             <div className="relative mt-1"><MapPin className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="所在位置（选填）" className="pl-8 text-sm" /></div>
             <label className="mt-3 block text-xs text-muted-foreground">可见范围</label>
             <SelectField label="可见范围" value={visibility} onChange={setVisibility} options={[{ value: 'public', label: '公开' }, { value: 'followers', label: '仅关注者' }, { value: 'private', label: '仅自己' }]} className="mt-1" />
-            <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">允许评论</span><Switch aria-label="允许评论" checked={allowComment} onCheckedChange={setAllowComment} /></div>
+            <div className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="content-allow-comment" className="block cursor-pointer text-xs font-medium text-foreground">开启该内容的评论</label>
+                  <p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">关闭后仅该内容不可评论，已有评论仍会保留</p>
+                </div>
+                <Switch id="content-allow-comment" aria-label="开启该内容的评论" checked={allowComment} onCheckedChange={setAllowComment} />
+              </div>
+              {site?.features.comment === false ? <p role="status" className="mt-2 border-t border-border/60 pt-2 text-[10px] leading-4 text-amber-700 dark:text-amber-400">全站评论区目前已关闭，恢复后此开关才会生效。</p> : null}
+            </div>
             <label className="mt-3 block text-xs text-muted-foreground">声明</label>
             <SelectField label="声明" value={declaration} onChange={setDeclaration} options={[{ value: '', label: '无声明' }, { value: 'original', label: '原创' }, { value: 'repost', label: '转载' }, { value: 'ai', label: 'AI 辅助创作' }]} className="mt-1" />
             <label className="mt-3 block text-xs text-muted-foreground">定时发布</label>

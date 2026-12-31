@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ListTree } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ImageViewer } from '@/components/image-viewer';
 import { lazyify } from '@/lib/lazy-media';
@@ -159,6 +159,7 @@ export function TocCard({ toc, title = '目录' }: { toc: TocItem[]; title?: str
   return (
     <div className="card-surface p-4">
       <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+        <ListTree aria-hidden className="size-4 shrink-0 text-primary" />
         {title}
         <span className="stat-num text-[10px] font-normal text-muted-foreground">{toc.length} 节</span>
       </h3>
@@ -199,6 +200,7 @@ export function TocCollapse({ toc }: { toc: TocItem[] }) {
   return (
     <div className="mt-3 rounded-md border border-border lg:hidden">
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-1.5 px-3 py-2.5 text-xs font-medium" aria-expanded={open}>
+        <ListTree aria-hidden className="size-4 shrink-0 text-primary" />
         目录
         <span className="stat-num ml-auto text-[10px] font-normal text-muted-foreground">{toc.length} 节</span>
         <span className={cn('text-[10px] text-muted-foreground transition-transform', open && 'rotate-90')}>›</span>

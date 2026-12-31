@@ -2,6 +2,8 @@ import { validateSetting } from '@/lib/setting-rules';
 import { createAccount } from '@/lib/accounts';
 import { moderateComment } from '@/lib/interactions';
 import { deleteMedia } from '@/lib/media';
+import { serveUpload } from '@/lib/serve-upload';
+import { voiceCutoff, voiceTTL } from '@/lib/voice';
 import type { NextRequest } from 'next/server';
 import type { ResultSetHeader } from 'mysql2';
 import { query, one, execute, withTransaction } from '@/lib/db';
@@ -87,6 +89,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (resource === '2fa') {
       if (id === 'status') return ok(await admin2FAProfileState(request, admin));
       throw new ApiError(404, '接口不存在', 'not_found');
+    }
+    // 后台审阅私信图片/语音：仅持有「私信查看」权限的管理员可读，且与前台同口径仅限 24 小时内的文件
+    if (resource === 'messages' && id === 'file') {
+      const name = path[2] || '';
+      if (!/^[a-f0-9-]+\.[a-z0-9]+$/.test(name)) throw new ApiError(404, '文件不存在', 'not_found');
+      const file = await one(`SELECT f.id FROM media_files f WHERE f.url=? AND f.storage_driver='chat'
+        AND f.kind IN ('image','audio') AND f.created_at>${voiceCutoff}`, ['/api/chat/files/' + name]);
+      if (!file) throw new ApiError(404, '文件不存在或已过期', 'not_found');
+      const response = await serveUpload(request, [name], true);
+      response.headers.set('Cache-Control', 'private, no-store');
+      return response;
     }
     if (resource === 'overview') {
       const stats = await one<any>(`SELECT
@@ -195,8 +208,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     if (['messages', 'conversations', 'realname'].includes(resource)) await audit(request, admin.id, resource + '.read');
     if (resource === 'messages') {
-      // 私信记录监控：仅返回最新 50 条
-      const rows = await query<any>(`SELECT m.id, m.conversation_id, m.content, m.msg_type, m.created_at,
+      // 私信记录监控：仅返回最新 50 条；附带 24 小时内的媒体代理地址（管理员会话可直接预览图片/播放语音）
+      const rows = await query<any>(`SELECT m.id, m.conversation_id, m.content, m.msg_type, m.status, m.media_url, m.duration, m.created_at, ${voiceTTL},
         su.id sender_id, su.nickname sender_nickname, su.avatar sender_avatar,
         ru.id receiver_id, ru.nickname receiver_nickname, ru.avatar receiver_avatar
         FROM messages m
@@ -204,7 +217,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         LEFT JOIN conversation_members cm ON cm.conversation_id=m.conversation_id AND cm.user_id<>m.sender_id
         LEFT JOIN users ru ON ru.id=cm.user_id
         ORDER BY m.id DESC LIMIT 50`);
-      return ok({ items: rows });
+      const timed = new Set(['image', 'voice']);
+      const items = rows.map((r) => {
+        const isMedia = timed.has(r.msg_type);
+        const name = isMedia && r.media_url
+          ? /^\/api\/chat\/files\/([a-f0-9-]+\.[a-z0-9]+)$/.exec(String(r.media_url))?.[1] : undefined;
+        const mediaUrl = isMedia && Number(r.voice_ttl_ms) > 0 && name ? '/api/admin/messages/file/' + name : null;
+        const mediaExpired = isMedia && r.status === 'sent' && !mediaUrl;
+        delete r.voice_ttl_ms;
+        return { ...r, media_url: mediaUrl, media_expired: mediaExpired };
+      });
+      return ok({ items });
     }
     if (resource === 'conversations') {
       const rows = await query<any>(`SELECT c.id, c.type, c.created_at, c.updated_at,

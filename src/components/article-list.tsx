@@ -2,6 +2,7 @@
 import { CommentCount } from '@/components/comment-count';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { useSite } from '@/components/site-provider';
 import { Eye, Heart, Image as ImageIcon, MessageCircle } from 'lucide-react';
 import { MediaImage } from '@/components/media-image';
 import { EmptyState } from '@/components/empty-state';
@@ -16,6 +17,7 @@ import { cn, formatDate, formatCount } from '@/lib/utils';
  */
 export function ArticleList({ items, emptyText = '暂无文章' }: { items: Content[]; emptyText?: string }) {
   const router = useRouter();
+  const site = useSite();
   if (!items.length) return <div className="card-surface"><EmptyState text={emptyText} /></div>;
   return (
     <div className="card-surface overflow-hidden">
@@ -47,7 +49,7 @@ export function ArticleList({ items, emptyText = '暂无文章' }: { items: Cont
               <span className={cn('ml-auto flex items-center gap-1', a.liked && 'text-primary')}>
                 <Heart className={cn('size-3.5', a.liked && 'fill-current')} />{formatCount(a.like_count)}
               </span>
-              <span className="flex items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={a} /></span>
+              {site?.features.comment !== false && <span className="flex items-center gap-1"><MessageCircle className="size-3.5" /><CommentCount item={a} /></span>}
               <span className="flex items-center gap-1"><Eye className="size-3.5" />{formatCount(a.view_count)}</span>
             </div>
           </div>

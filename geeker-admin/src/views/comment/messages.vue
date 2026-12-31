@@ -4,7 +4,7 @@
       <div class="monitor-header">
         <div>
           <h3 class="monitor-title">私信记录监控</h3>
-          <p class="monitor-desc">仅展示全站最新 50 条私信记录，用于内容安全巡查；表情以图片展示，@提及高亮。</p>
+          <p class="monitor-desc">仅展示全站最新 50 条私信记录，用于内容安全巡查；表情以图片展示，@提及高亮。私信图片与语音统一仅保留 24 小时，过期自动清理，未过期的图片和语音可在此直接预览、播放。</p>
         </div>
         <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
       </div>
@@ -29,12 +29,42 @@
             </div>
           </template>
         </el-table-column>
+        <el-table-column label="类型" width="80">
+          <template #default="scope">
+            <el-tag size="small" effect="plain" :type="typeTag(scope.row.msg_type)">{{ typeLabel(scope.row.msg_type) }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="内容" min-width="320">
           <template #default="scope">
             <div class="msg-content">
-              <template v-for="(part, i) in splitContent(scope.row.content)" :key="i">
-                <img v-if="part.emoji" :src="`/emoji/emoji_${part.emoji}.png`" class="msg-emoji" alt="[表情]" />
-                <span v-else>{{ part.text }}</span>
+              <template v-if="scope.row.status === 'recalled'">
+                <span class="msg-expired">消息已撤回</span>
+              </template>
+              <template v-else-if="scope.row.msg_type === 'image'">
+                <el-image
+                  v-if="scope.row.media_url && !scope.row.media_expired"
+                  :src="scope.row.media_url"
+                  :preview-src-list="[scope.row.media_url]"
+                  :initial-index="0"
+                  fit="cover"
+                  class="msg-image"
+                  preview-teleported
+                  hide-on-click-modal
+                />
+                <span v-else class="msg-expired">图片已过期，已自动清理</span>
+              </template>
+              <template v-else-if="scope.row.msg_type === 'voice'">
+                <div v-if="scope.row.media_url && !scope.row.media_expired" class="msg-voice">
+                  <audio :src="scope.row.media_url" controls preload="metadata" class="msg-audio"></audio>
+                  <span class="msg-voice-dur">{{ Number(scope.row.duration) || 0 }}″</span>
+                </div>
+                <span v-else class="msg-expired">语音已过期，已自动清理</span>
+              </template>
+              <template v-else>
+                <template v-for="(part, i) in splitContent(scope.row.content)" :key="i">
+                  <img v-if="part.emoji" :src="`/emoji/emoji_${part.emoji}.png`" class="msg-emoji" alt="[表情]" />
+                  <span v-else>{{ part.text }}</span>
+                </template>
               </template>
             </div>
           </template>
@@ -72,6 +102,10 @@ const load = async () => {
 onMounted(load);
 
 const fmtTime = (v: string) => (v ? dayjs(v).format("YYYY-MM-DD HH:mm:ss") : "-");
+
+const TYPE_TEXT: Record<string, string> = { text: "文字", image: "图片", voice: "语音" };
+const typeLabel = (type: string) => TYPE_TEXT[type] || type || "文字";
+const typeTag = (type: string) => (type === "image" ? "success" : type === "voice" ? "warning" : "info");
 
 /** 拆分 [emoji:N] 令牌为图片段 */
 const splitContent = (content: string) => {
@@ -123,6 +157,35 @@ const splitContent = (content: string) => {
     height: 22px;
     vertical-align: -5px;
   }
+}
+.msg-image {
+  display: block;
+  width: 96px;
+  height: 96px;
+  cursor: zoom-in;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
+}
+.msg-voice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  .msg-audio {
+    width: 240px;
+    max-width: 100%;
+    height: 36px;
+  }
+  .msg-voice-dur {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+}
+.msg-expired {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 .monitor-empty {
   padding: 60px 0;

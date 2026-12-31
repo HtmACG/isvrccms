@@ -15,11 +15,11 @@ const isRecalled = (m: Msg) => !!m.recalled || (m as any).status === 'recalled';
 /** 全局单例播放：同一时刻只有一条语音在播（旧版 new Audio + onended 移除 playing） */
 let currentStop: (() => void) | null = null;
 
-function VoiceBubble({ message }: { message: Msg }) {
-  const deadline = message.voiceExpiresAt;
-  const [expired, setExpired] = React.useState(() => deadline <= Date.now());
+/** 图片 / 语音统一 24 小时有效期：到达截止时间后立即切换为过期占位（与后台清理同口径） */
+function useMediaExpired(deadline: number): boolean {
+  const [expired, setExpired] = React.useState(() => !(deadline > Date.now()));
   React.useEffect(() => {
-    const check = () => setExpired(Date.now() >= deadline);
+    const check = () => setExpired(!(deadline > Date.now()));
     check();
     const timer = setTimeout(check, Math.max(0, deadline - Date.now()));
     document.addEventListener('visibilitychange', check);
@@ -28,8 +28,32 @@ function VoiceBubble({ message }: { message: Msg }) {
       document.removeEventListener('visibilitychange', check);
     };
   }, [deadline]);
+  return expired;
+}
+
+function VoiceBubble({ message }: { message: Msg }) {
+  const deadline = message.mediaExpiresAt ?? message.voiceExpiresAt ?? 0;
+  const expired = useMediaExpired(deadline);
   if (expired || !message.media_url) return <span className="text-xs text-muted-foreground">语音已过期</span>;
   return <VoicePlayer src={message.media_url} duration={Number(message.duration) || 0} />;
+}
+
+function ImageBubble({ message }: { message: Msg }) {
+  const deadline = message.mediaExpiresAt ?? 0;
+  const expired = useMediaExpired(deadline);
+  const url = String((message as any).url || message.media_url || String(message.content || '').trim());
+  if (expired || !url) return <span className="text-xs text-muted-foreground">图片已过期</span>;
+  return (
+    <span className="msg-image-wrap">
+      <img
+        className="msg-image"
+        src={url}
+        loading="lazy"
+        alt="图片"
+        onClick={() => window.open(new URL(url, window.location.origin).href, '_blank')}
+      />
+    </span>
+  );
 }
 
 function VoicePlayer({ src, duration }: { src: string; duration: number }) {
@@ -92,21 +116,7 @@ function BubbleBody({ m, mine }: { m: Msg; mine: boolean }) {
     return <>{quote}<VoiceBubble message={m} /></>;
   }
   if (type === 'image') {
-    const url = String((m as any).url || m.media_url || String(m.content || '').trim());
-    if (!url) return quote;
-    return (
-      <>{quote}
-        <span className="msg-image-wrap">
-          <img
-            className="msg-image"
-            src={url}
-            loading="lazy"
-            alt="图片"
-            onClick={() => window.open(new URL(url, window.location.origin).href, '_blank')}
-          />
-        </span>
-      </>
-    );
+    return <>{quote}<ImageBubble message={m} /></>;
   }
   const content = String(m.content || '');
   const solo = isStandaloneEmoji(content);

@@ -22,6 +22,7 @@ export type BlockType =
   | 'related'
   | 'report'
   | 'live'
+  | 'active-users'
   | 'random'
   | 'announcement'
   | 'stats'
@@ -208,6 +209,15 @@ export const BLOCK_WIDGETS: BlockMeta[] = [
     ],
   },
   {
+    type: 'active-users', label: '活跃用户', desc: '最近活跃的社区用户，按活跃时间排序',
+    icon: 'Users', regions: ['main', 'side'], defaultTitle: '活跃用户', titleable: true,
+    limit: { min: 3, max: 20, def: 8 },
+    options: [
+      { key: 'showAvatar', label: '显示头像', type: 'switch', def: true },
+      { key: 'showTime', label: '显示最近活跃时间', type: 'switch', def: true },
+    ],
+  },
+  {
     type: 'random', label: '随便看看', desc: '随机抽取热门内容，可换一批',
     icon: 'Shuffle', regions: ['main', 'side'], defaultTitle: '随便看看', titleable: true,
     limit: { min: 3, max: 10, def: 5 },
@@ -252,12 +262,22 @@ export function isBlockType(value: unknown): value is BlockType {
   return typeof value === 'string' && META_MAP.has(value as BlockType);
 }
 
+/** 布局版本：后续给已有站点自动补齐新默认侧栏小工具时递增，后台保存时写回 page_blocks._v */
+export const BLOCK_CONFIG_VERSION = 2;
+
+const UPGRADE_SIDE_WIDGETS: { page: string; block: BlockItem }[] = [
+  { page: 'home', block: { id: 'home-active-users', type: 'active-users', enabled: true, limit: 8 } },
+  { page: 'articles', block: { id: 'articles-active-users', type: 'active-users', enabled: true, limit: 8 } },
+  { page: 'article', block: { id: 'article-active-users', type: 'active-users', enabled: true, limit: 8 } },
+];
+
 /** 默认布局：与改造前的页面结构一致 */
 export const DEFAULT_BLOCKS: BlockConfig = {
   home: {
     main: [],
     side: [
       { id: 'home-random', type: 'random', enabled: true, limit: 5 },
+      { id: 'home-active-users', type: 'active-users', enabled: true, limit: 8 },
       { id: 'home-hot-posts', type: 'hot-posts', enabled: true, limit: 5 },
       { id: 'home-live', type: 'live', enabled: true, limit: 6 },
       { id: 'home-announcement', type: 'announcement', enabled: true },
@@ -267,6 +287,7 @@ export const DEFAULT_BLOCKS: BlockConfig = {
     main: [],
     side: [
       { id: 'articles-search', type: 'search', enabled: true },
+      { id: 'articles-active-users', type: 'active-users', enabled: true, limit: 8 },
       { id: 'articles-comments', type: 'recent-comments', enabled: true, limit: 6 },
       { id: 'articles-hot', type: 'hot-articles', enabled: true, limit: 6 },
       { id: 'articles-tags', type: 'tags', enabled: true },
@@ -278,6 +299,7 @@ export const DEFAULT_BLOCKS: BlockConfig = {
       { id: 'article-toc', type: 'toc', enabled: true },
       { id: 'article-author', type: 'author', enabled: true },
       { id: 'article-related', type: 'related', enabled: true, limit: 6 },
+      { id: 'article-active-users', type: 'active-users', enabled: true, limit: 8 },
       { id: 'article-report', type: 'report', enabled: true },
     ],
   },
@@ -397,6 +419,7 @@ export function parseBlockConfig(raw: unknown): BlockConfig {
   }
   if (!data || typeof data !== 'object') return cloneDefaults();
   const config: BlockConfig = {};
+  const dataVersion = typeof data === 'object' && !Array.isArray(data) ? Number((data as any)._v || 0) : 0;
   for (const page of BLOCK_PAGES) {
     const layout = data[page.key];
     if (layout && typeof layout === 'object') {
@@ -406,6 +429,16 @@ export function parseBlockConfig(raw: unknown): BlockConfig {
       };
     } else {
       config[page.key] = defaultLayout(page.key);
+    }
+  }
+  // 老数据没有版本号：为文章 / 文章详情 / 论坛（首页）补上「活跃用户」默认小工具；
+  // 后台下一次保存会写入 _v，之后管理员删除该模块不会被再次补回。
+  if (!Number.isFinite(dataVersion) || dataVersion < BLOCK_CONFIG_VERSION) {
+    for (const { page, block } of UPGRADE_SIDE_WIDGETS) {
+      const layout = config[page];
+      if (layout && layout.side.length < 24 && !layout.side.some((b) => b.type === block.type)) {
+        layout.side.push({ ...block });
+      }
     }
   }
   return config;

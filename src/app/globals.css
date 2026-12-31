@@ -222,6 +222,27 @@ html body[data-scroll-locked] {
     @apply bg-card font-medium text-primary-ink;
   }
   .stat-num { font-variant-numeric: tabular-nums; }
+  /* 最近评论小工具摘录气泡：整宽淡灰圆角气泡，
+     顶部左上倒三角尾巴尖端向上、水平对正上方 32px 头像中心（left 11px + 半宽 5px = 16px）；
+     底色走 --muted，夜间模式自动切换。仅小工具使用，正文评论区保持原样 */
+  .comment-bubble {
+    position: relative;
+    display: block;
+    padding: 8px 12px;
+    background: var(--muted);
+    border-radius: 8px;
+  }
+  .comment-bubble::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 11px;
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 6px solid var(--muted);
+  }
   /* 正文配图加载失败占位（rich-content 以原生 DOM 替换） */
   .media-failure {
     display: flex;

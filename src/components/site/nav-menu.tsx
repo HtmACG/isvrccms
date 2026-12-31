@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { BADGE_ICON_MAP, NAV_ICON_MAP } from '@/lib/nav';
+import { NAV_TAB_ICON_MAP } from '@/lib/nav-tab-icons';
 import type { NavBadgeConfig, NavItemConfig } from '@/lib/nav-config';
 import { cn } from '@/lib/utils';
 
@@ -62,6 +63,12 @@ export function NavLabel({ label, badge, className, badgeClassName }: { label: s
 function NavIcon({ item, className }: { item: NavItemConfig; className?: string }) {
   const Icon = iconOf(item);
   return Icon ? <Icon className={cn('size-3.5 shrink-0', className)} strokeWidth={1.8} /> : null;
+}
+
+/** 顶部导航 tab 图标：Phosphor 实心图标，颜色跟随 tab 文字与激活态 */
+function NavTabIcon({ item, className }: { item: NavItemConfig; className?: string }) {
+  const Icon = item.icon ? NAV_TAB_ICON_MAP[item.icon] : null;
+  return Icon ? <Icon aria-hidden className={cn('size-4 shrink-0', className)} weight="fill" /> : null;
 }
 
 /** 按 URL 类型选择渲染方式：站内用 Next Link，外链新开窗口（仍会被全站外链防诈骗守卫接管） */
@@ -177,7 +184,7 @@ function DesktopDropdown({ item, pathname, homePath }: { item: NavItemConfig; pa
           <div className="nav-drop-panel min-w-[196px] max-w-[280px] rounded-md border border-border bg-card py-1.5">
             {item.url ? (
               <NavLink item={{ ...item, badge: undefined }} className="flex items-center gap-2.5 border-b border-border/60 px-3.5 pb-2 pt-1 text-[12px] text-muted-foreground transition-colors hover:text-primary-ink" onNavigate={() => setOpen(false)}>
-                <NavIcon item={item} className="opacity-70" />
+                <NavTabIcon item={item} />
                 <span className="truncate">前往 {item.label}</span>
               </NavLink>
             ) : null}

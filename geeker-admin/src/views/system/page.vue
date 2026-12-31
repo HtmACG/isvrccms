@@ -210,6 +210,10 @@ const WIDGETS: WidgetMeta[] = [
     { key: "showAvatar", label: "显示头像", type: "switch", def: true },
     { key: "showTime", label: "显示时间", type: "switch", def: true }
   ] },
+  { type: "active-users", label: "活跃用户", regions: ["main", "side"], titleable: true, limit: { min: 3, max: 20, def: 8 }, limitLabel: "显示用户数量", options: [
+    { key: "showAvatar", label: "显示头像", type: "switch", def: true },
+    { key: "showTime", label: "显示最近活跃时间", type: "switch", def: true }
+  ] },
   { type: "random", label: "随便看看", regions: ["main", "side"], titleable: true, limit: { min: 3, max: 10, def: 5 }, options: [
     { key: "showSummary", label: "显示内容摘要", type: "switch", def: true },
     { key: "showMeta", label: "显示评论数与作者", type: "switch", def: true },
@@ -231,12 +235,14 @@ const WIDGETS: WidgetMeta[] = [
 const DEFAULT_BLOCKS: Record<string, PageLayout> = {
   home: { main: [], side: [
     { id: "home-random", type: "random", enabled: true, limit: 5 },
+    { id: "home-active-users", type: "active-users", enabled: true, limit: 8 },
     { id: "home-hot-posts", type: "hot-posts", enabled: true, limit: 5, sort: "hot" },
     { id: "home-live", type: "live", enabled: true, limit: 6 },
     { id: "home-announcement", type: "announcement", enabled: true }
   ] },
   articles: { main: [], side: [
     { id: "articles-search", type: "search", enabled: true },
+    { id: "articles-active-users", type: "active-users", enabled: true, limit: 8 },
     { id: "articles-comments", type: "recent-comments", enabled: true, limit: 6 },
     { id: "articles-hot", type: "hot-articles", enabled: true, limit: 6, sort: "hot" },
     { id: "articles-tags", type: "tags", enabled: true }
@@ -245,6 +251,7 @@ const DEFAULT_BLOCKS: Record<string, PageLayout> = {
     { id: "article-toc", type: "toc", enabled: true },
     { id: "article-author", type: "author", enabled: true },
     { id: "article-related", type: "related", enabled: true, limit: 6 },
+    { id: "article-active-users", type: "active-users", enabled: true, limit: 8 },
     { id: "article-report", type: "report", enabled: true }
   ] },
   work: { main: [], side: [
@@ -273,6 +280,14 @@ const DEFAULT_BLOCKS: Record<string, PageLayout> = {
 };
 
 const clone = (l: PageLayout): PageLayout => ({ main: l.main.map(b => ({ ...b })), side: l.side.map(b => ({ ...b })) });
+
+/** 与后端 src/lib/blocks.ts 的 BLOCK_CONFIG_VERSION / 升级默认模块保持一致 */
+const BLOCKS_VERSION = 2;
+const UPGRADE_SIDE_WIDGETS: Record<string, BlockItem> = {
+  home: { id: "home-active-users", type: "active-users", enabled: true, limit: 8 },
+  articles: { id: "articles-active-users", type: "active-users", enabled: true, limit: 8 },
+  article: { id: "article-active-users", type: "active-users", enabled: true, limit: 8 }
+};
 const metaOf = (type: string): WidgetMeta => WIDGETS.find(w => w.type === type) || WIDGETS[0];
 
 const activeTab = ref("blocks");
@@ -374,11 +389,19 @@ const load = async () => {
   } catch {
     parsed = {};
   }
+  const version = Number(parsed?._v || 0);
   BLOCK_PAGES.forEach(p => {
     const l = parsed?.[p.key];
-    blocks[p.key] = l && typeof l === "object"
-      ? { main: Array.isArray(l.main) ? l.main.map((b: any) => ({ ...b })) : [], side: Array.isArray(l.side) ? l.side.map((b: any) => ({ ...b })) : [] }
-      : clone(DEFAULT_BLOCKS[p.key] || { main: [], side: [] });
+    if (l && typeof l === "object") {
+      const layout: PageLayout = { main: Array.isArray(l.main) ? l.main.map((b: any) => ({ ...b })) : [], side: Array.isArray(l.side) ? l.side.map((b: any) => ({ ...b })) : [] };
+      const upgrade = UPGRADE_SIDE_WIDGETS[p.key];
+      if (version < BLOCKS_VERSION && upgrade && !layout.side.some(b => b.type === upgrade.type)) {
+        layout.side.push({ ...upgrade });
+      }
+      blocks[p.key] = layout;
+    } else {
+      blocks[p.key] = clone(DEFAULT_BLOCKS[p.key] || { main: [], side: [] });
+    }
   });
 };
 
@@ -386,7 +409,7 @@ const save = async () => {
   saving.value = true;
   try {
     // 只提交积木布局：功能开关与页脚已统一收到「系统设置」，这里不再碰那些键
-    await saveSettingsApi({ page_blocks: JSON.stringify(blocks) });
+    await saveSettingsApi({ page_blocks: JSON.stringify({ _v: BLOCKS_VERSION, ...blocks }) });
     ElMessage.success("页面设置已保存");
     await load();
   } finally {

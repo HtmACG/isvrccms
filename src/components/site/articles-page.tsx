@@ -148,7 +148,7 @@ export function ArticlesPage() {
                   <span className="shrink-0 max-md:hidden">{formatDate(a.published_at || a.created_at)}</span>
                   <span className="shrink-0 md:hidden">{timeAgo(a.published_at || a.created_at)}</span>
                   <span className={cn('ml-auto flex items-center gap-1 max-md:hidden', a.liked && 'text-primary')}><Heart className={cn('size-3.5', a.liked && 'fill-current')} />{formatCount(a.like_count)}</span>
-                  <span className="flex items-center gap-1 max-md:hidden"><MessageCircle className="size-3.5" /><CommentCount item={a} /></span>
+                  {site?.features.comment !== false && <span className="flex items-center gap-1 max-md:hidden"><MessageCircle className="size-3.5" /><CommentCount item={a} /></span>}
                   <span className="flex shrink-0 items-center gap-1 max-md:ml-auto"><Eye className="size-3.5" />{formatCount(a.view_count)}</span>
                   <button aria-label="更多操作" onClick={() => setSheetId(a.id)} className="relative -mr-2.5 grid size-11 shrink-0 place-items-center rounded-lg active:bg-muted md:hidden"><MoreHorizontal className="size-[18px]" /></button>
                 </div>

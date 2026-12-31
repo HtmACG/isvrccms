@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Activity, ArrowDown, ArrowUp, ChartNoAxesColumn, ExternalLink, FileText, Flag, GripVertical, LayoutGrid,
   Link2, ListTree, Megaphone, MessageSquare, MessagesSquare, PanelLeft, PanelRight, Plus,
-  RotateCcw, Search, Shuffle, Sparkles, Tags, Trash2, UserRound, Video,
+  RotateCcw, Search, Shuffle, Sparkles, Tags, Trash2, UserRound, Users, Video,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,13 +13,13 @@ import { Switch } from '@/components/ui/switch';
 import { api, patch } from '@/lib/client';
 import { cn } from '@/lib/utils';
 import {
-  BLOCK_PAGES, blockMeta, cloneDefaults, defaultLayout, parseBlockConfig, widgetsForPage,
+  BLOCK_CONFIG_VERSION, BLOCK_PAGES, blockMeta, cloneDefaults, defaultLayout, parseBlockConfig, widgetsForPage,
   type BlockConfig, type BlockItem, type BlockRegion, type BlockSort, type BlockType, type PageLayout,
 } from '@/lib/blocks';
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   Search, FileText, MessageSquare, MessagesSquare, Tags, ListTree, UserRound, Sparkles,
-  Flag, Activity, Shuffle, Megaphone, ChartNoAxesColumn, Link2, Video,
+  Flag, Activity, Users, Shuffle, Megaphone, ChartNoAxesColumn, Link2, Video,
 };
 
 type DragPayload =
@@ -179,7 +179,7 @@ export function BlocksAdmin() {
 
   const save = async () => {    setSaving(true);
     try {
-      await patch('/admin/settings', { page_blocks: JSON.stringify(config) });
+      await patch('/admin/settings', { page_blocks: JSON.stringify({ _v: BLOCK_CONFIG_VERSION, ...config }) });
       toast.success('模块布局已保存');
       setDirty(false);
       query.refetch();

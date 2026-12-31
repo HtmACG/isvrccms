@@ -131,8 +131,8 @@ console.log(greeting); // 代码字体预览</pre>
                 <div class="ctl">
                   <el-switch
                     v-if="field.type === 'switch'"
-                    :model-value="truthy(form[field.key])"
-                    @update:model-value="(v: any) => (form[field.key] = v ? '1' : '0')"
+                    :model-value="field.invert ? !truthy(form[field.key]) : truthy(form[field.key])"
+                    @update:model-value="(v: any) => (form[field.key] = (field.invert ? (v ? '0' : '1') : (v ? '1' : '0')))"
                   />
                   <el-input-number
                     v-else-if="field.type === 'number'"
@@ -207,6 +207,8 @@ interface Field {
   full?: boolean;
   placeholder?: string;
   hint?: string;
+  /** 开关显示值是否与存储值相反（如 comment_enable 存 1 表示开启，界面「关闭全局评论区」需反向显示） */
+  invert?: boolean;
   min?: number;
   max?: number;
   /** textarea 行数，默认 4；代码类输入给更大值 */
@@ -426,6 +428,19 @@ const settingTabs: { key: string; label: string; fields: FieldGroup[]; test?: Ta
     label: "内容安全",
     fields: [
       {
+        title: "全局评论区",
+        note: "总开关：开启「关闭全局评论区」后，全站所有内容均停止评论，已有评论数据保留；单条内容是否允许评论仍可在内容编辑器中单独设置。",
+        items: [
+          {
+            key: "comment_enable",
+            label: "关闭全局评论区",
+            type: "switch",
+            invert: true,
+            hint: "打开后全站不再显示评论入口与评论区，评论接口同步拒绝新评论；关闭开关即可恢复"
+          }
+        ]
+      },
+      {
         title: "互动开关",
         items: [
           {
@@ -434,7 +449,6 @@ const settingTabs: { key: string; label: string; fields: FieldGroup[]; test?: Ta
             type: "switch",
             hint: "与「页面管理」里留言墙的开放开关叠加生效：两处都开启才会显示"
           },
-          { key: "comment_enable", label: "允许评论", type: "switch" },
           { key: "like_enable", label: "允许喜欢", type: "switch" },
           { key: "favorite_enable", label: "允许收藏", type: "switch" },
           { key: "share_enable", label: "允许分享", type: "switch" },

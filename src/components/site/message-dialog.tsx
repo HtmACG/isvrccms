@@ -24,6 +24,8 @@ export const useMessageDialog = () => React.useContext(Ctx);
 
 export function MessageDialogProvider({ children }: { children: React.ReactNode }) {
   const [target, setTarget] = React.useState<MessageDialogTarget | null>(null);
+  const [maximized, setMaximized] = React.useState(false);
+  React.useEffect(() => { setMaximized(false); }, [target]);
   const open = React.useCallback((t: MessageDialogTarget) => setTarget(t), []);
   const value = React.useMemo(() => ({ open }), [open]);
   const { panel: ChatCenter, failed } = useDeferredPanel(!!target, loadChat);
@@ -38,7 +40,7 @@ export function MessageDialogProvider({ children }: { children: React.ReactNode 
             <div className="absolute inset-0 flex items-center justify-center p-4 max-md:items-end max-md:p-0">
               <DialogPrimitive.Content
                 aria-label="消息"
-                className="dialog-anim chat-dialog-host pointer-events-auto relative z-10 h-[min(640px,86dvh)] w-full min-w-0 max-w-[960px] overflow-hidden rounded-lg bg-card shadow-pop-lg outline-none max-md:h-[92dvh] max-md:max-h-none max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-xl max-md:pb-[env(safe-area-inset-bottom)]"
+                className={`${maximized ? 'is-maximized ' : ''}dialog-anim chat-dialog-host pointer-events-auto relative z-10 h-[min(640px,86dvh)] w-full min-w-0 max-w-[960px] overflow-hidden rounded-lg bg-card shadow-pop-lg outline-none max-md:h-[92dvh] max-md:max-h-none max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-xl max-md:pb-[env(safe-area-inset-bottom)]`}
               >
                 <DialogPrimitive.Title className="sr-only">消息</DialogPrimitive.Title>
                 <React.Suspense fallback={null}>
@@ -49,6 +51,7 @@ export function MessageDialogProvider({ children }: { children: React.ReactNode 
                       initialUserId={target.userId || 0}
                       initialTab={target.tab}
                       initialCat={target.cat}
+                      onMaximizedChange={setMaximized}
                     />
                   ) : null}
                 </React.Suspense>

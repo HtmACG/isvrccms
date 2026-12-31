@@ -81,6 +81,7 @@ function Widget({ block, siblings, ctx }: { block: BlockItem; siblings: BlockIte
     case 'related': return <RelatedWidget block={block} ctx={ctx} />;
     case 'report': return <ReportWidget block={block} ctx={ctx} />;
     case 'live': return <Deferred><LiveWidget block={block} /></Deferred>;
+    case 'active-users': return <Deferred><ActiveUsersWidget block={block} /></Deferred>;
     case 'random': return <Deferred><RandomWidget block={block} siblings={siblings} home={ctx?.home} /></Deferred>;
     case 'announcement': return <AnnouncementWidget />;
     case 'stats': return <StatsWidget block={block} />;
@@ -189,13 +190,15 @@ function postListQuery(ranking: BlockItem | undefined, siblings: BlockItem[]) {
 function PostMeta({ item, author = true, comments = true, time = false, views = false }: {
   item: Content; author?: boolean; comments?: boolean; time?: boolean; views?: boolean;
 }) {
-  if (!author && !comments && !time && !views) return null;
+  const site = useSite();
+  const showComments = comments && site?.features.comment !== false;
+  if (!author && !showComments && !time && !views) return null;
   return (
     <span className="mt-1 flex min-w-0 items-center gap-2 text-xs leading-4 text-muted-foreground">
       {author && <span className="truncate">{item.author?.nickname || '匿名'}</span>}
       {time && <span className="shrink-0">{timeAgo(item.published_at || item.created_at)}</span>}
       {views && <span className="stat-num shrink-0">{formatCount(item.view_count)} {item.type === 'video' ? '播放' : '浏览'}</span>}
-      {comments && <span className="stat-num ml-auto inline-flex shrink-0 items-center gap-1">
+      {showComments && <span className="stat-num ml-auto inline-flex shrink-0 items-center gap-1">
         <MessageCircle aria-hidden className="size-3" /><CommentCount item={item} /><span className="sr-only"> 条评论</span>
       </span>}
     </span>
@@ -218,6 +221,12 @@ function HotPostsWidget({ block, siblings }: { block: BlockItem; siblings: Block
   return <StoryRanking block={block} label="帖子" limit={block.limit || 5} query={query} />;
 }
 
+function RankMark({ n }: { n: number }) {
+  return n <= 3
+    ? <img src={`/old/rank-${n}.svg`} alt={`第${n}名`} className="h-5 w-[18px] shrink-0" />
+    : <span className="stat-num grid size-5 shrink-0 place-items-center rounded-[5px] bg-muted text-xs font-semibold text-muted-foreground">{n}</span>;
+}
+
 function StoryRanking({ block, label, limit, query }: {
   block: BlockItem; label: string; limit: number;
   query: Pick<UseQueryResult<{ items: Content[] }>, 'data' | 'isLoading' | 'isError' | 'refetch'>;
@@ -234,8 +243,7 @@ function StoryRanking({ block, label, limit, query }: {
           {rows.map((item, i) => (
             <li key={item.id}>
               <Link href={contentHref(item)} className="sidebar-story group">
-                {showRank && <span className={cn('stat-num w-4 shrink-0 text-center text-sm font-semibold leading-5',
-                  i < 3 ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground')}>{i + 1}</span>}
+                {showRank && <RankMark n={i + 1} />}
                 <span className="min-w-0 flex-1">
                   <span className="sidebar-title">{item.title || item.summary || '无标题'}</span>
                   <PostMeta item={item} author={post && blockOption(block, 'showAuthor', true)}
@@ -253,6 +261,7 @@ function StoryRanking({ block, label, limit, query }: {
 }
 
 function RecentCommentsWidget({ block }: { block: BlockItem }) {
+  const site = useSite();
   const limit = block.limit || 6;
   const showAvatar = blockOption(block, 'showAvatar', true);
   const showName = blockOption(block, 'showName', true);
@@ -262,30 +271,36 @@ function RecentCommentsWidget({ block }: { block: BlockItem }) {
   const q = useQuery({
     queryKey: ['widget-recent-comments', limit],
     queryFn: () => api<{ id: number; content: string; created_at: string; content_id: number; content_title: string; content_type: string; content_slug: string | null; author: User }[]>(`/comments/recent?limit=${limit}`),
+    enabled: site?.features.comment !== false,
     staleTime: 30_000,
   });
   const rows = q.data || [];
+if (site?.features.comment === false) return null;
   if (q.isLoading) return <Shell title={block.title || '最近评论'} loading><WidgetRowsSkeleton rows={limit} variant="comment" /></Shell>;
   if (!rows.length) return null;
   const href = (c: { content_type: string; content_id: number; content_slug: string | null }) =>
     c.content_type === 'article' ? `/article/${c.content_slug || c.content_id}` : c.content_type === 'work' ? `/work/${c.content_id}` : c.content_type === 'video' ? `/video/${c.content_id}` : `/detail/${c.content_id}`;
+  /* 参考样式：头像+昵称+右对齐日期 一行，下方整宽软蓝圆角气泡，
+     气泡顶部左上倒三角尾巴尖端向上对正头像；表情按行内小图真实渲染。
+     头像 / 用户名 / 时间 / 内容 / 来源均可在后台「设置」弹窗里单独开关 */
+  const md = (s: string) => { const d = new Date(s); return `${d.getMonth() + 1}月${d.getDate()}日`; };
   return (
-    <Shell title={block.title || '最近评论'}>
+<Shell title={block.title || '最近评论'}>
       {rows.map((c) => (
-        <Link key={c.id} href={href(c)} className="group block py-2.5 first:pt-0 last:pb-0">
+        <Link key={c.id} href={href(c)} className="block border-b border-border/60 py-3.5 last:border-0">
           {showAvatar || showName || showTime ? (
             <span className="flex items-center gap-2">
-              {showAvatar ? <UserAvatar user={c.author} size={24} /> : null}
-              {showName ? <b className="min-w-0 flex-1 truncate text-sm font-medium">{c.author?.nickname || '匿名用户'}</b> : <span className="flex-1" />}
-              {showTime ? <span className="shrink-0 text-xs text-muted-foreground">{formatDate(c.created_at)}</span> : null}
+              {showAvatar ? <UserAvatar user={c.author} size={32} /> : null}
+              {showName ? <b className="min-w-0 flex-1 truncate text-[13px] font-medium">{c.author?.nickname || '匿名用户'}</b> : <span className="flex-1" />}
+              {showTime ? <span className="shrink-0 text-[11px] text-muted-foreground/70">{md(c.created_at)}</span> : null}
             </span>
           ) : null}
           {showContent ? (
-            <span className="mt-1.5 line-clamp-2 text-sm leading-5 text-secondary-foreground [overflow-wrap:anywhere] group-hover:text-primary-ink">
-              {renderCommentContent(c.content, 'sm', { plainMention: true, inlineSticker: true })}
+            <span className="comment-bubble mt-2 text-xs leading-5 text-foreground/80">
+              <span className="line-clamp-2 block">{renderCommentContent(c.content, 'sm', { plainMention: true, inlineSticker: true })}</span>
             </span>
           ) : null}
-          {showSource ? <span className="mt-1 block truncate text-xs text-muted-foreground">评论于《{c.content_title || '未命名内容'}》</span> : null}
+          {showSource ? <span className="mt-1.5 line-clamp-1 block text-[11px] text-muted-foreground/70">评论于《{c.content_title || '未命名内容'}》</span> : null}
         </Link>
       ))}
     </Shell>
@@ -501,6 +516,54 @@ function RandomWidget({ block, siblings, home }: { block: BlockItem; siblings: B
   );
 }
 
+interface ActiveUserItem {
+  id: number;
+  fur_id: number;
+  username: string;
+  nickname: string;
+  avatar: string | null;
+  bio?: string | null;
+  role?: User['role'];
+  certified?: boolean;
+  created_at?: string;
+  last_active_at: string | null;
+}
+
+function ActiveUsersWidget({ block }: { block: BlockItem }) {
+  const limit = block.limit || 8;
+  const showAvatar = blockOption(block, 'showAvatar', true);
+  const showTime = blockOption(block, 'showTime', true);
+  const q = useQuery({
+    queryKey: ['widget-active-users', limit],
+    queryFn: () => api<{ items: ActiveUserItem[] }>(`/users/active?limit=${limit}`),
+    staleTime: 30_000,
+  });
+  const rows = (q.data?.items || []).slice(0, limit);
+  return (
+    <Shell title={block.title || '活跃用户'} loading={q.isLoading}>
+      {q.isLoading ? <WidgetRowsSkeleton rows={limit} variant="avatar" /> : rows.length ? (
+        <div className="space-y-2.5">
+          {rows.map((u) => (
+            <Link key={u.id} href={`/furid/${u.fur_id}`} className="group flex items-center gap-2.5 hover:text-primary">
+              {showAvatar ? <UserAvatar user={u} size={30} /> : null}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-medium group-hover:text-primary">{u.nickname || u.username || '社区用户'}</span>
+                {showTime ? (
+                  <span className="mt-0.5 block truncate text-[10px] leading-4 text-muted-foreground">
+                    {u.last_active_at ? `活跃于 ${timeAgo(u.last_active_at)}` : u.created_at ? `加入于 ${formatDate(u.created_at)}` : '社区用户'}
+                  </span>
+                ) : null}
+              </span>
+            </Link>
+          ))}
+        </div>
+      ) : q.isError ? (
+        <button type="button" className="min-h-11 w-full text-sm text-primary-ink" onClick={() => void q.refetch()}>加载失败，点击重试</button>
+      ) : <p className="py-3 text-center text-sm text-muted-foreground">暂无活跃用户</p>}
+    </Shell>
+  );
+}
+
 function AnnouncementWidget() {
   const site = useSite();
   const text = site?.home?.announcement;
@@ -511,7 +574,7 @@ function AnnouncementWidget() {
 function StatsWidget({ block }: { block: BlockItem }) {
   const site = useSite();
   const stats = site?.stats;
-  if (!stats) return <Shell title={block.title || '站点数据'} loading><div className="grid grid-cols-2 gap-2">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[52px] rounded-md" />)}</div></Shell>;
+if (!stats) return <Shell title={block.title || '站点数据'} loading><div className="grid grid-cols-2 gap-2">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[52px] rounded-md" />)}</div></Shell>;
   const rows = [
     { label: '注册用户', value: stats.users, on: blockOption(block, 'showUsers', true) },
     { label: '论坛帖子', value: stats.posts, on: blockOption(block, 'showPosts', true) },
@@ -520,7 +583,7 @@ function StatsWidget({ block }: { block: BlockItem }) {
   ].filter((row) => row.on && row.value != null);
   if (!rows.length) return null;
   return (
-    <Shell title={block.title || '站点数据'}>
+<Shell title={block.title || '站点数据'}>
       <div className="grid grid-cols-2 gap-2">
         {rows.map((row) => (
           <div key={row.label} className="rounded-md bg-muted px-2.5 py-2">

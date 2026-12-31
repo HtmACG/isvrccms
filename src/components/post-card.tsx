@@ -81,7 +81,7 @@ export function PostCard({ content: initial }: { content: Content }) {
       ) : null}
       <div className="post-actions mt-3 flex items-center gap-5 pt-1 text-[12px] text-muted-foreground">
         {(site?.features.like !== false || content.liked) && <button aria-label="喜欢" aria-pressed={!!content.liked} onClick={() => act('like')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.liked && 'text-primary')}><Heart className={cn('size-4', content.liked && 'fill-current')} />{formatCount(content.like_count)}</button>}
-        <Link aria-label="评论" href={`${contentHref(content)}#comments`} className="stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5"><MessageCircle className="size-4" /><CommentCount item={content} /></Link>
+        {site?.features.comment !== false && <Link aria-label="评论" href={`${contentHref(content)}#comments`} className="stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5"><MessageCircle className="size-4" /><CommentCount item={content} /></Link>}
         {(site?.features.favorite !== false || content.favorited) && <button aria-label="收藏" aria-pressed={!!content.favorited} onClick={() => act('favorite')} className={cn('stat-num inline-flex items-center gap-1 hover:text-primary max-md:py-1.5', content.favorited && 'text-primary')}><Bookmark className={cn('size-4', content.favorited && 'fill-current')} />{formatCount(content.favorite_count)}</button>}
         {(site?.features.share !== false) && <button onClick={share} className="ml-auto inline-flex items-center gap-1 hover:text-primary"><Share2 className="size-4" />分享</button>}
       </div>

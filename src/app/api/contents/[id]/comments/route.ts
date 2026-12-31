@@ -27,8 +27,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (content.status !== 'published' && !canSeeUnpublished) throw new ApiError(404, '内容不存在', 'not_found');
     // 私密/仅关注者内容的评论区同样不对外暴露
     if (!preview && !(await canViewContent(content, viewer))) throw new ApiError(404, '内容不存在', 'not_found');
+    const settings = await getSettings();
     const page = await commentPage(content.id, viewer?.id || 0, request.nextUrl.searchParams);
-    return ok({ ...page, allowComment: Boolean(content.allow_comment) });
+    return ok({ ...page, allowComment: Boolean(content.allow_comment) && truthy(settings.comment_enable, true) });
   } catch (error) { return fail(error); }
 }
 

@@ -293,7 +293,7 @@ function Pagination({ data, page, setPage }: { data: any; page: number; setPage:
   if (!data || data.totalPages <= 1) return <div className="border-t border-slate-100 px-4 py-2 text-[10px] text-slate-400 dark:border-slate-700">共 {data?.total || 0} 条</div>;
   return <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2 text-[10px] text-slate-400 dark:border-slate-700"><span>共 {data.total} 条 · 第 {page}/{data.totalPages} 页</span><div className="flex gap-1"><button disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="上一页" className="grid size-8 place-items-center rounded-md border border-slate-200 disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="size-3.5" /></button><button disabled={page >= data.totalPages} onClick={() => setPage(page + 1)} aria-label="下一页" className="grid size-8 place-items-center rounded-md border border-slate-200 disabled:opacity-40 dark:border-slate-700"><ChevronRight className="size-3.5" /></button></div></div>;
 }
-type FieldDef = { key: string; label: string; type?: 'text' | 'password' | 'number' | 'textarea' | 'switch' | 'select'; options?: { value: string; label: string }[]; placeholder?: string; full?: boolean; hint?: string };
+type FieldDef = { key: string; label: string; type?: 'text' | 'password' | 'number' | 'textarea' | 'switch' | 'select'; options?: { value: string; label: string }[]; placeholder?: string; full?: boolean; hint?: string; invert?: boolean };
 
 const settingTabs: { key: string; label: string; fields: FieldDef[] }[] = [
   { key: 'site', label: '站点设置', fields: [
@@ -331,7 +331,7 @@ const settingTabs: { key: string; label: string; fields: FieldDef[] }[] = [
     { key: 'oauth_qq_callback_domain', label: 'QQ 回调地址（网站回调域）', full: true, placeholder: 'https://www.htmacg.com/login', hint: '必须与 QQ 互联后台「网站回调域」填写的地址完全一致（含协议与路径，如 https://www.htmacg.com/login 或 https://www.htmacg.com/api/auth/oauth/qq/callback）；只填域名时自动补 /api/auth/oauth/qq/callback；不能带端口或 localhost，留空回退站点地址。' },
   ] },
   { key: 'security', label: '内容安全', fields: [
-    { key: 'comment_enable', label: '允许评论', type: 'switch' }, { key: 'like_enable', label: '允许喜欢', type: 'switch' },
+    { key: 'comment_enable', label: '关闭全局评论区', type: 'switch', invert: true, hint: '开启后全站评论区关闭，所有内容均不可评论；单条内容可在内容编辑器中单独开关评论' }, { key: 'like_enable', label: '允许喜欢', type: 'switch' },
     { key: 'favorite_enable', label: '允许收藏', type: 'switch' }, { key: 'share_enable', label: '允许分享', type: 'switch' },
     { key: 'vote_enable', label: '允许投票', type: 'switch' },
     { key: 'post_audit', label: '帖子先审后发', type: 'switch' }, { key: 'article_audit', label: '文章先审后发', type: 'switch' },
@@ -399,12 +399,14 @@ function SettingsAdmin() {
 }
 
 function SettingField({ field, value, onChange }: { field: FieldDef; value: string; onChange: (v: string) => void }) {
-  const on = value === '1' || value === 'true';
+  const rawOn = value === '1' || value === 'true';
+  // 缺省时后端默认开启评论（comment_enable=true），反显字段应显示「未关闭」
+  const on = field.invert ? !(value === '' ? true : rawOn) : rawOn;
   return (
     <label className={cn('block', field.full && 'sm:col-span-2')}>
       <span className="mb-1.5 block text-[11px] text-slate-500">{field.label}</span>
       {field.type === 'switch' ? (
-        <div className="flex h-9 items-center"><Switch checked={on} onCheckedChange={(v) => onChange(v ? '1' : '0')} /></div>
+        <div className="flex h-9 items-center"><Switch checked={on} onCheckedChange={(v) => onChange((field.invert ? !v : v) ? '1' : '0')} /></div>
       ) : field.type === 'textarea' ? (
         <Textarea value={value} onChange={(e) => onChange(e.target.value)} className="min-h-24 border-slate-200 text-xs dark:border-slate-700 dark:bg-slate-800" />
       ) : field.type === 'select' ? (

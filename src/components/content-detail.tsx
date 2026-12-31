@@ -38,6 +38,8 @@ export function ContentDetail({ type, initial }: { type: Content['type']; initia
   const key = params.id || params.slug || '';
   const { user, loading } = useAuth();
   const site = useSite();
+  // 后台「关闭全局评论区」优先于单篇内容的评论开关
+  const commentsOpen = site?.features.comment !== false;
   const { openLogin } = useLoginDialog();
   const { share: openShare } = useShareSheet();
   const preview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === '1';
@@ -207,7 +209,7 @@ export function ContentDetail({ type, initial }: { type: Content['type']; initia
             {published && <div className="detail-actions mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
               {(site?.features.like !== false || content.liked) && <ActionButton active={content.liked} icon={<Heart className={cn('size-4', content.liked && 'fill-current')} />} count={content.like_count} label="喜欢" onClick={() => act('like')} />}
               {(site?.features.favorite !== false || content.favorited) && <ActionButton active={content.favorited} icon={<Bookmark className={cn('size-4', content.favorited && 'fill-current')} />} count={content.favorite_count} label="收藏" onClick={() => act('favorite')} />}
-              <ActionButton icon={<MessageCircle className="size-4" />} count={commentCount} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />
+              {commentsOpen ? <ActionButton icon={<MessageCircle className="size-4" />} count={commentCount} label="评论" onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} /> : null}
               {(site?.features.share !== false) && <ActionButton icon={<Share2 className="size-4" />} count={content.share_count} label="分享" onClick={share} />}
               {!isVideo ? <span className="stat-num ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground"><Eye className="size-3.5" />{formatCount(content.view_count)}</span> : null}
             </div>}
@@ -232,7 +234,7 @@ export function ContentDetail({ type, initial }: { type: Content['type']; initia
           <div data-reading-hide>
             <MainBlocks page={pageKey} ctx={widgetCtx} className="mt-4" />
             {site?.features.vote !== false && detail.data?.vote ? <VoteBox readOnly={!published} vote={detail.data.vote} onVoted={() => detail.refetch()} /> : null}
-            {published && <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} />}
+            {published && commentsOpen ? <CommentSection key={content.id} contentId={content.id} enabled={Boolean(content.allow_comment)} /> : null}
           </div>
         </div>
         {/* 侧栏小工具只在桌面显示；手机模式（<lg 单栏）隐藏，避免掉到评论区下方占屏；阅读模式一并隐藏 */}

@@ -36,6 +36,8 @@ export interface Msg {
   content?: string | null;
   media_url?: string | null;
   duration?: number | null;
+  voiceExpiresAt?: number;
+  mediaExpiresAt?: number;
   recalled?: number;
   quote?: { id: number; sender_name: string; preview: string } | null;
   created_at: string;
@@ -115,9 +117,12 @@ export function normalizeMsg(m: any): Msg {
   if (!quote && m?.quote_snapshot) {
     try { quote = JSON.parse(m.quote_snapshot); } catch { quote = null; }
   }
+  const timed = m?.msg_type === 'voice' || m?.msg_type === 'image';
+  const ttl = Math.max(0, Number(m?.voice_ttl_ms || 0));
   return {
     ...m,
-    voiceExpiresAt: m.msg_type === 'voice' ? Date.now() + Number(m.voice_ttl_ms || 0) : undefined,
+    voiceExpiresAt: m?.msg_type === 'voice' ? Date.now() + ttl : undefined,
+    mediaExpiresAt: timed ? Date.now() + ttl : undefined,
     sender_name: m?.sender_name || m?.nickname || m?.sender?.nickname || m?.sender?.username || '用户',
     sender_avatar: m?.sender_avatar ?? m?.avatar ?? null,
     quote,
@@ -127,8 +132,8 @@ export function normalizeMsg(m: any): Msg {
 /** 旧版 msgPreviewOf：撤回/图片/语音/文件 占位文案 */
 export function msgPreviewOf(m: Msg): string {
   if (m.recalled) return '消息已撤回';
-  if (m.msg_type === 'image') return '[图片]';
-  if (m.msg_type === 'voice') return m.media_url && m.voiceExpiresAt > Date.now() ? '[语音]' : '[语音已过期]';
+  if (m.msg_type === 'image') return m.media_url && (m.mediaExpiresAt ?? 0) > Date.now() ? '[图片]' : '[图片已过期]';
+  if (m.msg_type === 'voice') return m.media_url && (m.mediaExpiresAt ?? m.voiceExpiresAt ?? 0) > Date.now() ? '[语音]' : '[语音已过期]';
   if (m.msg_type === 'file') return '[文件]';
   return String(m.content || '').slice(0, 120);
 }
